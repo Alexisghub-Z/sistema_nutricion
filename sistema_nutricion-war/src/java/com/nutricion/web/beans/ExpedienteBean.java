@@ -16,7 +16,9 @@ import com.nutricion.servicios.AlergiaFacade;
 import com.nutricion.servicios.ArchivoFacade;
 import com.nutricion.servicios.ConsultaFacade;
 import com.nutricion.servicios.PacienteFacade;
+import com.nutricion.servicios.AjustesPlan;
 import com.nutricion.servicios.PlanAlimenticioFacade;
+import com.nutricion.servicios.PlatillosService;
 import com.nutricion.servicios.PlanTratamientoFacade;
 import com.nutricion.servicios.RevisionCatalogoSmae;
 import com.nutricion.util.CalculosNutricion;
@@ -70,6 +72,9 @@ public class ExpedienteBean implements Serializable {
     private PlanAlimenticioFacade planAlimenticioFacade;
 
     @EJB
+    private PlatillosService platillosService;
+
+    @EJB
     private ArchivoFacade archivoFacade;
 
     @Inject
@@ -97,6 +102,8 @@ public class ExpedienteBean implements Serializable {
     private PlanTratamiento planActual = new PlanTratamiento();
     private List<PlanTratamiento> planesGuardados = new ArrayList<>();
     private PlanAlimenticio borradorAlimenticio;
+    private AjustesPlan ajustesPlan = new AjustesPlan();
+    private String instruccionAjuste;
     private PlanAlimenticio planAlimenticioAprobado;
     private RevisionCatalogoSmae revisionCatalogoSmae;
     private boolean revisionAlimenticiaConfirmada;
@@ -330,7 +337,41 @@ public class ExpedienteBean implements Serializable {
     public void descartarBorradorAlimenticio() {
         borradorAlimenticio = null;
         revisionAlimenticiaConfirmada = false;
+        ajustesPlan = new AjustesPlan();
+        instruccionAjuste = null;
     }
+
+    /** La IA propone un platillo por tiempo de comida con las porciones que Java ya calculó. */
+    public void proponerPlatillosIa() {
+        try {
+            borradorAlimenticio = platillosService.proponer(pacienteId, usuarioClinicoId(), borradorAlimenticio, ajustesPlan);
+            revisionAlimenticiaConfirmada = false;
+            Mensajes.info("Platillos propuestos. Revisa cada uno antes de aprobar el plan.");
+        } catch (Exception e) {
+            Mensajes.error(e);
+        }
+    }
+
+    /** Ajuste en lenguaje natural sobre el mismo borrador; la meta calórica se conserva. */
+    public void aplicarAjusteIa() {
+        try {
+            borradorAlimenticio = platillosService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
+                    borradorAlimenticio, ajustesPlan);
+            instruccionAjuste = null;
+            revisionAlimenticiaConfirmada = false;
+            Mensajes.info("Ajuste aplicado. Revisa el borrador antes de aprobar.");
+        } catch (Exception e) {
+            Mensajes.error(e);
+        }
+    }
+
+    public boolean isIaConfigurada() {
+        return platillosService.iaConfigurada();
+    }
+
+    public AjustesPlan getAjustesPlan() { return ajustesPlan; }
+    public String getInstruccionAjuste() { return instruccionAjuste; }
+    public void setInstruccionAjuste(String instruccionAjuste) { this.instruccionAjuste = instruccionAjuste; }
 
     public void aprobarPlanAlimenticio() {
         try {

@@ -340,3 +340,11 @@ a { color: var(--verde); }
 .fila-mensaje { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
 .fila-mensaje .campo-mensaje { flex: 1 1 260px; min-width: 0; }
 .ejemplos { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Platillos con IA en el plan alimenticio */
+.ia-platillos { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; padding: 12px 14px; border: 1px dashed #9ae6b4; border-radius: 8px; background: #f0fff4; }
+.ia-platillos h3 { margin: 0; font-size: 15px; }
+.ajustes-aplicados { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.platillo-ia { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f0fff4; }
+.platillo-ia h4 { margin: 0 0 4px; font-size: 14px; }
+.platillo-ia p { margin: 0; line-height: 1.4; }

@@ -305,7 +305,7 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en local, 11 parciales y 7 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en local, 12 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
@@ -335,7 +335,7 @@ Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en l
 | HU-24 | Probada en local | Edge verificó los porcentajes y gramos para los tres objetivos, el recálculo al pegar valores y salir del campo, y la persistencia tras recargar. El formulario y la fachada rechazan campos omitidos, porcentajes fuera de 0 a 100 y distribuciones que no suman 100. En Edge los intentos inválidos dejaron intacto el plan válido. |
 | HU-25 | Parcial | El generador local toma la meta y los gramos del cálculo guardado, propone cinco tiempos en medios equivalentes y completa el borrador en menos de un minuto en la prueba local. La consulta muestra las 16 medidas por equivalente y el borrador muestra los márgenes que calcula Java. Quedan el catálogo autorizado, la calibración de tolerancias y la integración con el proveedor de IA. |
 | HU-26 | Parcial | La consulta del catálogo indica las exclusiones, las restricciones que carecen de ingrediente coincidente y las que quedan pendientes de verificar. Generar, aprobar y entregar vuelven a leer las restricciones. Si el plan entregado pierde compatibilidad, el portal lo oculta al actualizar. Queda acordar con el consultorio la cobertura y el tratamiento de los casos pendientes. |
-| HU-27 | Pendiente | Ajustes en lenguaje natural sobre el mismo borrador. |
+| HU-27 | Parcial | El nutriólogo pide ajustes como «sin lácteos» o «más variedad en la cena» sobre el mismo borrador y se acumulan hasta 10. La IA solo interpreta la indicación: si pide quitar alimentos, Java recalcula las porciones sin ellos y la meta se mantiene (1800 kcal ±5% en la prueba); si es de estilo, solo cambian los platillos. Pedir cambiar calorías, macros o cantidades se rechaza y remite a Cálculo dietético. Un ajuste que falla deja el borrador como estaba. Probada en local con una IA simulada; falta validar con el proveedor real y con el nutriólogo qué otros ajustes debe entender (por ejemplo preferir un alimento). |
 | HU-28 | Probada en local | Nutrición confirmó la revisión y aprobó un borrador que persistió al recargar. El portal mostró el plan tras la acción de entrega y para el código del paciente correspondiente. Descartar o recargar retiró los borradores de la vista. |
 | HU-29 | Pendiente | Repertorio de preparaciones oaxaqueñas y preferencia regional al generar. |
 | HU-30, HU-31, HU-32, HU-33, HU-34 | Pendientes | Agendar, reagendar y cancelar por WhatsApp, apartados con confirmación en dos pasos y recordatorios de 24 h y 1 h para pacientes. |

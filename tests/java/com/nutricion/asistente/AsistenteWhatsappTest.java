@@ -40,6 +40,7 @@ public class AsistenteWhatsappTest {
         decisiones();
         clienteDeWhatsapp();
         clienteDeIa();
+        clienteDeIaJson();
         System.out.println("Pruebas del asistente de WhatsApp: " + total + " comprobaciones correctas.");
     }
 
@@ -294,6 +295,47 @@ public class AsistenteWhatsappTest {
         }
         comprobar(falla(new IaClient(URI.create("http://127.0.0.1:1/x"), "k", "m"), Collections.singletonList(new TurnoConversacion(true, "hola"))),
                 "Servidor de IA inalcanzable lanza excepción");
+    }
+
+    private static void clienteDeIaJson() throws Exception {
+        final AtomicReference<String> autorizacion = new AtomicReference<>();
+        final AtomicReference<JsonObject> recibido = new AtomicReference<>();
+        final AtomicInteger estado = new AtomicInteger(200);
+        HttpServer servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/v1/chat/completions", solicitud -> {
+            autorizacion.set(solicitud.getRequestHeaders().getFirst("Authorization"));
+            recibido.set(Json.createReader(new java.io.StringReader(leer(solicitud.getRequestBody()))).readObject());
+            String cuerpo = Json.createObjectBuilder().add("choices", Json.createArrayBuilder().add(Json.createObjectBuilder()
+                    .add("message", Json.createObjectBuilder().add("role", "assistant").add("content", "{\"platillos\":[]}")))).build().toString();
+            byte[] r = cuerpo.getBytes(StandardCharsets.UTF_8);
+            solicitud.getResponseHeaders().add("Content-Type", "application/json");
+            solicitud.sendResponseHeaders(estado.get(), r.length);
+            solicitud.getResponseBody().write(r);
+            solicitud.close();
+        });
+        servidor.start();
+        try {
+            IaClient cliente = new IaClient(URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/chat/completions"),
+                    "llave-qa", "modelo-qa");
+            String contenido = cliente.completar("SISTEMA", "PETICION", 1500, 5);
+            JsonObject p = recibido.get();
+            JsonArray mensajes = p.getJsonArray("messages");
+            comprobar("{\"platillos\":[]}".equals(contenido) && "Bearer llave-qa".equals(autorizacion.get()), "completar devuelve el texto de la IA con su llave");
+            comprobar(mensajes.size() == 2 && "system".equals(mensajes.getJsonObject(0).getString("role"))
+                    && "user".equals(mensajes.getJsonObject(1).getString("role")) && "PETICION".equals(mensajes.getJsonObject(1).getString("content"))
+                    && p.getInt("max_tokens") == 1500 && "json_object".equals(p.getJsonObject("response_format").getString("type")),
+                    "completar envía sistema y petición, con el tope de tokens y formato JSON");
+            estado.set(500);
+            boolean fallo = false;
+            try {
+                cliente.completar("S", "U", 100, 5);
+            } catch (IaNoDisponibleException e) {
+                fallo = true;
+            }
+            comprobar(fallo, "completar lanza excepción si la IA responde con error");
+        } finally {
+            servidor.stop(0);
+        }
     }
 
     private static boolean falla(IaClient cliente, List<TurnoConversacion> historial) {

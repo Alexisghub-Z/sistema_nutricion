@@ -25,7 +25,7 @@ import javax.ws.rs.core.Response;
  * Cliente de un endpoint de chat compatible con OpenAI ({@code /v1/chat/completions}).
  * Se le pide una respuesta en JSON con respuesta, derivar, motivo y confianza.
  */
-public final class IaClient implements ProveedorIa {
+public final class IaClient implements ProveedorIa, ProveedorJson {
 
     private static final Logger LOG = Logger.getLogger(IaClient.class.getName());
     private static final int RESPUESTA_MAXIMA = 600;
@@ -56,26 +56,40 @@ public final class IaClient implements ProveedorIa {
             mensajes.add(Json.createObjectBuilder()
                     .add("role", t.isDelPaciente() ? "user" : "assistant").add("content", t.getTexto()));
         }
+        RespuestaIa r = interpretar(solicitar(mensajes, 0.3, 400, 20));
+        if (r == null) {
+            throw new IaNoDisponibleException("La IA no devolvió el formato esperado");
+        }
+        return r;
+    }
+
+    @Override
+    public String completar(String sistema, String usuario, int maxTokens, int segundosLectura)
+            throws IaNoDisponibleException {
+        JsonArrayBuilder mensajes = Json.createArrayBuilder()
+                .add(Json.createObjectBuilder().add("role", "system").add("content", sistema))
+                .add(Json.createObjectBuilder().add("role", "user").add("content", usuario));
+        return solicitar(mensajes, 0.4, maxTokens, segundosLectura);
+    }
+
+    /** Llamada común: pide un objeto JSON y devuelve el texto de la primera respuesta. */
+    private String solicitar(JsonArrayBuilder mensajes, double temperatura, int maxTokens, int segundosLectura)
+            throws IaNoDisponibleException {
         JsonObject peticion = Json.createObjectBuilder()
                 .add("model", modelo)
-                .add("temperature", 0.3)
-                .add("max_tokens", 400)
+                .add("temperature", temperatura)
+                .add("max_tokens", maxTokens)
                 .add("response_format", Json.createObjectBuilder().add("type", "json_object"))
                 .add("messages", mensajes)
                 .build();
         Client cliente = ClientBuilder.newBuilder().connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
+                .readTimeout(segundosLectura, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
         try (Response respuesta = cliente.target(endpoint).request(MediaType.APPLICATION_JSON_TYPE)
                 .header("Authorization", "Bearer " + apiKey).post(Entity.json(peticion.toString()))) {
             if (respuesta.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL || !respuesta.hasEntity()) {
                 throw new IaNoDisponibleException("La IA respondió HTTP " + respuesta.getStatus());
             }
-            String contenido = contenidoDe(respuesta.readEntity(String.class));
-            RespuestaIa r = interpretar(contenido);
-            if (r == null) {
-                throw new IaNoDisponibleException("La IA no devolvió el formato esperado");
-            }
-            return r;
+            return contenidoDe(respuesta.readEntity(String.class));
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Falló la consulta a la IA ({0}).", e.getClass().getSimpleName());
             throw new IaNoDisponibleException("Falló la consulta a la IA", e);

@@ -8,6 +8,8 @@ import com.nutricion.entidades.Rol;
 import com.nutricion.entidades.Usuario;
 import com.nutricion.servicios.CatalogoSmae.Alimento;
 import com.nutricion.util.ReglaNegocioException;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import javax.ejb.EJB;
@@ -37,10 +39,44 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
     protected EntityManager getEntityManager() { return em; }
 
     public PlanAlimenticio generar(Long pacienteId, Long usuarioId) {
+        return generar(pacienteId, usuarioId, new LinkedHashSet<String>());
+    }
+
+    /**
+     * Genera el borrador sin los alimentos que el nutriólogo pidió quitar con un ajuste (códigos del
+     * catálogo SMAE). La meta y los macros siguen siendo los guardados.
+     */
+    public PlanAlimenticio generar(Long pacienteId, Long usuarioId, Set<String> excluidos) {
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
         PlanTratamiento tratamiento = tratamientoVigente(paciente, LockModeType.NONE);
-        return GeneradorPlanes.generar(tratamiento, permitidos(paciente));
+        Set<Alimento> permitidos = EnumSet.noneOf(Alimento.class);
+        permitidos.addAll(permitidos(paciente));
+        for (String codigo : excluidos) {
+            permitidos.remove(Alimento.valueOf(codigo));
+        }
+        return GeneradorPlanes.generar(tratamiento, permitidos);
+    }
+
+    /**
+     * Palabras que el texto de un platillo no puede nombrar: las restricciones del paciente, los
+     * alimentos que quedan fuera por ellas y los que el nutriólogo pidió quitar.
+     */
+    public Set<String> terminosBloqueados(Long pacienteId, Long usuarioId, Set<String> excluidosPorAjuste) {
+        Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
+        Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
+        return bloqueadosDe(paciente, excluidosPorAjuste);
+    }
+
+    private Set<String> bloqueadosDe(Paciente paciente, Set<String> excluidosPorAjuste) {
+        Set<Alimento> prohibidos = EnumSet.allOf(Alimento.class);
+        prohibidos.removeAll(permitidos(paciente));
+        for (String codigo : excluidosPorAjuste) {
+            prohibidos.add(Alimento.valueOf(codigo));
+        }
+        Set<String> terminos = new LinkedHashSet<>(CatalogoSmae.nombresRestringidos(paciente, alergiasRegistradas(paciente)));
+        terminos.addAll(Platillos.terminosDe(prohibidos));
+        return Platillos.bloqueados(terminos);
     }
 
     public RevisionCatalogoSmae revisarCatalogo(Long pacienteId, Long usuarioId) {
@@ -97,6 +133,10 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         if (plan != null) {
             try {
                 GeneradorPlanes.validar(plan, permitidos(paciente));
+                if (plan.isConPlatillos()) {
+                    // Una alergia registrada después de aprobar también aplica al texto de los platillos.
+                    Platillos.validarTextos(plan, plan.getPlatillos(), bloqueadosDe(paciente, new LinkedHashSet<String>()));
+                }
             } catch (ReglaNegocioException restringido) {
                 return null;
             }
@@ -109,6 +149,10 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
             throw new ReglaNegocioException("La meta o los macros guardados cambiaron. Genera otro borrador con el cálculo vigente.");
         }
         GeneradorPlanes.validar(plan, permitidos(paciente));
+        if (plan.isConPlatillos()) {
+            // Las alergias pudieron cambiar desde que se propusieron los platillos.
+            Platillos.validarTextos(plan, plan.getPlatillos(), bloqueadosDe(paciente, new LinkedHashSet<String>()));
+        }
     }
 
     private Usuario usuarioClinico(Long id, LockModeType bloqueo) {
@@ -172,6 +216,7 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
     private PlanAlimenticio cargarPorciones(PlanAlimenticio plan) {
         if (plan != null) {
             plan.getPorciones().size();
+            plan.getPlatillos().size();
         }
         return plan;
     }

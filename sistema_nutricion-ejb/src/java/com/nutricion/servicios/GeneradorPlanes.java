@@ -81,6 +81,7 @@ final class GeneradorPlanes {
                 || !enTolerancia(carbohidratos, plan.getMetaCarbohidratos(), plan.getMargenCarbohidratos())) {
             throw new ReglaNegocioException("Las porciones no cumplen la meta guardada. Genera otro borrador.");
         }
+        Platillos.validarEstructura(plan);
     }
 
     private static List<PorcionPlan> distribuir(int[] cantidades, Set<Alimento> permitidos) {

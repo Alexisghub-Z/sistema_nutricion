@@ -7,6 +7,7 @@
                 xmlns:p="http://primefaces.org/ui">
 
     <h:form id="frmCargaAdjunto" enctype="multipart/form-data">
+        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
         <h2 class="subtitulo-seccion">Subir un archivo</h2>
         <p:messages id="mensajesCarga" closable="true" />
         <div class="rejilla">
@@ -40,6 +41,7 @@
     </h:form>
 
     <h:form id="frmArchivos">
+        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
         <h2 class="subtitulo-seccion">Archivos del expediente</h2>
         <div class="filtro-fechas adjuntos-filtro">
             <h:outputLabel for="filtroAdjuntos" value="Filtrar por categoría" />
@@ -90,6 +92,7 @@
                 </ui:repeat>
             </ol>
             <h:form id="frmCompararFotos" rendered="#{expedienteBean.fotosProgreso.size() ge 2}">
+                <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                 <div class="rejilla">
                     <div class="campo">
                         <h:outputLabel for="primeraFoto" value="Primera fotografía" />

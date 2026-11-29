@@ -25,6 +25,9 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
     @EJB
     private RecordatorioFacade recordatorioFacade;
 
+    @EJB
+    private PagoFacade pagoFacade;
+
     public PacienteFacade() {
         super(Paciente.class);
     }
@@ -166,6 +169,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         Paciente p = pacienteParaEditar(id, consultorio);
         recordatorioFacade.eliminarDelPaciente(p);
         archivoFacade.eliminarDelPaciente(p);
+        pagoFacade.eliminarDelPaciente(p);
         em.remove(p);
     }
 

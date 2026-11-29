@@ -10,6 +10,7 @@
     <ui:define name="titulo">Horarios y configuración de agenda</ui:define>
 
     <ui:define name="content">
+        <h:outputScript name="js/horario-semanal.js" target="head" />
         <div class="migas">
             <h:link outcome="/vistas/agenda/agenda" value="← Agenda" />
             <span>/</span>
@@ -21,7 +22,7 @@
 
             <div class="tarjeta">
                 <h1 style="font-size:22px; margin-bottom:16px;">Configuración de agenda y horarios</h1>
-                <div class="rejilla">
+                <div class="rejilla-cuatro fila-configuracion">
                     <div class="campo">
                         <p:outputLabel for="cfgDur" value="Duración estándar (min)" />
                         <p:selectOneMenu id="cfgDur" value="#{configAgendaBean.configuracion.duracionConsultaMin}">
@@ -33,14 +34,14 @@
                         <p:inputText id="cfgAnt" value="#{configAgendaBean.configuracion.anticipacionMinimaHoras}" />
                     </div>
                     <div class="campo">
-                        <p:outputLabel for="cfgAviso" value="Recordatorio de consulta (minutos antes)" />
+                        <p:outputLabel for="cfgAviso" value="Recordatorio (minutos antes)" />
                         <p:inputText id="cfgAviso" value="#{configAgendaBean.configuracion.minutosRecordatorioNutriologo}"
                                      label="Recordatorio de consulta" required="true" maxlength="4">
                             <f:validateLongRange minimum="5" maximum="1440" />
                         </p:inputText>
                     </div>
                     <div class="campo">
-                        <p:outputLabel for="cfgDiasActivo" value="Periodo de pacientes activos (días)" />
+                        <p:outputLabel for="cfgDiasActivo" value="Pacientes activos (días)" />
                         <p:inputText id="cfgDiasActivo" value="#{configAgendaBean.configuracion.diasPacienteActivo}"
                                      label="Periodo de pacientes activos" required="true" maxlength="3">
                             <f:validateLongRange minimum="7" maximum="365" />
@@ -51,21 +52,18 @@
 
             <div class="tarjeta">
                 <h2 class="subtitulo-seccion">Horarios laborales por día de la semana</h2>
-                <p:dataTable value="#{configAgendaBean.horarios}" var="h">
-                    <p:column headerText="Día"><strong>#{h.nombreDia}</strong></p:column>
-                    <p:column headerText="Laboral" style="width:90px; text-align:center;">
-                        <p:selectBooleanCheckbox value="#{h.activo}" />
-                    </p:column>
-                    <p:column headerText="Hora inicio (HH:mm)">
-                        <p:inputText value="#{h.horaInicio}" maxlength="5" style="width:110px;" />
-                    </p:column>
-                    <p:column headerText="Hora fin (HH:mm)">
-                        <p:inputText value="#{h.horaFin}" maxlength="5" style="width:110px;" />
-                    </p:column>
-                </p:dataTable>
+                <h:inputHidden id="bloques" value="#{configAgendaBean.bloquesTexto}" />
+                <div class="horario-semanal" data-campo="frmConfigAgenda:bloques"
+                     data-guardado="#{configAgendaBean.bloquesGuardados}"
+                     data-duracion="#{configAgendaBean.configuracion.duracionConsultaMin}"
+                     data-duracion-select="frmConfigAgenda:cfgDur_input">
+                    <noscript>Activa JavaScript para editar los horarios.</noscript>
+                </div>
+                <script>HorarioSemanal.iniciarTodos();</script>
 
                 <div class="acciones-form">
                     <p:commandButton value="Guardar configuración" action="#{configAgendaBean.guardar}"
+                                     onclick="HorarioSemanal.marcarGuardado()"
                                      update="@form :growl" icon="ui-icon-check" styleClass="btn-primario" />
                 </div>
             </div>

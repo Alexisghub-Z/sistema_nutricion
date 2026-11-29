@@ -1,6 +1,7 @@
 package com.nutricion.servicios;
 
 import com.nutricion.entidades.Cita;
+import com.nutricion.entidades.BloqueHorario;
 import com.nutricion.entidades.BloqueoCalendario;
 import com.nutricion.entidades.ConfiguracionAgenda;
 import com.nutricion.entidades.Consultorio;
@@ -64,21 +65,78 @@ public class DisponibilidadService {
             em.persist(actual);
         }
         for (HorarioLaboral h : horarios) {
-            int ini = aMinutos(h.getHoraInicio());
-            int fin = aMinutos(h.getHoraFin());
-            if (h.getDiaSemana() < 1 || h.getDiaSemana() > 7 || ini < 0 || fin <= ini) {
-                throw new ReglaNegocioException("Horario inválido para " + h.getNombreDia()
-                        + " (usa formato HH:mm y una hora de fin posterior).");
+            if (h.getDiaSemana() < 1 || h.getDiaSemana() > 7) {
+                throw new ReglaNegocioException("Día de la semana inválido.");
             }
+            List<BloqueHorario> normalizados = normalizarBloques(h.getNombreDia(), h.getBloquesVigentes());
             HorarioLaboral actualDia = horarioDelDia(h.getDiaSemana(), consultorio);
-            actualDia.setHoraInicio(h.getHoraInicio());
-            actualDia.setHoraFin(h.getHoraFin());
-            actualDia.setActivo(h.isActivo());
+            actualDia.reemplazarBloques(normalizados);
             if (actualDia.getId() == null) {
                 actualDia.setConsultorio(consultorio);
                 em.persist(actualDia);
             }
         }
+    }
+
+    /** Máximo de bloques de atención por día. */
+    static final int MAX_BLOQUES_DIA = 12;
+
+    /**
+     * Valida y ordena los bloques de un día (HU-15). Cada bloque usa HH:mm con fin posterior al inicio;
+     * los bloques no se pueden encimar y los que se tocan se unen en uno solo.
+     */
+    static List<BloqueHorario> normalizarBloques(String nombreDia, List<BloqueHorario> bloques) {
+        List<int[]> minutos = new ArrayList<>();
+        for (BloqueHorario b : bloques) {
+            int ini = aMinutos(b.getInicio() == null ? null : b.getInicio().trim());
+            int fin = aMinutos(b.getFin() == null ? null : b.getFin().trim());
+            if (ini < 0 || fin < 0 || fin <= ini) {
+                throw new ReglaNegocioException("Bloque inválido el " + nombreDia.toLowerCase(java.util.Locale.ROOT)
+                        + " (" + b.getInicio() + "–" + b.getFin() + "): usa HH:mm y una hora de fin posterior.");
+            }
+            minutos.add(new int[]{ini, fin});
+        }
+        minutos.sort((a, b) -> Integer.compare(a[0], b[0]));
+        List<int[]> unidos = new ArrayList<>();
+        for (int[] actual : minutos) {
+            int[] previo = unidos.isEmpty() ? null : unidos.get(unidos.size() - 1);
+            if (previo != null && actual[0] < previo[1]) {
+                throw new ReglaNegocioException("Los bloques del " + nombreDia.toLowerCase(java.util.Locale.ROOT)
+                        + " se enciman (" + aTexto(previo[0]) + "–" + aTexto(previo[1]) + " y "
+                        + aTexto(actual[0]) + "–" + aTexto(actual[1]) + ").");
+            }
+            if (previo != null && actual[0] == previo[1]) {
+                previo[1] = actual[1];
+            } else {
+                unidos.add(actual);
+            }
+        }
+        if (unidos.size() > MAX_BLOQUES_DIA) {
+            throw new ReglaNegocioException("El " + nombreDia.toLowerCase(java.util.Locale.ROOT)
+                    + " admite hasta " + MAX_BLOQUES_DIA + " bloques.");
+        }
+        List<BloqueHorario> resultado = new ArrayList<>(unidos.size());
+        for (int[] u : unidos) {
+            resultado.add(new BloqueHorario(aTexto(u[0]), aTexto(u[1])));
+        }
+        return resultado;
+    }
+
+    /** Bloques vigentes del día en minutos desde medianoche: {inicio, fin}. */
+    static List<int[]> bloques(HorarioLaboral h) {
+        List<int[]> lista = new ArrayList<>();
+        for (BloqueHorario b : h.getBloquesVigentes()) {
+            int ini = aMinutos(b.getInicio());
+            int fin = aMinutos(b.getFin());
+            if (ini >= 0 && fin > ini) {
+                lista.add(new int[]{ini, fin});
+            }
+        }
+        return lista;
+    }
+
+    private static String aTexto(int minutos) {
+        return String.format("%02d:%02d", minutos / 60, minutos % 60);
     }
 
     public List<HorarioLaboral> listarHorarios(Consultorio consultorio) {
@@ -106,19 +164,27 @@ public class DisponibilidadService {
 
     public void validarDentroDeHorario(Date inicio, int duracionMin, Consultorio consultorio) {
         HorarioLaboral h = horarioDelDia(diaSemanaIso(inicio), consultorio);
-        if (!h.isActivo()) {
+        if (bloques(h).isEmpty()) {
             throw new ReglaNegocioException("El consultorio no labora ese día de la semana.");
         }
-        int iniLab = aMinutos(h.getHoraInicio());
-        int finLab = aMinutos(h.getHoraFin());
         Calendar cal = Calendar.getInstance();
         cal.setTime(inicio);
         int iniCita = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-        int finCita = iniCita + duracionMin;
-        if (iniCita < iniLab || finCita > finLab) {
+        if (!citaDentroDeBloques(h, iniCita, duracionMin)) {
             throw new ReglaNegocioException("El horario de atención para " + h.getNombreDia()
-                    + " es de " + h.getHoraInicio() + " a " + h.getHoraFin() + ".");
+                    + " es " + h.getDescripcionBloques() + ".");
         }
+    }
+
+    /** La cita debe caber completa dentro de uno de los bloques del día. */
+    static boolean citaDentroDeBloques(HorarioLaboral h, int iniCita, int duracionMin) {
+        int finCita = iniCita + duracionMin;
+        for (int[] bloque : bloques(h)) {
+            if (iniCita >= bloque[0] && finCita <= bloque[1]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Calcula los horarios libres reales de un día para reservación en línea (HU-15, HU-19). */
@@ -142,13 +208,11 @@ public class DisponibilidadService {
             return libres;
         }
         HorarioLaboral h = horarioDelDia(diaSemanaIso(dia), consultorio);
-        if (!h.isActivo()) {
+        if (bloques(h).isEmpty()) {
             return libres;
         }
         ConfiguracionAgenda cfg = obtenerConfiguracion(consultorio);
         int duracion = cfg.getDuracionConsultaMin();
-        int iniLab = aMinutos(h.getHoraInicio());
-        int finLab = aMinutos(h.getHoraFin());
 
         Date inicioDia = Fechas.inicioDelDia(dia);
         Date finDia = Fechas.sumarDias(inicioDia, 1);
@@ -157,7 +221,7 @@ public class DisponibilidadService {
 
         Date limiteMinimo = Fechas.sumarMinutos(new Date(), cfg.getAnticipacionMinimaHoras() * 60);
 
-        for (int min = iniLab; min + duracion <= finLab; min += duracion) {
+        for (int min : inicioDeTurnos(h, duracion)) {
             Date slotInicio = Fechas.sumarMinutos(inicioDia, min);
             Date slotFin = Fechas.sumarMinutos(slotInicio, duracion);
             if (slotInicio.before(limiteMinimo)) {
@@ -177,6 +241,17 @@ public class DisponibilidadService {
             }
         }
         return libres;
+    }
+
+    /** Minutos de inicio de cada turno que cabe completo en alguno de los bloques del día. */
+    static List<Integer> inicioDeTurnos(HorarioLaboral h, int duracion) {
+        List<Integer> inicios = new ArrayList<>();
+        for (int[] bloque : bloques(h)) {
+            for (int min = bloque[0]; min + duracion <= bloque[1]; min += duracion) {
+                inicios.add(min);
+            }
+        }
+        return inicios;
     }
 
     private static int diaSemanaIso(Date fecha) {

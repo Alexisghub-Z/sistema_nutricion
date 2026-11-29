@@ -47,6 +47,9 @@
                     </div>
                     <p:commandButton value="Entrar al portal" action="#{portalPacienteBean.ingresar}"
                                      update="@form :growl" icon="ui-icon-unlocked" styleClass="btn-primario btn-bloque" />
+                    <p class="texto-ayuda" style="text-align:center; margin-top:16px;">
+                        ¿Solo tienes el código que recibiste al agendar? <h:link outcome="/mi-cita" value="Consulta tu cita aquí" />
+                    </p>
                 </div>
             </h:panelGroup>
 

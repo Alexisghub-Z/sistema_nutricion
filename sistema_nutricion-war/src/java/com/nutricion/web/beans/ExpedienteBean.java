@@ -36,12 +36,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.ejb.EJB;
+import javax.faces.component.UIComponent;
 import javax.faces.context.FacesContext;
+import javax.faces.event.ComponentSystemEvent;
 import javax.faces.view.ViewScoped;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.Part;
+import org.primefaces.component.tabview.Tab;
+import org.primefaces.component.tabview.TabView;
 import org.primefaces.model.chart.AxisType;
 import org.primefaces.model.chart.CategoryAxis;
 import org.primefaces.model.chart.LineChartModel;
@@ -61,6 +65,9 @@ public class ExpedienteBean implements Serializable {
     private ConsultaFacade consultaFacade;
 
     @EJB
+    private com.nutricion.servicios.CitaFacade citaFacade;
+
+    @EJB
     private AlergiaFacade alergiaFacade;
 
     @EJB
@@ -78,6 +85,8 @@ public class ExpedienteBean implements Serializable {
     private Long pacienteId;
     private Paciente paciente;
     private List<Consulta> historial = new ArrayList<>();
+    /** Próxima cita pendiente o confirmada del paciente, para la cabecera del expediente. */
+    private com.nutricion.entidades.Cita proximaCita;
     private List<Alergia> catalogoAlergias = new ArrayList<>();
     private List<Long> alergiasSeleccionadas = new ArrayList<>();
     private Consulta consultaActual = new Consulta();
@@ -165,6 +174,7 @@ public class ExpedienteBean implements Serializable {
         if (paciente != null && (paciente.getCodigoAcceso() == null || paciente.getCodigoAcceso().trim().isEmpty())) {
             paciente.setCodigoAcceso(pacienteFacade.asegurarCodigoAcceso(paciente.getId()));
         }
+        proximaCita = paciente == null ? null : citaFacade.siguienteDePaciente(paciente);
     }
 
     public String actualizarDatos() {
@@ -234,6 +244,7 @@ public class ExpedienteBean implements Serializable {
         m.setAnimate(true);
         m.setShowPointLabels(true);
         m.setSeriesColors(colorHex.replace("#", ""));
+        m.setExtender("graficaNutriVida");
         CategoryAxis xAxis = new CategoryAxis("Fecha");
         xAxis.setTickAngle(-25);
         m.getAxes().put(AxisType.X, xAxis);
@@ -586,11 +597,37 @@ public class ExpedienteBean implements Serializable {
     public Paciente getPaciente() { return paciente; }
     public List<Consulta> getHistorial() { return historial; }
     public Consulta getUltimaConsulta() { return historial.isEmpty() ? null : historial.get(0); }
+    public com.nutricion.entidades.Cita getProximaCita() { return proximaCita; }
     public List<Alergia> getCatalogoAlergias() { return catalogoAlergias; }
     public List<Long> getAlergiasSeleccionadas() { return alergiasSeleccionadas; }
     public void setAlergiasSeleccionadas(List<Long> alergiasSeleccionadas) { this.alergiasSeleccionadas = alergiasSeleccionadas; }
     public Consulta getConsultaActual() { return consultaActual; }
     public void setConsultaActual(Consulta consultaActual) { this.consultaActual = consultaActual; }
+    /**
+     * Antes de validar un formulario del expediente, recuerda la pestaña que lo contiene. Así, si la
+     * validación falla o la acción muestra un aviso, la vista se vuelve a dibujar en esa pestaña con sus
+     * mensajes en lugar de regresar a Historial. Las acciones que cambian de pestaña lo hacen después.
+     */
+    public void recordarPestana(ComponentSystemEvent evento) {
+        UIComponent actual = evento.getComponent();
+        while (actual != null && !(actual instanceof Tab && actual.getParent() instanceof TabView)) {
+            actual = actual.getParent();
+        }
+        if (actual == null) {
+            return;
+        }
+        int indice = 0;
+        for (UIComponent hijo : actual.getParent().getChildren()) {
+            if (hijo == actual) {
+                tabActivo = indice;
+                return;
+            }
+            if (hijo instanceof Tab && hijo.isRendered()) {
+                indice++;
+            }
+        }
+    }
+
     public int getTabActivo() { return tabActivo; }
     public void setTabActivo(int tabActivo) { this.tabActivo = tabActivo; }
     public Date getEvolucionDesde() { return evolucionDesde; }

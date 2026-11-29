@@ -323,3 +323,20 @@ a { color: var(--verde); }
     .lista-cobros .etiqueta-pago-movil { display: block; color: var(--texto-suave); font-size: 13px; margin-bottom: 4px; }
     .lista-cobros .ui-button { max-width: 100%; }
 }
+
+/* Conversaciones de WhatsApp */
+.aviso-conversaciones { border-left: 4px solid #d97706; }
+.aviso-conversaciones p { margin: 0; }
+.conversacion { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding: 4px; }
+.burbuja { max-width: 85%; padding: 8px 12px; border-radius: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.burbuja small { display: block; margin-top: 4px; color: #4a5568; font-size: 12px; }
+.burbuja-entrante { align-self: flex-start; background: #edf2f7; }
+.burbuja-saliente { align-self: flex-end; background: #def7ec; }
+
+/* Modo prueba del asistente */
+.modo-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: #fef3c7; color: #92400e; }
+.simulador { min-height: 200px; margin-bottom: 12px; }
+.nota-sistema { align-self: center; max-width: 90%; padding: 4px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 13px; text-align: center; }
+.fila-mensaje { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.fila-mensaje .campo-mensaje { flex: 1 1 260px; min-width: 0; }
+.ejemplos { display: flex; flex-wrap: wrap; gap: 8px; }

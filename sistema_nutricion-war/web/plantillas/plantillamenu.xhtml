@@ -52,6 +52,14 @@
                         <h:link outcome="/vistas/agenda/agenda" styleClass="#{view.viewId eq '/vistas/agenda/agenda.xhtml' ? 'activo' : ''}">
                             <span class="ico">📅</span> Agenda
                         </h:link>
+                        <h:link outcome="/vistas/conversaciones/lista" rendered="#{loginBean.puedeVerExpedientes}"
+                                styleClass="#{view.viewId eq '/vistas/conversaciones/lista.xhtml' ? 'activo' : ''}">
+                            <span class="ico" aria-hidden="true">💬</span> Conversaciones
+                        </h:link>
+                        <h:link outcome="/vistas/conversaciones/simulador" rendered="#{loginBean.puedeVerExpedientes}"
+                                styleClass="#{view.viewId eq '/vistas/conversaciones/simulador.xhtml' ? 'activo' : ''}">
+                            <span class="ico" aria-hidden="true">🧪</span> Probar asistente
+                        </h:link>
                         <h:link outcome="/vistas/pagos/pendientes"
                                 styleClass="#{view.viewId eq '/vistas/pagos/pendientes.xhtml' ? 'activo' : ''}">
                             <span class="ico" aria-hidden="true">$</span> Pagos

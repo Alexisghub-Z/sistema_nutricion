@@ -1,0 +1,63 @@
+package com.nutricion.asistente;
+
+import java.io.StringReader;
+import java.net.URI;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.json.Json;
+import javax.json.JsonArray;
+import javax.json.JsonObject;
+import javax.json.JsonReader;
+import javax.ws.rs.client.Client;
+import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.Entity;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+
+/** Envío de mensajes de texto libre por la API de WhatsApp Cloud (dentro de la ventana de 24 h del paciente). */
+public final class WhatsappClient {
+
+    private static final Logger LOG = Logger.getLogger(WhatsappClient.class.getName());
+
+    private WhatsappClient() {
+    }
+
+    /** Envía con la configuración del dominio. Devuelve el id del mensaje, o null si no se pudo enviar. */
+    public static String enviarTexto(String numero, String texto) {
+        if (!ConfiguracionAsistente.whatsappListo()) {
+            LOG.warning("WhatsApp no está configurado; no se envió la respuesta.");
+            return null;
+        }
+        return enviarTexto(ConfiguracionAsistente.endpointMensajes(), ConfiguracionAsistente.whatsapp("token"), numero, texto);
+    }
+
+    static String enviarTexto(URI endpoint, String token, String numero, String texto) {
+        JsonObject mensaje = Json.createObjectBuilder()
+                .add("messaging_product", "whatsapp")
+                .add("recipient_type", "individual")
+                .add("to", numero)
+                .add("type", "text")
+                .add("text", Json.createObjectBuilder().add("preview_url", false).add("body", texto))
+                .build();
+        Client cliente = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
+        try (Response respuesta = cliente.target(endpoint).request(MediaType.APPLICATION_JSON_TYPE)
+                .header("Authorization", "Bearer " + token).post(Entity.json(mensaje.toString()))) {
+            if (respuesta.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL || !respuesta.hasEntity()) {
+                LOG.log(Level.WARNING, "WhatsApp rechazó el envío (HTTP {0}).", respuesta.getStatus());
+                return null;
+            }
+            try (JsonReader json = Json.createReader(new StringReader(respuesta.readEntity(String.class)))) {
+                JsonArray mensajes = json.readObject().getJsonArray("messages");
+                String id = mensajes == null || mensajes.isEmpty() ? "" : mensajes.getJsonObject(0).getString("id", "");
+                return id.isEmpty() ? null : id;
+            }
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Falló el envío por WhatsApp ({0}).", e.getClass().getSimpleName());
+            return null;
+        } finally {
+            cliente.close();
+        }
+    }
+}

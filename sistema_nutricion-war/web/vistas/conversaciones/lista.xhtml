@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:p="http://primefaces.org/ui"
+                template="/plantillas/plantillamenu.xhtml">
+
+    <ui:define name="titulo">Conversaciones de WhatsApp</ui:define>
+    <ui:define name="content">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Conversaciones de WhatsApp</h1>
+                <p class="texto-ayuda">Pacientes que escribieron algo que el asistente no debe responder. La que lleva más tiempo esperando aparece primero.
+                    Contesta desde tu WhatsApp Business y, al terminar, márcala como atendida.</p>
+            </div>
+        </div>
+
+        <h:form id="frmConversaciones">
+            <div class="tarjeta">
+                <div class="acciones-form">
+                    <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
+                              styleClass="btn-secundario" />
+                    <p:commandButton value="Actualizar" icon="ui-icon-refresh" action="#{conversacionesBean.cargar}"
+                                     process="@this" update="tabla" styleClass="btn-secundario" />
+                </div>
+                <p:dataTable id="tabla" value="#{conversacionesBean.filas}" var="fila"
+                             emptyMessage="No hay conversaciones esperando atención.">
+                    <p:column headerText="Paciente">
+                        <strong><h:outputText value="#{fila.conversacion.nombreMostrado}" /></strong>
+                        <div class="texto-ayuda">+<h:outputText value="#{fila.conversacion.telefono}" /></div>
+                        <h:link outcome="/vistas/pacientes/expediente" value="Ver expediente"
+                                rendered="#{fila.conversacion.paciente ne null}">
+                            <f:param name="id" value="#{fila.conversacion.paciente.id}" />
+                        </h:link>
+                    </p:column>
+                    <p:column headerText="Motivo">
+                        <span class="badge badge-alerta"><h:outputText value="#{fila.conversacion.motivoDerivacion.etiqueta}" /></span>
+                    </p:column>
+                    <p:column headerText="Último mensaje">
+                        <h:outputText value="#{fila.ultimoMensaje}" />
+                    </p:column>
+                    <p:column headerText="Esperando" style="white-space: nowrap">
+                        <h:outputText value="#{fila.espera}" />
+                    </p:column>
+                    <p:column headerText="" style="white-space: nowrap">
+                        <p:commandButton value="Ver" icon="ui-icon-comment" action="#{conversacionesBean.ver(fila)}"
+                                         process="@this" update=":frmDialogoConversacion :growl"
+                                         oncomplete="PF('dlgConversacion').show()" styleClass="btn-secundario" />
+                        <p:commandButton value="Atendida" icon="ui-icon-check" action="#{conversacionesBean.atender(fila)}"
+                                         process="@this" update="tabla :growl" styleClass="btn-primario">
+                            <p:confirm header="Marcar como atendida"
+                                       message="¿Ya atendiste a #{fila.conversacion.nombreMostrado}? Saldrá de esta lista."
+                                       icon="ui-icon-help" />
+                        </p:commandButton>
+                    </p:column>
+                </p:dataTable>
+            </div>
+        </h:form>
+
+        <p:dialog header="Conversación" widgetVar="dlgConversacion" modal="true" resizable="false" width="520" height="460" dynamic="true">
+            <h:form id="frmDialogoConversacion">
+                <h:panelGroup rendered="#{conversacionesBean.abierta ne null}" layout="block">
+                    <p><strong><h:outputText value="#{conversacionesBean.abierta.nombreMostrado}" /></strong>
+                        · +<h:outputText value="#{conversacionesBean.abierta.telefono}" /></p>
+                    <div class="conversacion" role="log">
+                        <ui:repeat value="#{conversacionesBean.mensajes}" var="m">
+                            <div class="burbuja #{m.direccion eq 'ENTRANTE' ? 'burbuja-entrante' : 'burbuja-saliente'}">
+                                <div><h:outputText value="#{m.texto}" /></div>
+                                <small>
+                                    <h:outputText value="#{m.direccion eq 'ENTRANTE' ? 'Paciente' : (m.automatico ? 'Asistente' : 'Consultorio')} · " />
+                                    <h:outputText value="#{m.fecha}">
+                                        <f:convertDateTime pattern="dd/MM/yyyy HH:mm" locale="es_MX" />
+                                    </h:outputText>
+                                </small>
+                            </div>
+                        </ui:repeat>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+    </ui:define>
+
+</ui:composition>

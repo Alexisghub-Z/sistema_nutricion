@@ -53,9 +53,6 @@ public class ReservaPublicaBean implements Serializable {
     private boolean confirmacionWhatsapp;
     private boolean confirmacionEnviada;
 
-    private String codigoBusqueda;
-    private Cita citaEncontrada;
-
     @PostConstruct
     public void iniciar() {
         consultorios = consultorioFacade.activos();
@@ -67,7 +64,8 @@ public class ReservaPublicaBean implements Serializable {
             } else {
                 Mensajes.error("Este consultorio no está disponible. Elige uno de la lista.");
             }
-        } else if (!consultorios.isEmpty()) {
+        } else if (consultorios.size() == 1) {
+            // Sin enlace de consultorio solo se preselecciona cuando hay uno; con varios, el paciente elige.
             consultorioId = consultorios.get(0).getId();
         }
         fecha = Fechas.sumarDias(new Date(), 1);
@@ -89,6 +87,33 @@ public class ReservaPublicaBean implements Serializable {
 
     public String horaSlot(Date slot) {
         return new SimpleDateFormat("HH:mm", new Locale("es", "MX")).format(slot);
+    }
+
+    /** Fecha elegida en texto, por ejemplo «lunes 30 de noviembre». */
+    public String getFechaLegible() {
+        return fecha == null ? "" : new SimpleDateFormat("EEEE d 'de' MMMM", new Locale("es", "MX")).format(fecha);
+    }
+
+    /** Resumen de la fecha y hora elegidas para mostrarlo junto al botón de confirmar; vacío si falta la hora. */
+    public String getResumenSeleccion() {
+        if (slotSeleccionadoMs == null) {
+            return "";
+        }
+        Date slot = new Date(slotSeleccionadoMs);
+        return new SimpleDateFormat("EEEE d 'de' MMMM", new Locale("es", "MX")).format(slot) + " a las " + horaSlot(slot);
+    }
+
+    /** Nombre del consultorio elegido, o vacío si aún no hay uno. */
+    public String getNombreConsultorio() {
+        if (consultorioId == null || consultorios == null) {
+            return "";
+        }
+        for (Consultorio c : consultorios) {
+            if (consultorioId.equals(c.getId())) {
+                return c.getNombre();
+            }
+        }
+        return "";
     }
 
     public void reservar() {
@@ -149,26 +174,6 @@ public class ReservaPublicaBean implements Serializable {
         return confirmacionWhatsapp ? "Confirmación enviada por WhatsApp." : "Confirmación enviada por correo.";
     }
 
-    public void consultarPorCodigo() {
-        citaEncontrada = citaFacade.porCodigo(codigoBusqueda);
-        if (citaEncontrada == null) {
-            Mensajes.error("No encontramos ninguna cita con ese código.");
-        }
-    }
-
-    public void cancelarPorCodigo() {
-        try {
-            if (citaEncontrada == null) {
-                return;
-            }
-            citaEncontrada = citaFacade.cancelarPorCodigo(citaEncontrada.getCodigo());
-            Mensajes.info("La cita " + citaEncontrada.getCodigo() + " fue cancelada.");
-            cargarHorarios();
-        } catch (Exception e) {
-            Mensajes.error(e);
-        }
-    }
-
     private Consultorio consultorioSeleccionado() {
         if (consultorioId == null) {
             return null;
@@ -188,7 +193,4 @@ public class ReservaPublicaBean implements Serializable {
     public Paciente getPaciente() { return paciente; }
     public Cita getCita() { return cita; }
     public Cita getCitaConfirmada() { return citaConfirmada; }
-    public String getCodigoBusqueda() { return codigoBusqueda; }
-    public void setCodigoBusqueda(String codigoBusqueda) { this.codigoBusqueda = codigoBusqueda; }
-    public Cita getCitaEncontrada() { return citaEncontrada; }
 }

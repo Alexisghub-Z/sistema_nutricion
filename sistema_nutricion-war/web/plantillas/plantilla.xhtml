@@ -5,7 +5,8 @@
       xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
       xmlns:h="http://xmlns.jcp.org/jsf/html"
       xmlns:f="http://xmlns.jcp.org/jsf/core"
-      xmlns:p="http://primefaces.org/ui">
+      xmlns:p="http://primefaces.org/ui"
+      xmlns:pt="http://xmlns.jcp.org/jsf/passthrough">
 
     <f:view locale="es_MX">
     <ui:insert name="metadata" />
@@ -13,6 +14,7 @@
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <h:outputStylesheet name="css/estilos.css" />
+        <h:outputScript name="js/graficas.js" target="head" />
         <link rel="icon" href="#{request.contextPath}/resources/img/logo.svg" type="image/svg+xml" />
         <title><ui:insert name="titulo">Consultorio de Nutrición</ui:insert></title>
     </h:head>
@@ -26,11 +28,17 @@
                         <h:graphicImage name="img/logo.svg" alt="" styleClass="marca-logo" />
                         <span>Nutri<strong>Vida</strong></span>
                     </h:link>
-                    <nav class="nav-publica">
-                        <h:link outcome="/index" value="Inicio" />
-                        <h:link outcome="/reservar" value="Agendar cita" />
-                        <h:link outcome="/portal" value="Portal paciente" />
-                        <h:link outcome="/acceso" value="Acceso nutriólogo" styleClass="nav-acceso" />
+                    <nav class="nav-publica" aria-label="Menú del sitio">
+                        <h:link outcome="/index" value="Inicio" styleClass="#{view.viewId eq '/index.xhtml' ? 'actual' : ''}"
+                                pt:aria-current="#{view.viewId eq '/index.xhtml' ? 'page' : 'false'}" />
+                        <h:link outcome="/reservar" value="Agendar cita" styleClass="#{view.viewId eq '/reservar.xhtml' ? 'actual' : ''}"
+                                pt:aria-current="#{view.viewId eq '/reservar.xhtml' ? 'page' : 'false'}" />
+                        <h:link outcome="/mi-cita" value="Mi cita" styleClass="#{view.viewId eq '/mi-cita.xhtml' ? 'actual' : ''}"
+                                pt:aria-current="#{view.viewId eq '/mi-cita.xhtml' ? 'page' : 'false'}" />
+                        <h:link outcome="/portal" value="Portal paciente" styleClass="#{view.viewId eq '/portal.xhtml' ? 'actual' : ''}"
+                                pt:aria-current="#{view.viewId eq '/portal.xhtml' ? 'page' : 'false'}" />
+                        <h:link outcome="/acceso" value="Acceso nutriólogo" styleClass="nav-acceso #{view.viewId eq '/acceso.xhtml' ? 'actual' : ''}"
+                                pt:aria-current="#{view.viewId eq '/acceso.xhtml' ? 'page' : 'false'}" />
                     </nav>
                 </div>
             </ui:insert>
@@ -47,7 +55,7 @@
             <ui:insert name="bottom">
                 <div class="pie">
                     <span>NutriVida · Consultorio de nutrición</span>
-                    <span>Lunes a sábado, 9:00 a 19:00</span>
+                    <h:link outcome="/reservar" value="Agenda tu consulta en línea" styleClass="pie-enlace" />
                 </div>
             </ui:insert>
         </div>

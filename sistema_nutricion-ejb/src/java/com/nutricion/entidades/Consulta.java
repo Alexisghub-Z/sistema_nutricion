@@ -121,7 +121,7 @@ public class Consulta implements Serializable {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "estado_pago", nullable = false, length = 20)
-    private EstadoPago estadoPago = EstadoPago.PAGADO;
+    private EstadoPago estadoPago = EstadoPago.PENDIENTE;
 
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_pago")

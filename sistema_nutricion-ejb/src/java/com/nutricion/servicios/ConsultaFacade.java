@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import javax.ejb.EJB;
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
@@ -23,6 +24,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
 
     @PersistenceContext(unitName = "NutricionPU")
     private EntityManager em;
+
+    @EJB
+    private PagoFacade pagoFacade;
 
     public ConsultaFacade() {
         super(Consulta.class);
@@ -89,6 +93,17 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
     /** Registra o edita la consulta, con opción de cerrarla en solo lectura. */
     public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio) {
         Consulta existente = validar(c, consultorio);
+        if (existente != null && tienePago(existente) && c.getFechaPago() == null) {
+            // El cobro se liquidó en Pagos mientras el expediente seguía abierto: se conserva ese registro.
+            c.setEstadoPago(EstadoPago.PAGADO);
+            c.setMetodoPago(existente.getMetodoPago());
+            c.setMontoConsulta(existente.getMontoConsulta());
+            c.setFechaPago(existente.getFechaPago());
+        }
+        if (cerrar && !tienePago(c)) {
+            throw new ReglaNegocioException("Para cerrar la consulta registra su cobro: captura el monto y marca "
+                    + "el estado de pago como Pagado.");
+        }
         if (tienePago(c)) {
             c.setFechaPago(existente != null && tienePago(existente) ? existente.getFechaPago() : new Date());
         } else {
@@ -107,6 +122,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         } else {
             guardada = em.merge(c);
         }
+        // El identificador de la consulta nueva se asigna al escribirla.
+        em.flush();
+        pagoFacade.sincronizar(guardada);
         if (guardada.getCita() != null) {
             Cita cita = em.find(Cita.class, guardada.getCita().getId());
             cita.setEstado(EstadoCita.COMPLETADA);
@@ -131,19 +149,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return ingresosEntre(c, Fechas.inicioDelMes(hoy), Fechas.inicioMesSiguiente(hoy));
     }
 
+    /** Ingresos calculados a partir de los pagos registrados (HU-38). */
     public BigDecimal ingresosEntre(Consultorio c, Date desde, Date hasta) {
-        BigDecimal r = em.createQuery(
-                "SELECT SUM(c.montoConsulta) FROM Consulta c WHERE c.paciente.consultorio = :consultorio "
-                + "AND c.estadoPago = :estado "
-                + "AND ((c.fechaPago >= :desde AND c.fechaPago < :hasta) "
-                + "OR (c.fechaPago IS NULL AND c.fecha >= :desde AND c.fecha < :hasta))",
-                BigDecimal.class)
-                .setParameter("consultorio", c)
-                .setParameter("desde", desde)
-                .setParameter("hasta", hasta)
-                .setParameter("estado", EstadoPago.PAGADO)
-                .getSingleResult();
-        return r == null ? BigDecimal.ZERO : r;
+        return pagoFacade.ingresosEntre(c, desde, hasta);
     }
 
     public long contarPacientesActivos(Consultorio consultorio, Date ahora, int dias) {
@@ -166,7 +174,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         }
         String jpql = "SELECT NEW com.nutricion.servicios.PagoPendiente(c.id, c.paciente.nombre, c.fecha, "
                 + "c.montoConsulta, c.estadoPago) FROM Consulta c WHERE c.paciente.consultorio = :consultorio "
-                + "AND c.cerrada = true AND c.estadoPago <> :pagado AND c.montoConsulta > 0";
+                + "AND c.estadoPago <> :pagado AND c.montoConsulta > 0";
         if (!nombre.isEmpty()) jpql += " AND LOCATE(:nombre, LOWER(c.paciente.nombre)) > 0";
         if (inicio != null) jpql += " AND c.fecha >= :desde";
         if (fin != null) jpql += " AND c.fecha < :hasta";
@@ -183,7 +191,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             throw new ReglaNegocioException("Selecciona un pago y su método de cobro.");
         }
         Consulta consulta = em.createQuery("SELECT c FROM Consulta c WHERE c.id = :id "
-                + "AND c.paciente.consultorio = :consultorio AND c.cerrada = true AND c.montoConsulta > 0",
+                + "AND c.paciente.consultorio = :consultorio AND c.montoConsulta > 0",
                 Consulta.class).setParameter("id", id).setParameter("consultorio", consultorio)
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultStream().findFirst().orElse(null);
         if (consulta == null) {
@@ -194,6 +202,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         consulta.setEstadoPago(EstadoPago.PAGADO);
         consulta.setMetodoPago(metodo);
         consulta.setFechaPago(new Date());
+        pagoFacade.sincronizar(consulta);
         return true;
     }
 

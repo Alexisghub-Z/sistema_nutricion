@@ -13,9 +13,11 @@
         <class>com.nutricion.entidades.Cita</class>
         <class>com.nutricion.entidades.Recordatorio</class>
         <class>com.nutricion.entidades.Consulta</class>
+        <class>com.nutricion.entidades.Pago</class>
         <class>com.nutricion.entidades.PlanTratamiento</class>
         <class>com.nutricion.entidades.PlanAlimenticio</class>
         <class>com.nutricion.entidades.HorarioLaboral</class>
+        <class>com.nutricion.entidades.BloqueHorario</class>
         <class>com.nutricion.entidades.ConfiguracionAgenda</class>
         <class>com.nutricion.entidades.VinculoGoogleCalendar</class>
         <class>com.nutricion.entidades.BloqueoCalendario</class>

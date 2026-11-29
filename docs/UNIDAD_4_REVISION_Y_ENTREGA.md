@@ -124,6 +124,12 @@ Con HU-18 se verificaron 14 tablas. `configuracion_agenda.minutos_recordatorio_n
 
 Con el primer flujo SMAE se verificaron 16 tablas. `planes_alimenticios` referencia el cálculo guardado en `planes_tratamiento`, asociado al paciente de su consultorio, y al usuario que aprobó. Conserva una copia de la meta y los totales, la fecha de aprobación y, cuando se comparte, la fecha de entrega. `porciones_plan` referencia el plan y registra la posición, el tiempo de comida, el alimento, su grupo, la cantidad medida y el número de medios equivalentes. El borrador se mantiene en la vista JSF hasta su aprobación o descarte.
 
+### Actualización del 29 de noviembre
+
+MySQL mostró 17 tablas. `pagos` tiene PK `id`, FK a `consultorios`, `pacientes` y `consultas`, clave única `uq_pagos_consulta` e índice `(consultorio_id, fecha)`. Registra el monto, el método, el estado y la fecha de liquidación de cada cobro liquidado; la consulta conserva su monto y su estado de cobro. Al desplegar, `MigracionPagos` registró los 4 cobros pagados existentes ($1450), igual que la suma de consultas pagadas. Al eliminar un expediente se retiran primero sus pagos.
+
+`horarios_laborales` ganó `hora_inicio2` y `hora_fin2`, nulas para el horario corrido, para un segundo bloque por día. La arquitectura y el modelo completo quedan en [ARQUITECTURA.md](ARQUITECTURA.md).
+
 ## 4. Modelo de comportamiento implementado
 
 ### Actores y casos de uso del avance
@@ -305,11 +311,11 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 26-11-2026. De las 44 historias, **26 están probadas en local, 8 parciales y 10 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en local, 8 parciales y 10 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
-| HU-01 | Probada en local | Dos consultorios ficticios creados con credenciales independientes. Se verificó que la lista de sedes con reservación pública muestra ambas al guardar y tras recargar Administración. |
+| HU-01 | Probada en local | Dos consultorios ficticios creados con credenciales independientes. Se verificó que la lista de sedes con reservación pública muestra ambas al guardar y tras recargar Administración. El 29-11, Edge registró un consultorio desde `registro.xhtml` a 390 px, rechazó campos vacíos, una confirmación distinta y un correo de administración repetido, y la cuenta nueva inició sesión sin ver pacientes de otra sede. |
 | HU-02 | Probada en local | Edge comprobó acceso, cierre de sesión, bloqueo y desbloqueo. En la espera real se aceptaron 59 sondeos automáticos y Edge volvió a `/acceso.xhtml` a los 1800,20 segundos. La vista privada respondió HTTP 302 y la misma cuenta pudo iniciar sesión de nuevo. |
 | HU-03 | Probada en local | Administración creó, editó y desactivó una cuenta ficticia de recepción. El correo editado funcionó con la contraseña anterior. Recepción pudo operar la agenda y recibió una redirección al intentar abrir el expediente y el cálculo dietético. La desactivación revocó la sesión abierta y bloqueó el nuevo acceso. |
 | HU-04 | Probada en local | Edge y un buzón SMTP ficticio verificaron el enlace de 30 minutos, el rechazo al vencer y al repetir su uso, la longitud mínima, la confirmación, la revocación de la sesión anterior y la entrada con la nueva contraseña. La entrega externa requiere configurar correo y URL de la instancia. |
@@ -323,7 +329,7 @@ Matriz actualizada el 26-11-2026. De las 44 historias, **26 están probadas en l
 | HU-12 | Probada en local | Carga y descarga de PDF, JPG y PNG hasta 10 MB, con fecha de carga. Se comprobó rechazo por tamaño y firma incorrecta, y acceso limitado por rol y consultorio. |
 | HU-13 | Probada en local | Laboratorio, Estudio y Fotografía de progreso se asignan al subir. La tabla filtra cada categoría. |
 | HU-14 | Probada en local | Línea de tiempo por fecha de la foto y comparación lado a lado de dos fechas distintas. |
-| HU-15 | Probada en local | Duración, anticipación y un intervalo por día y consultorio. El guardado de parámetros y horario revierte juntos ante un error de validación. |
+| HU-15 | Probada en local | Duración, anticipación y varios bloques por día y consultorio, editados en una cuadrícula semanal con arrastre. El guardado de parámetros y horario revierte juntos ante un error de validación. Edge creó 09:00–11:00 y 16:00–18:00 arrastrando y 13:00–14:00 con un clic, movió y redimensionó bloques con ratón y teclado, quitó bloques con la ×, unió bloques encimados y conservó todo al recargar. La reserva ofreció solo 09:00, 10:00, 13:00, 16:00 y 17:00. En móvil se probaron el toque y la presión larga con arrastre. Pasaron 21 comprobaciones Java. |
 | HU-16 | Parcial | Ejecución automática observada en Payara. Con un proveedor ficticio se verificó importar ocupaciones, publicar, reprogramar y cancelar citas. Los intervalos ocupados se verificaron en Edge contra MySQL. Queda conectar una cuenta de Google y verificar el ciclo externo de punta a punta. |
 | HU-17 | Probada en local | Recepción vio los estados Pendiente, Confirmada y Cancelada. La reprogramación a un turno ocupado se rechazó y conservó las dos citas. La hora libre se guardó y persistió al recargar. La cancelación desde recepción liberó el turno en la reserva pública. |
 | HU-18 | Probada en local | Margen de 5 a 1440 minutos por consultorio. Un temporizador publica avisos con día, hora, paciente y motivo en las vistas de administración y nutrición. Se verificaron en Edge la actualización automática, la separación por rol y consultorio, la cancelación y la reprogramación. |
@@ -340,15 +346,15 @@ Matriz actualizada el 26-11-2026. De las 44 historias, **26 están probadas en l
 | HU-29 | Pendiente | Repertorio de preparaciones oaxaqueñas y preferencia regional al generar. |
 | HU-30, HU-31, HU-32, HU-33, HU-34, HU-35, HU-36 | Pendientes | Canal de WhatsApp, apartados, recordatorios de pacientes y derivación de conversaciones. |
 | HU-37 | Probada en local | Panel de citas de hoy y pacientes distintos con consulta atendida en el periodo configurable. Edge comprobó el cambio de 60 a 7 días, la persistencia tras recargar y el sondeo de la vista visible. |
-| HU-38 | Probada en local | Ingresos por consultorio con comparación porcentual del mes anterior. Una consulta previa liquidada durante la prueba se sumó al mes de liquidación. Los registros históricos sin esa fecha conservan la del servicio. |
-| HU-39 | Probada en local | Recepción consultó los cobros pendientes de su sede, filtró por nombre y por fechas inclusivas y eligió el método al liquidar. La fila pagada salió del listado y la consulta permaneció cerrada. |
+| HU-38 | Probada en local | Ingresos por consultorio con comparación porcentual del mes anterior, calculados con la tabla `pagos`. En Edge, un cobro pendiente de $420 no sumó ingresos y tras liquidarlo el panel mostró $420. Los cobros históricos sin fecha de liquidación conservan la del servicio. |
+| HU-39 | Probada en local | Recepción consultó los cobros pendientes de su sede, filtró por nombre y por fechas inclusivas y eligió el método al liquidar. La fila pagada salió del listado y la consulta permaneció cerrada. El cobro liquidado aparece en **Pagos registrados** con fecha, monto y método, solo para su consultorio. |
 | HU-40 | Pendiente | Bandeja de conversaciones de WhatsApp con orden de espera y acción de atención. |
 | HU-41 | Probada en local | El panel estima la asistencia por paciente a partir de citas pasadas completadas y ausencias registradas durante el periodo configurado. Edge comprobó 50% resaltado, exclusión de cancelaciones y estado vacío en otra sede. |
 | HU-42 | Probada en local | Código de portal propio en el expediente. La confirmación pública entrega el código de la cita. |
 | HU-43 | Probada en local | Próxima cita con ubicación, confirmación y cancelación visibles desde agenda. El portal abierto vuelve a consultar su estado con Actualizar portal. |
 | HU-44 | Probada en local | Mediciones cerradas y gráficas de peso e IMC en el portal a 390 px y en el PDF de impresión de una página. El portal muestra alimentos y cantidades del plan entregado. Las notas, las metas clínicas y los borradores quedan en el expediente. |
 
-Historias técnicas: HT-03, HT-04 y HT-08 tienen avances de arquitectura/modelo básico, pantallas y documentación, pero faltan sus criterios completos. Esta revisión no prueba entrevistas, validación del asesor/nutriólogo, capacitación o producción (HT-01, HT-02, HT-06, HT-07, HT-09). Git local y entorno se describen para HT-05, sin declarar entregado un flujo de publicación o CI no verificado.
+Historias técnicas: HT-03 y HT-08 cuentan con [ARQUITECTURA.md](ARQUITECTURA.md) (aislamiento por consultorio, 17 tablas e integraciones) y el [manual de usuario](MANUAL_USUARIO.md) de los cuatro perfiles; falta revisarlos con el asesor y el consultorio. HT-04 tiene pantallas implementadas, sin prototipos validados con el usuario. Esta revisión no prueba entrevistas, validación del asesor/nutriólogo, capacitación o producción (HT-01, HT-02, HT-06, HT-07, HT-09). Git local y entorno se describen para HT-05, sin declarar entregado un flujo de publicación o CI no verificado.
 
 ### Orden recomendado de continuación
 

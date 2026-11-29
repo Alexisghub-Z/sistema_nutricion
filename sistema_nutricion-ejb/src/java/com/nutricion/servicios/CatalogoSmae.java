@@ -119,6 +119,34 @@ final class CatalogoSmae {
         return permitidos;
     }
 
+    /** Nombres normalizados de las restricciones del paciente, partidos en frases ("frutos secos", "nuez"...). */
+    static Set<String> nombresRestringidos(Paciente paciente, List<Alergia> alergias) {
+        Set<String> nombres = new java.util.LinkedHashSet<>();
+        for (String nombre : evaluar(paciente, alergias).keySet()) {
+            for (String parte : normalizar(nombre).split("[(),/;]| y ")) {
+                if (parte.trim().length() >= 3) {
+                    nombres.add(parte.trim());
+                }
+            }
+        }
+        return nombres;
+    }
+
+    /** Palabras con las que un texto puede nombrar el alimento: su etiqueta, su primera palabra y sus alias. */
+    static Set<String> terminosDe(Alimento alimento) {
+        Set<String> terminos = new java.util.LinkedHashSet<>();
+        String etiqueta = normalizar(alimento.etiqueta);
+        terminos.add(etiqueta);
+        String primera = etiqueta.split(" ")[0];
+        if (primera.length() >= 4) {
+            terminos.add(primera);
+        }
+        for (String alias : alimento.alias) {
+            terminos.add(normalizar(alias));
+        }
+        return terminos;
+    }
+
     static RevisionCatalogoSmae revisar(Paciente paciente, List<Alergia> alergias) {
         Map<String, Set<Alimento>> restricciones = evaluar(paciente, alergias);
         List<String> sinVerificar = new ArrayList<>();

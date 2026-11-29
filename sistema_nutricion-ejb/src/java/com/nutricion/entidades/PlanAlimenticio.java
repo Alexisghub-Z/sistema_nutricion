@@ -48,6 +48,16 @@ public class PlanAlimenticio implements Serializable {
     @OrderColumn(name = "posicion", nullable = false)
     private List<PorcionPlan> porciones = new ArrayList<>();
 
+    /** Platillos propuestos por la IA a partir de las porciones; vacío si no se pidieron. */
+    @ElementCollection
+    @CollectionTable(name = "platillos_plan", joinColumns = @JoinColumn(name = "plan_id", nullable = false))
+    @OrderColumn(name = "posicion", nullable = false)
+    private List<PlatilloPlan> platillos = new ArrayList<>();
+
+    /** Ajustes en lenguaje natural que pidió el nutriólogo para llegar a este borrador. */
+    @Column(name = "ajustes_solicitados", length = 500)
+    private String ajustesSolicitados;
+
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_aprobacion", nullable = false)
     private Date fechaAprobacion;
@@ -93,6 +103,20 @@ public class PlanAlimenticio implements Serializable {
 
     public void entregar() { this.fechaEntrega = new Date(); }
 
+    /** Solo se usa mientras es borrador: los platillos se reemplazan por completo. */
+    public void asignarPlatillos(List<PlatilloPlan> nuevos, String ajustes) {
+        this.platillos.clear();
+        this.platillos.addAll(nuevos);
+        String texto = ajustes == null ? "" : ajustes.trim();
+        this.ajustesSolicitados = texto.isEmpty() ? null : (texto.length() > 500 ? texto.substring(0, 500) : texto);
+    }
+
+    public List<PlatilloPlan> platillosDe(TiempoComida tiempo) {
+        return platillos.stream().filter(p -> p.getTiempo() == tiempo).collect(Collectors.toList());
+    }
+
+    public boolean isConPlatillos() { return !platillos.isEmpty(); }
+
     public List<PorcionPlan> porcionesDe(TiempoComida tiempo) {
         return porciones.stream().filter(p -> p.getTiempo() == tiempo).collect(Collectors.toList());
     }
@@ -115,6 +139,8 @@ public class PlanAlimenticio implements Serializable {
     public double getLipidos() { return lipidos; }
     public double getCarbohidratos() { return carbohidratos; }
     public List<PorcionPlan> getPorciones() { return Collections.unmodifiableList(porciones); }
+    public List<PlatilloPlan> getPlatillos() { return Collections.unmodifiableList(platillos); }
+    public String getAjustesSolicitados() { return ajustesSolicitados; }
     public Date getFechaAprobacion() { return fechaAprobacion; }
     public Date getFechaEntrega() { return fechaEntrega; }
 }

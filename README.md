@@ -243,6 +243,18 @@ El borrador propone un día en cinco tiempos con medios equivalentes. Este prime
 
 `scripts/probar-validaciones.ps1` comprueba el rechazo de porcentajes negativos, mayores de 100 u omitidos, y de una suma distinta de 100. También verifica que la fachada guarde los valores válidos de los extremos del rango.
 
+#### Platillos y ajustes en lenguaje natural con IA (HU-27)
+
+En **Pacientes → Expediente → Plan alimenticio**, con un borrador SMAE generado, el bloque **Platillos y ajustes con IA** permite:
+
+- **Proponer platillos.** La IA redacta un platillo por tiempo de comida (nombre, descripción corta) con los alimentos y las porciones que Java ya calculó. No cambia calorías, macros ni cantidades. Cada platillo debe usar **exactamente** los alimentos de su tiempo; Java rechaza cualquier respuesta que agregue o quite ingredientes, use un formato distinto, nombre un alimento restringido para el paciente (incluidos sus equivalentes: sin lácteos tampoco hay queso, yogur ni crema) o mencione un alimento del catálogo que no está en ese tiempo. Si la primera respuesta no sirve, se reintenta una vez diciéndole a la IA por qué.
+- **Pedir ajustes en lenguaje natural**, por ejemplo «sin lácteos» o «más variedad en la cena». La IA solo interpreta la indicación en una de dos cosas: alimentos a quitar (Java **recalcula las porciones sin ellos** y conserva la meta guardada) o una indicación de estilo para los platillos. Se acumulan hasta 10 ajustes sobre el mismo borrador. Si la indicación pide cambiar calorías, macros o cantidades, se rechaza y se remite a Cálculo dietético. Si algo falla, el borrador queda como estaba.
+- **Aprobar.** Los platillos y los ajustes pedidos se guardan con el plan aprobado (tablas `platillos_plan` y la columna `ajustes_solicitados`) y el paciente ve los platillos en el portal. Al aprobar, entregar y mostrar en el portal se vuelve a validar el texto contra las alergias vigentes: si se registra después una que un platillo nombra, el portal oculta el plan.
+
+Requiere las propiedades `nutricion.ia.endpoint`, `nutricion.ia.apiKey` y `nutricion.ia.modelo` de la sección **Asistente de WhatsApp con IA**. Sin ellas, los botones aparecen deshabilitados y el borrador SMAE sigue funcionando. A la IA solo se le envían los códigos y las medidas de las porciones y el texto de los ajustes: **no escribas datos personales del paciente en un ajuste**. Los platillos son propuestas: el nutriólogo debe revisarlos antes de aprobar (HU-28), porque Java no puede comprobar ingredientes que no estén en el catálogo, como una salsa o un aderezo.
+
+**Pruebas.** `scripts/probar-platillos-ia.ps1` (o `.sh` en Linux) ejecuta 60 comprobaciones con datos ficticios: validación estricta de la respuesta, alergias y equivalentes, reintento, ajustes y fallas de la IA. No usa cuentas reales. La cocina regional oaxaqueña (HU-29) no está incluida.
+
 #### Ver consultorios con reservación pública
 
 Abre **Administración → Consultorio**. La sección **Consultorios con reservación pública** muestra las sedes activas y sus enlaces de reserva, incluidas las que se dieron de alta antes. Tras crear una sede activa, aparece en la lista. **Actualizar lista** consulta las sedes sin recargar la página. La tabla de edición y las cuentas de usuario quedan ligadas al consultorio de la sesión.

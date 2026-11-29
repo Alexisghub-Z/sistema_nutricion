@@ -28,6 +28,24 @@ La prueba de punta a punta encontró un error propio: con claves autogeneradas, 
 
 **No se verificó:** ninguna cuenta real de Meta ni del proveedor de IA, la lista de palabras clínicas con el nutriólogo, el recorrido en Edge, la verificación del webhook desde Meta con una URL pública, ni la actualización del informe de Word (la ruta de este documento es de Windows). HU-35, HU-36 y HU-40 quedan **parciales**. La matriz registra **26 probadas, 11 parciales y 7 pendientes**. Siguen pendientes agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
 
+### Platillos con IA y ajustes en lenguaje natural (HU-27)
+
+- **Qué hace.** Con un borrador SMAE generado, la IA redacta un platillo por tiempo de comida con los alimentos que Java ya asignó (`PlatillosIa`, `PlatillosService`), y el nutriólogo puede pedir ajustes («sin lácteos», «más variedad en la cena») sobre el mismo borrador. Regla de diseño del README: la IA solo propone y Java valida. Cada platillo debe usar exactamente los alimentos de su tiempo; se rechaza el formato inválido, los ingredientes de más o de menos, los alimentos restringidos (con sus equivalentes) y los del catálogo ajenos al tiempo. Se reintenta una vez. Un ajuste que quita alimentos hace que Java recalcule las porciones y conserve la meta; uno que pide cambiar calorías o macros se rechaza.
+- **Modelo.** `PlatilloPlan` (tabla `platillos_plan`) y `planes_alimenticios.ajustes_solicitados`. Aprobar, entregar y mostrar en el portal revalidan estructura y texto de los platillos contra las alergias vigentes.
+- **IA.** Reutiliza el cliente y las propiedades `nutricion.ia.*` del asistente de WhatsApp. Sin IA configurada los botones se deshabilitan. A la IA no se le envían datos del paciente, solo códigos y medidas y el texto del ajuste.
+- **Rama.** `feature/platillos-ia`, encima de `feature/asistente-whatsapp-ia` (reutiliza su cliente de IA): debe fusionarse después de ella.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-platillos-ia.ps1` o `.sh`) | 60 correctas, más 3 del cliente de IA ampliado (83 en total en las del asistente) |
+| Pruebas Java anteriores | 22, 20, 5, 9, 15 y 6 correctas, sin cambios |
+| Platillos y ajustes contra Payara y MySQL, con una IA simulada, sesión real y paciente ficticio | 45 correctas, repetidas dos veces: platillos, ajustes acumulados, meta de 1800 kcal ±5%, rechazos, reintento, aprobación, guardado en MySQL, portal con el código del paciente, alergia registrada después y eliminación del paciente con sus planes |
+| Sin IA configurada | 7 correctas: borrador SMAE disponible, aviso en pantalla, botones deshabilitados y ninguna llamada |
+
+La prueba de punta a punta usó un paciente ficticio propio (`QA Platillos`) que se eliminó desde la lista de la app; la base quedó con las 3 muestras originales. Edge no se usó: se comprobó con peticiones ajax reales de JSF.
+
+**No se verificó:** el proveedor de IA real (calidad y estilo de los platillos, y cuántas veces responde con un formato inválido), la validación de los ajustes y los platillos con el nutriólogo, el recorrido en Edge ni la actualización del informe de Word (su ruta es de Windows). HU-27 queda **parcial**. HU-29 (cocina regional oaxaqueña) sigue pendiente: el catálogo de 16 alimentos no se amplió.
+
 ## Continuación del 26 de noviembre de 2026
 
 ### Consulta del catálogo SMAE y los márgenes del borrador
@@ -367,4 +385,4 @@ Ensayar el guion y el cuestionario, comprobar qué formato de entrega pide el pr
 >
 > Mantén el EAR raíz con Java EE 8 `javax.*`, NetBeans/Ant, JDK 17, Payara 5.2022.3, JSF 2.3 y PrimeFaces 5.0. Al cierre, el EAR de `.cache/despliegues/20261126-235250-067` devolvió HTTP 200. `NutricionMySQLPool` pasó el ping y MySQL 8.0.41 mostró 16 tablas. Pasaron 41 comprobaciones del plan, 28 de cálculo y 40 de agenda, expediente y portal en Edge, y 53 Java. Usa datos ficticios y limpia solo los registros de cada prueba.
 >
-> La matriz registra 26 historias probadas en local, 11 parciales y 7 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.
+> La matriz registra 26 historias probadas en local, 12 parciales y 6 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.

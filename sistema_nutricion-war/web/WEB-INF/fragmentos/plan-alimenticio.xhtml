@@ -26,6 +26,42 @@
                 <ui:param name="tiempos" value="#{expedienteBean.tiemposComida}" />
                 <ui:param name="mostrarMeta" value="#{true}" />
             </ui:include>
+            <div class="ia-platillos">
+                <h3>Platillos y ajustes con IA</h3>
+                <h:panelGroup rendered="#{not expedienteBean.iaConfigurada}" layout="block">
+                    <span class="badge badge-alerta">IA sin configurar</span>
+                    <span class="texto-ayuda">Configura <code>nutricion.ia.endpoint</code>, <code>nutricion.ia.apiKey</code> y
+                        <code>nutricion.ia.modelo</code> en Payara para usar esta función (consulta el README).</span>
+                </h:panelGroup>
+                <p class="texto-ayuda">La IA redacta un platillo por tiempo de comida con los alimentos y las porciones que el sistema
+                    ya calculó. No cambia calorías, macros ni cantidades, y Java valida el resultado antes de mostrarlo.
+                    No escribas datos personales del paciente en los ajustes.</p>
+                <div class="acciones-form">
+                    <p:commandButton id="btnPlatillos" value="Proponer platillos con IA" icon="ui-icon-lightbulb"
+                                     action="#{expedienteBean.proponerPlatillosIa}" process="@this" update="@form :growl"
+                                     disabled="#{not expedienteBean.iaConfigurada}" styleClass="btn-secundario" />
+                </div>
+                <div class="campo">
+                    <p:outputLabel for="instruccionAjuste" value="Pide un ajuste en lenguaje natural" />
+                    <div class="fila-mensaje">
+                        <p:inputText id="instruccionAjuste" value="#{expedienteBean.instruccionAjuste}" maxlength="200"
+                                     placeholder="Ej. sin lácteos, más variedad en la cena" styleClass="campo-mensaje"
+                                     disabled="#{not expedienteBean.iaConfigurada}" />
+                        <p:commandButton id="btnAjuste" value="Aplicar ajuste" icon="ui-icon-wrench"
+                                         action="#{expedienteBean.aplicarAjusteIa}" process="@form" update="@form :growl"
+                                         disabled="#{not expedienteBean.iaConfigurada}" styleClass="btn-secundario" />
+                    </div>
+                </div>
+                <h:panelGroup rendered="#{not empty expedienteBean.ajustesPlan.instrucciones}" layout="block" styleClass="ajustes-aplicados">
+                    <span class="texto-ayuda">Ajustes aplicados:</span>
+                    <ui:repeat value="#{expedienteBean.ajustesPlan.instrucciones}" var="ajuste">
+                        <span class="badge badge-neutro"><h:outputText value="#{ajuste}" /></span>
+                    </ui:repeat>
+                </h:panelGroup>
+                <p:blockUI block="borradorAlimenticio" trigger="btnPlatillos btnAjuste">
+                    Consultando a la IA… puede tardar hasta un minuto.
+                </p:blockUI>
+            </div>
             <div class="plan-smae-revision">
                 <h:selectBooleanCheckbox id="revisionAlimenticia" value="#{expedienteBean.revisionAlimenticiaConfirmada}" />
                 <h:outputLabel for="revisionAlimenticia"

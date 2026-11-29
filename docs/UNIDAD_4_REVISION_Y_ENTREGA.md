@@ -305,7 +305,7 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 26-11-2026. De las 44 historias, **26 están probadas en local, 8 parciales y 10 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en local, 11 parciales y 7 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
@@ -338,11 +338,13 @@ Matriz actualizada el 26-11-2026. De las 44 historias, **26 están probadas en l
 | HU-27 | Pendiente | Ajustes en lenguaje natural sobre el mismo borrador. |
 | HU-28 | Probada en local | Nutrición confirmó la revisión y aprobó un borrador que persistió al recargar. El portal mostró el plan tras la acción de entrega y para el código del paciente correspondiente. Descartar o recargar retiró los borradores de la vista. |
 | HU-29 | Pendiente | Repertorio de preparaciones oaxaqueñas y preferencia regional al generar. |
-| HU-30, HU-31, HU-32, HU-33, HU-34, HU-35, HU-36 | Pendientes | Canal de WhatsApp, apartados, recordatorios de pacientes y derivación de conversaciones. |
+| HU-30, HU-31, HU-32, HU-33, HU-34 | Pendientes | Agendar, reagendar y cancelar por WhatsApp, apartados con confirmación en dos pasos y recordatorios de 24 h y 1 h para pacientes. |
+| HU-35 | Parcial | El webhook recibe el mensaje firmado por Meta y el asistente deriva a una persona los temas clínicos (alimentación concreta, síntomas, medicamentos, estudios, suplementos), las peticiones de hablar con alguien y los cambios o cancelaciones de cita. Si la IA falla, devuelve un formato inválido o tiene confianza menor al umbral, también deriva. Tras derivar, el asistente guarda silencio 24 h o hasta que se atienda la conversación. Probada en local con WhatsApp e IA ficticios; falta validar con cuentas autorizadas y revisar con el nutriólogo la lista de palabras. |
+| HU-36 | Parcial | El panel muestra «WhatsApp por atender» con el número de conversaciones derivadas y se actualiza con el sondeo de 30 s (3 → 2 al atender una). La bandeja indica el paciente y el motivo. No hay notificación push. |
 | HU-37 | Probada en local | Panel de citas de hoy y pacientes distintos con consulta atendida en el periodo configurable. Edge comprobó el cambio de 60 a 7 días, la persistencia tras recargar y el sondeo de la vista visible. |
 | HU-38 | Probada en local | Ingresos por consultorio con comparación porcentual del mes anterior. Una consulta previa liquidada durante la prueba se sumó al mes de liquidación. Los registros históricos sin esa fecha conservan la del servicio. |
 | HU-39 | Probada en local | Recepción consultó los cobros pendientes de su sede, filtró por nombre y por fechas inclusivas y eligió el método al liquidar. La fila pagada salió del listado y la consulta permaneció cerrada. |
-| HU-40 | Pendiente | Bandeja de conversaciones de WhatsApp con orden de espera y acción de atención. |
+| HU-40 | Parcial | La bandeja **Conversaciones** (administración y nutrición) lista las conversaciones derivadas con la que más lleva esperando primero y permite ver los mensajes. «Atendida» la retira de la lista y, si el paciente vuelve a escribir, el asistente retoma. Probada en local con una sesión real; falta recorrerla en navegador y con cuentas autorizadas. |
 | HU-41 | Probada en local | El panel estima la asistencia por paciente a partir de citas pasadas completadas y ausencias registradas durante el periodo configurado. Edge comprobó 50% resaltado, exclusión de cancelaciones y estado vacío en otra sede. |
 | HU-42 | Probada en local | Código de portal propio en el expediente. La confirmación pública entrega el código de la cita. |
 | HU-43 | Probada en local | Próxima cita con ubicación, confirmación y cancelación visibles desde agenda. El portal abierto vuelve a consultar su estado con Actualizar portal. |
@@ -354,7 +356,7 @@ Historias técnicas: HT-03, HT-04 y HT-08 tienen avances de arquitectura/modelo 
 
 1. Confirmar los siete apartados de la nota con el consultorio (HU-10) y revisar con el nutriólogo los coeficientes, factores y rangos del cálculo (HU-22).
 2. Validar con el consultorio el catálogo SMAE inicial, la cobertura de alérgenos y las tolerancias. Continuar con el catálogo autorizado, los ajustes en lenguaje natural y el repertorio regional (HU-25 a HU-27 y HU-29).
-3. Validar Calendar y correo o WhatsApp con cuentas autorizadas. Verificar la atención y la bandeja de conversaciones al incorporar el asistente (HU-16, HU-19, HU-21, HU-30 a HU-36 y HU-40).
+3. Validar Calendar y correo o WhatsApp con cuentas autorizadas. Validar con cuentas reales de Meta y del proveedor de IA el asistente y su bandeja (HU-35, HU-36 y HU-40) y continuar con agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34); validar también HU-16, HU-19 y HU-21.
 
 ### Revisión con el consultorio
 

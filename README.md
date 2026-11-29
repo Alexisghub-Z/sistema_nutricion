@@ -276,6 +276,33 @@ Al reservar desde el sitio público, la confirmación se intenta después de gua
 
 `scripts/probar-confirmaciones.ps1` comprueba el contenido del correo, el número internacional, el cuerpo de la plantilla y las respuestas de un proveedor de WhatsApp ficticio. La configuración real de ambos canales se valida con cuentas autorizadas. Los secretos quedan en el dominio de Payara.
 
+#### Asistente de WhatsApp con IA (HU-35, HU-36 y HU-40)
+
+El asistente contesta por WhatsApp lo que sí puede responder con datos del consultorio y **pasa a una persona** todo lo demás. Cada mensaje sigue este orden: ¿pide hablar con alguien?, ¿es una pregunta clínica o de su plan?, ¿quiere cambiar o cancelar una cita?, ¿es un saludo o una pregunta frecuente (horario, dirección, contacto, reservar)? y, solo si nada aplica, se consulta a la IA. Si la IA falla, devuelve un formato inválido o tiene una confianza menor al umbral, la conversación también se deriva. Después de derivar, el asistente guarda silencio durante 24 h o hasta que alguien marque la conversación como atendida.
+
+- **Panel.** El aviso **WhatsApp por atender** aparece en las páginas del panel de administración y nutrición, y la bandeja **Conversaciones** muestra primero la conversación que lleva más tiempo esperando. Contesta desde tu WhatsApp Business y marca **Atendida** para retirarla.
+- **Modo prueba.** **Probar asistente** (menú del panel, o desde Conversaciones) permite chatear como si fueras un paciente y ver qué respondería el asistente y por qué: saludo, pregunta frecuente, regla de derivación o IA. Usa las mismas reglas y la misma IA que el servicio real, pero no envía nada por WhatsApp, no guarda nada ni aparece en la bandeja. Funciona sin cuentas ni llaves: sin IA configurada, lo que no sea saludo, pregunta frecuente o regla se deriva. Incluye ejemplos y **Reiniciar**.
+- **Privacidad.** A la IA solo se le envían los mensajes recientes de esa conversación y los datos públicos del consultorio: ni el teléfono ni el nombre del paciente. Los temas clínicos no se envían a la IA.
+- **Alcance de esta entrega.** No agenda, reagenda ni cancela por WhatsApp, ni envía recordatorios a pacientes (HU-30 a HU-34).
+
+**Configuración en Payara** (propiedades JVM del dominio; los valores no van en Git ni en este archivo):
+
+| Propiedad `nutricion.…` | Uso |
+|---|---|
+| `whatsapp.version`, `whatsapp.numeroId`, `whatsapp.token` | Envío por WhatsApp Cloud API. Son las mismas de las confirmaciones de reserva. |
+| `whatsapp.verifyToken` | Texto que tú eliges y escribes en Meta al registrar el webhook. |
+| `whatsapp.appSecret` | Secreto de la app de Meta (**Configuración de la app → Básica**). Firma de los mensajes entrantes. |
+| `whatsapp.consultorio` | Opcional. Slug del consultorio que atiende este número; por omisión, el primero activo. |
+| `ia.endpoint`, `ia.apiKey`, `ia.modelo` | Endpoint completo de chat compatible con OpenAI (por ejemplo `https://api.openai.com/v1/chat/completions`), su llave y el modelo. |
+| `ia.umbral` | Opcional. Confianza mínima de 0 a 1 para responder sin una persona. Por omisión 0.7. |
+| `publicUrl` | Opcional. URL pública del sitio; permite dar el enlace de reservación. |
+
+Se agregan en la consola de Payara (**server-config → JVM Settings → JVM Options**) como `-Dnutricion.ia.modelo=…` y requieren reiniciar el dominio. Para no dejar llaves en claro puede usarse un alias de contraseña de Payara (`asadmin create-password-alias`) y escribir `${ALIAS=nombre}` como valor. `whatsapp.baseUrl` existe solo para pruebas locales y únicamente admite `https` o `http` hacia la misma máquina.
+
+**Registrar el webhook en Meta.** En la app de Meta, **WhatsApp → Configuración**, usa como URL de devolución de llamada `https://<tu dominio público>/sistema_nutricion-war/api/whatsapp/webhook`, el `verifyToken` configurado y suscríbete al campo `messages`. Meta exige HTTPS accesible desde internet, así que en desarrollo hace falta un túnel. El webhook responde 403 mientras falte `verifyToken` o `appSecret` y rechaza cualquier petición sin firma válida (HMAC-SHA256).
+
+**Pruebas.** `scripts/probar-asistente-whatsapp.ps1` (o `.sh` en Linux) compila el módulo EJB y ejecuta 80 comprobaciones con datos ficticios y servidores HTTP locales: palabras clave, firma, lectura del webhook, formato de la IA, decisiones y los clientes de WhatsApp e IA. No usa cuentas reales. La validación de punta a punta con Meta y el proveedor de IA reales sigue pendiente.
+
 ## Compilar sin el IDE (opcional)
 
 Con el Ant que trae NetBeans:

@@ -4,6 +4,30 @@
 
 El informe detallado y su resumen de exposición están en `C:\Users\yaxti_cm5rg3t\Downloads\NutriVida - Avance y resumen.docx`. Después de cada avance, actualizar ese mismo archivo con la fecha, el cambio y sus pruebas antes de «Resumen para exponer». Mantener el resumen al final con el estado vigente.
 
+## Continuación del 29 de noviembre de 2026
+
+### Asistente de WhatsApp con IA: base y derivación a una persona (HU-35, HU-36 y HU-40)
+
+- **HU-35.** `POST /api/whatsapp/webhook` recibe los mensajes de WhatsApp Cloud API. `GET` verifica el token y `POST` exige la firma HMAC-SHA256 de la app; sin `verifyToken` o `appSecret` configurados responde 403. `AsistenteWhatsapp` atiende cada mensaje en segundo plano: deriva a una persona las peticiones de hablar con alguien, los temas clínicos y los cambios o cancelaciones de cita; contesta saludos y preguntas frecuentes con los datos reales del consultorio (horario, dirección, contacto, enlace de reserva); y consulta a la IA solo si nada de lo anterior aplica. Una IA que falla, que no responde en el formato JSON esperado o cuya confianza queda bajo el umbral deriva la conversación, y su texto nunca se envía al paciente. Tras derivar, el asistente guarda silencio 24 h o hasta que se atienda la conversación.
+- **HU-36 y HU-40.** El aviso «WhatsApp por atender» usa el sondeo de 30 s de los recordatorios. La bandeja **Conversaciones** (`vistas/conversaciones/lista.xhtml`) ordena por tiempo de espera, muestra los mensajes y marca la conversación como atendida. Recepción no entra: el filtro solo le permite Agenda y Pagos.
+- **Modo prueba.** `vistas/conversaciones/simulador.xhtml` (`SimuladorBean`) simula una conversación con las mismas reglas y la misma IA del asistente real, sin enviar por WhatsApp ni guardar nada. Edge no se usó: se comprobó con una sesión real y peticiones ajax de JSF (14 comprobaciones, más el caso de Reiniciar dentro de la misma vista) y MySQL confirmó 0 conversaciones creadas.
+- **Modelo.** Dos tablas nuevas, `conversaciones_whatsapp` (única por consultorio y teléfono, con estado, motivo y fechas) y `mensajes_whatsapp` (con `wa_message_id` único para no procesar dos veces los reenvíos de Meta). Se vincula al paciente solo si hay exactamente uno con esos 10 últimos dígitos. Al eliminar un paciente sus conversaciones se conservan sin vínculo.
+- **Configuración.** Propiedades JVM `nutricion.whatsapp.*` y `nutricion.ia.*` en el dominio de Payara; no se versionan. A la IA no se le envía teléfono ni nombre del paciente. Detalle en el README.
+- **Referencia.** Se adaptó la lógica de derivación, el silencio de 24 h y los motivos de `paulnutriologo`, que usa OpenAI y Twilio. Aquí se usa un endpoint configurable tipo OpenAI y la Cloud API de Meta, como pide el README.
+
+Ant compiló el EAR raíz con JDK 17 y Payara 5.2022.3 sirvió una copia expandida de ambos módulos en `.cache/despliegues/`. MySQL 8.0.46 mostró 18 tablas. La ejecución fue en Linux con la base en Docker, no en el entorno Windows de las revisiones anteriores.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-asistente-whatsapp.ps1` o `.sh`) | 80 correctas |
+| Pruebas Java anteriores (pacientes, planes, macros, confirmaciones, calendario y sesión) | 22, 20, 5, 9, 15 y 6 correctas, sin cambios |
+| Webhook y asistente contra Payara y MySQL, con Meta e IA simulados por un servidor local | 41 correctas: verificación y firma, número ajeno, saludo y horario sin IA, IA con llave, derivación clínica, silencio, reenvío sin duplicar, formato inválido, confianza baja y cancelación |
+| Panel con sesión real por HTTP | Bandeja con tres filas ordenadas, aviso de 3 y luego 2, «Atendida» persistida y retomada del asistente tras un mensaje nuevo |
+
+La prueba de punta a punta encontró un error propio: con claves autogeneradas, la conversación recién creada no tenía `id` hasta insertarse y el primer mensaje de cada conversación quedaba sin respuesta. Se corrigió con un `flush` y las 41 comprobaciones se repitieron completas. Se retiraron los registros ficticios de las dos tablas nuevas; los pacientes y el usuario existentes no se tocaron.
+
+**No se verificó:** ninguna cuenta real de Meta ni del proveedor de IA, la lista de palabras clínicas con el nutriólogo, el recorrido en Edge, la verificación del webhook desde Meta con una URL pública, ni la actualización del informe de Word (la ruta de este documento es de Windows). HU-35, HU-36 y HU-40 quedan **parciales**. La matriz registra **26 probadas, 11 parciales y 7 pendientes**. Siguen pendientes agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
+
 ## Continuación del 26 de noviembre de 2026
 
 ### Consulta del catálogo SMAE y los márgenes del borrador
@@ -343,4 +367,4 @@ Ensayar el guion y el cuestionario, comprobar qué formato de entrega pide el pr
 >
 > Mantén el EAR raíz con Java EE 8 `javax.*`, NetBeans/Ant, JDK 17, Payara 5.2022.3, JSF 2.3 y PrimeFaces 5.0. Al cierre, el EAR de `.cache/despliegues/20261126-235250-067` devolvió HTTP 200. `NutricionMySQLPool` pasó el ping y MySQL 8.0.41 mostró 16 tablas. Pasaron 41 comprobaciones del plan, 28 de cálculo y 40 de agenda, expediente y portal en Edge, y 53 Java. Usa datos ficticios y limpia solo los registros de cada prueba.
 >
-> La matriz registra 26 historias probadas en local, 8 parciales y 10 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.
+> La matriz registra 26 historias probadas en local, 11 parciales y 7 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.

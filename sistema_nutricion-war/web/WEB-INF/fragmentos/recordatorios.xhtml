@@ -6,6 +6,14 @@
     <h:form id="frmRecordatorios" rendered="#{loginBean.puedeVerExpedientes}">
         <div role="status" aria-live="polite">
             <h:panelGroup id="avisos" layout="block">
+                <h:panelGroup rendered="#{recordatoriosBean.conversacionesPendientes gt 0}" layout="block"
+                              styleClass="tarjeta recordatorios aviso-conversaciones">
+                    <h2 class="subtitulo-seccion">WhatsApp por atender</h2>
+                    <p>
+                        <h:outputText value="#{recordatoriosBean.conversacionesPendientes} #{recordatoriosBean.conversacionesPendientes eq 1 ? 'conversación espera' : 'conversaciones esperan'} a una persona. " />
+                        <h:link outcome="/vistas/conversaciones/lista" value="Ver conversaciones" />
+                    </p>
+                </h:panelGroup>
                 <h:panelGroup rendered="#{not empty recordatoriosBean.avisos}" layout="block"
                               styleClass="tarjeta recordatorios">
                     <h2 class="subtitulo-seccion">Recordatorios de consulta</h2>

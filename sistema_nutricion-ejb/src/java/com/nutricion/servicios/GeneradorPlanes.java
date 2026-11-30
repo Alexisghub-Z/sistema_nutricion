@@ -49,25 +49,39 @@ final class GeneradorPlanes {
         double carbohidratos = 0;
         Set<TiempoComida> tiempos = EnumSet.noneOf(TiempoComida.class);
         for (PorcionPlan porcion : plan.getPorciones()) {
-            Alimento alimento;
-            try {
-                alimento = Alimento.valueOf(porcion.getCodigoAlimento());
-            } catch (IllegalArgumentException e) {
-                throw new ReglaNegocioException("Un alimento del plan ya no está en el catálogo SMAE. Genera otro borrador.");
-            }
-            if (!permitidos.contains(alimento)) {
-                throw new ReglaNegocioException("El plan incluye un alimento restringido (" + alimento.etiqueta
-                        + "). Genera otro borrador con las alergias vigentes.");
-            }
+            Grupo grupo;
             int medios = porcion.getMediosEquivalentes();
-            PorcionPlan esperada = alimento.porcion(porcion.getTiempo(), medios);
-            if (medios <= 0 || !esperada.getMedida().equals(porcion.getMedida())
-                    || !esperada.getGrupo().equals(porcion.getGrupo()) || !esperada.getAlimento().equals(porcion.getAlimento())) {
-                throw new ReglaNegocioException("Una porción ya no coincide con el catálogo SMAE. Genera otro borrador.");
+            if (porcion.isLibre()) {
+                grupo = grupoLibre(porcion);
+                if (medios <= 0 || !grupo.etiqueta.equals(porcion.getGrupo()) || vacio(porcion.getAlimento())
+                        || vacio(porcion.getMedida())) {
+                    throw new ReglaNegocioException("Una porción elegida por la IA no es válida. Genera otra dieta.");
+                }
+                // Si las restricciones dejaron sin alimentos a todo un grupo, la dieta ya no puede usarlo.
+                if (permitidos.stream().noneMatch(a -> a.grupo == grupo)) {
+                    throw new ReglaNegocioException("El grupo «" + grupo.etiqueta + "» ya no está disponible con las alergias "
+                            + "vigentes. Genera otra dieta.");
+                }
+            } else {
+                Alimento alimento;
+                try {
+                    alimento = Alimento.valueOf(porcion.getCodigoAlimento());
+                } catch (IllegalArgumentException e) {
+                    throw new ReglaNegocioException("Un alimento del plan ya no está en el catálogo SMAE. Genera otro borrador.");
+                }
+                if (!permitidos.contains(alimento)) {
+                    throw new ReglaNegocioException("El plan incluye un alimento restringido (" + alimento.etiqueta
+                            + "). Genera otro borrador con las alergias vigentes.");
+                }
+                PorcionPlan esperada = alimento.porcion(porcion.getTiempo(), medios);
+                if (medios <= 0 || !esperada.getMedida().equals(porcion.getMedida())
+                        || !esperada.getGrupo().equals(porcion.getGrupo()) || !esperada.getAlimento().equals(porcion.getAlimento())) {
+                    throw new ReglaNegocioException("Una porción ya no coincide con el catálogo SMAE. Genera otro borrador.");
+                }
+                grupo = alimento.grupo;
             }
             tiempos.add(porcion.getTiempo());
             double equivalentes = porcion.getEquivalentes();
-            Grupo grupo = alimento.grupo;
             kcal += equivalentes * grupo.kcal;
             proteinas += equivalentes * grupo.proteinas;
             lipidos += equivalentes * grupo.lipidos;
@@ -130,6 +144,16 @@ final class GeneradorPlanes {
         }
         return porciones;
     }
+
+    private static Grupo grupoLibre(PorcionPlan porcion) {
+        try {
+            return Grupo.valueOf(porcion.getCodigoAlimento().substring(PorcionPlan.PREFIJO_LIBRE.length()));
+        } catch (IllegalArgumentException e) {
+            throw new ReglaNegocioException("Una porción elegida por la IA tiene un grupo SMAE desconocido. Genera otra dieta.");
+        }
+    }
+
+    private static boolean vacio(String texto) { return texto == null || texto.trim().isEmpty(); }
 
     private static boolean valido(Double valor) { return valor != null && Double.isFinite(valor) && valor >= 0; }
 

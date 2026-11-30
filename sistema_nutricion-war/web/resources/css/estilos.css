@@ -348,3 +348,7 @@ a { color: var(--verde); }
 .platillo-ia { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f0fff4; }
 .platillo-ia h4 { margin: 0 0 4px; font-size: 14px; }
 .platillo-ia p { margin: 0; line-height: 1.4; }
+
+/* Dieta con IA: equivalentes que no cuadran */
+.alerta-discrepancias { margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; }
+.alerta-discrepancias ul { margin: 6px 0; padding-left: 20px; }

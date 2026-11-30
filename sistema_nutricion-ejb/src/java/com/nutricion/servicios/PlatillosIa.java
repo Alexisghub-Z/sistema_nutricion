@@ -222,6 +222,43 @@ final class PlatillosIa {
 
     // ------------------------------------------------------------------ comunes
 
+    /** Valida la indicación del nutriólogo antes de gastar una llamada a la IA y la devuelve limpia. */
+    static String prepararAjuste(String instruccion, AjustesPlan ajustes, PlanAlimenticio actual) {
+        String texto = limpiar(instruccion);
+        if (texto.isEmpty()) {
+            throw new ReglaNegocioException("Escribe el ajuste que quieres, por ejemplo «sin lácteos».");
+        }
+        if (texto.length() > AjustesPlan.MAXIMO_CARACTERES) {
+            throw new ReglaNegocioException("El ajuste admite hasta " + AjustesPlan.MAXIMO_CARACTERES + " caracteres.");
+        }
+        if (ajustes.getTotal() >= AjustesPlan.MAXIMO_AJUSTES) {
+            throw new ReglaNegocioException("Llegaste al máximo de " + AjustesPlan.MAXIMO_AJUSTES
+                    + " ajustes. Genera un borrador nuevo para empezar de cero.");
+        }
+        if (actual == null) {
+            throw new ReglaNegocioException("Genera primero el borrador SMAE.");
+        }
+        return texto;
+    }
+
+    /** El cliente de IA configurado en Payara, o un error claro si falta. */
+    static ProveedorJson proveedorConfigurado() {
+        com.nutricion.asistente.IaClient cliente = com.nutricion.asistente.IaClient.configurado();
+        if (cliente == null) {
+            throw new ReglaNegocioException("La IA no está configurada. Agrega nutricion.ia.endpoint, nutricion.ia.apiKey "
+                    + "y nutricion.ia.modelo en Payara (consulta el README).");
+        }
+        return cliente;
+    }
+
+    static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens, int segundos) {
+        try {
+            return ia.completar(sistema, usuario, maxTokens, segundos);
+        } catch (IaNoDisponibleException e) {
+            throw new ReglaNegocioException("La IA no respondió. Inténtalo de nuevo en un momento.");
+        }
+    }
+
     private static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens) {
         try {
             return ia.completar(sistema, usuario, maxTokens, SEGUNDOS);
@@ -230,7 +267,7 @@ final class PlatillosIa {
         }
     }
 
-    private static JsonObject objeto(String contenido) {
+    static JsonObject objeto(String contenido) {
         if (contenido == null) {
             throw new ReglaNegocioException("La IA no devolvió una respuesta.");
         }

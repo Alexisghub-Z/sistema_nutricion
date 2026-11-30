@@ -117,6 +117,31 @@ final class Platillos {
         }
     }
 
+    /** El alimento y la medida que eligió la IA no pueden nombrar nada restringido para el paciente. */
+    static void validarTextosPorciones(PlanAlimenticio plan, Set<String> bloqueados) {
+        for (PorcionPlan porcion : plan.getPorciones()) {
+            if (!porcion.isLibre()) {
+                continue;
+            }
+            String termino = primeroBloqueado(porcion.getAlimento() + " " + porcion.getMedida(), bloqueados);
+            if (termino != null) {
+                throw new ReglaNegocioException("«" + porcion.getAlimento() + "» menciona «" + termino
+                        + "», que está restringido para este paciente. Genera otra dieta.");
+            }
+        }
+    }
+
+    /** El primer término bloqueado que el texto menciona, o null. */
+    static String primeroBloqueado(String texto, Set<String> bloqueados) {
+        String normalizado = " " + DetectorTemasClinicos.normalizar(texto) + " ";
+        for (String termino : bloqueados) {
+            if (menciona(normalizado, termino)) {
+                return termino;
+            }
+        }
+        return null;
+    }
+
     static Set<String> codigosDe(PlanAlimenticio plan, TiempoComida tiempo) {
         Set<String> codigos = new HashSet<>();
         for (PorcionPlan porcion : plan.porcionesDe(tiempo)) {

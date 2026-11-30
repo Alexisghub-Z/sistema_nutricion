@@ -70,6 +70,10 @@ public class PlanAlimenticio implements Serializable {
     @Column(name = "fecha_entrega")
     private Date fechaEntrega;
 
+    /** Equivalentes que no cuadran en un borrador de la IA. No se guarda: un plan con discrepancias no se aprueba. */
+    @Transient
+    private List<String> discrepancias = new ArrayList<>();
+
     protected PlanAlimenticio() { }
 
     public PlanAlimenticio(PlanTratamiento tratamiento, List<PorcionPlan> porciones,
@@ -85,6 +89,26 @@ public class PlanAlimenticio implements Serializable {
         this.lipidos = lipidos;
         this.carbohidratos = carbohidratos;
         this.porciones.addAll(porciones);
+    }
+
+    /** Un borrador nuevo con la misma meta y tratamiento pero con otras porciones (por ejemplo las que eligió la IA). */
+    public PlanAlimenticio conPorciones(List<PorcionPlan> nuevas, double kcal, double proteinas,
+            double lipidos, double carbohidratos) {
+        return new PlanAlimenticio(tratamiento, nuevas, kcal, proteinas, lipidos, carbohidratos);
+    }
+
+    public void registrarDiscrepancias(List<String> nuevas) {
+        this.discrepancias = new ArrayList<>(nuevas);
+    }
+
+    /** ¿Los alimentos eligen exactamente los equivalentes pedidos? Si no, el plan no se puede aprobar. */
+    public boolean isCuadra() { return discrepancias.isEmpty(); }
+
+    public List<String> getDiscrepancias() { return Collections.unmodifiableList(discrepancias); }
+
+    /** ¿Sus alimentos los eligió la IA? */
+    public boolean isGeneradaConIa() {
+        return porciones.stream().anyMatch(PorcionPlan::isLibre);
     }
 
     public boolean coincideCon(PlanTratamiento vigente) {

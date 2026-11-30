@@ -255,6 +255,22 @@ Requiere las propiedades `nutricion.ia.endpoint`, `nutricion.ia.apiKey` y `nutri
 
 **Pruebas.** `scripts/probar-platillos-ia.ps1` (o `.sh` en Linux) ejecuta 60 comprobaciones con datos ficticios: validación estricta de la respuesta, alergias y equivalentes, reintento, ajustes y fallas de la IA. No usa cuentas reales. La cocina regional oaxaqueña (HU-29) no está incluida.
 
+#### Dieta con alimentos elegidos por la IA (HU-25 y HU-27)
+
+Es la forma de generar la dieta de `paulnutriologo`: en **Pacientes → Expediente → Plan alimenticio**, el botón **Generar dieta con IA** (junto a **Generar borrador SMAE**, que sigue funcionando sin IA) hace que la IA elija los **alimentos concretos y sus medidas caseras** de todo el SMAE, no solo de los 16 del catálogo.
+
+- **Qué hace Java.** Calcula la meta, los macros y cuántos equivalentes de cada grupo van en cada tiempo de comida, con las restricciones del paciente. De ahí salen las kcal y los macros, así que la IA no puede moverlos.
+- **Qué hace la IA.** Elige con qué alimentos y medidas se cumplen esos equivalentes. Recibe la tabla de porciones verificadas del equipo y los alimentos prohibidos para el paciente.
+- **Qué valida Java.** La suma de equivalentes por grupo y tiempo debe cuadrar **exacta**; si no, se reintenta una vez diciéndole a la IA qué grupo falló. Si aun así no cuadra, el borrador se muestra con el aviso y **no se puede aprobar** (el botón se deshabilita y el servidor también lo rechaza). Un alimento que nombra algo restringido para el paciente (con sus equivalentes: sin lácteos tampoco queso ni yogur) siempre se rechaza. Cuando la IA nombra un alimento cuya medida Java conoce (los 16 del catálogo y algunos más, como pasta o pan de caja), **la medida la calcula Java a partir de los equivalentes**, porque el modelo ligero se equivocó en la prueba real (por ejemplo 60 g de atún para 1.5 equivalentes en lugar de 45 g). Para el resto de los alimentos, la medida de la IA se respeta y debe revisarla el nutriólogo.
+- **Chat de ajustes.** El mismo cuadro **Pide un ajuste en lenguaje natural** (por ejemplo «sin lácteos» o «más variedad en la cena») regenera la dieta completa con todos los ajustes acumulados, hasta 10. Si pide quitar alimentos, Java recalcula los equivalentes sin ellos y conserva la meta; pedir cambiar calorías o macros se rechaza.
+- **Aprobar.** Las porciones que eligió la IA se guardan como cualquier plan (código `LIBRE_<grupo>`). Al aprobar, entregar y mostrar en el portal se vuelve a validar el texto contra las alergias vigentes.
+
+Requiere las propiedades `nutricion.ia.*` de la sección **Asistente de WhatsApp con IA**. A la IA se le envían la meta, los equivalentes, las indicaciones del ajuste y los **términos prohibidos** del paciente (por ejemplo «cacahuate»), nunca su nombre, teléfono ni correo. Con `gpt-4o-mini` cada llamada tardó entre 9 y 21 segundos.
+
+**No incluye** lo demás del módulo de Paul: recetario de varias opciones por tiempo, sustituciones por alimento, perfil de estilo del nutriólogo, historial y variedad entre dietas, edición manual de la dieta, versiones ni exportar a Word. El generador de equivalentes es el del equipo, con sus ocho grupos del SMAE.
+
+**Pruebas.** `scripts/probar-dieta-ia.ps1` (o `.sh` en Linux) ejecuta 56 comprobaciones con datos ficticios: lo que Java pide, validación de la respuesta, medidas, alergias, reintento y fallas de la IA.
+
 #### Ver consultorios con reservación pública
 
 Abre **Administración → Consultorio**. La sección **Consultorios con reservación pública** muestra las sedes activas y sus enlaces de reserva, incluidas las que se dieron de alta antes. Tras crear una sede activa, aparece en la lista. **Actualizar lista** consulta las sedes sin recargar la página. La tabla de edición y las cuentas de usuario quedan ligadas al consultorio de la sesión.

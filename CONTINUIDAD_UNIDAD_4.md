@@ -28,6 +28,21 @@ La prueba de punta a punta encontró un error propio: con claves autogeneradas, 
 
 **No se verificó:** ninguna cuenta real de Meta ni del proveedor de IA, la lista de palabras clínicas con el nutriólogo, el recorrido en Edge, la verificación del webhook desde Meta con una URL pública, ni la actualización del informe de Word (la ruta de este documento es de Windows). HU-35, HU-36 y HU-40 quedan **parciales**. La matriz registra **26 probadas, 11 parciales y 7 pendientes**. Siguen pendientes agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
 
+### Dieta con alimentos elegidos por la IA, como en paulnutriologo (HU-25 y HU-27)
+
+- **Qué hace.** Segundo modo de generar el plan, junto al borrador SMAE (que no cambia y funciona sin IA): **Generar dieta con IA**. Java calcula meta, macros y los equivalentes por grupo y tiempo (`GeneradorPlanes`); la IA elige los alimentos concretos y las medidas caseras de todo el SMAE (`DietaIa`, `DietaIaService`) y Java valida. Se adaptó del módulo de dietas de `paulnutriologo` (prompt, tabla de porciones, reintento y validación de equivalentes por grupo y tiempo).
+- **Decisiones de diseño.** (1) Las kcal y los macros salen de los equivalentes, no de la IA. (2) La suma por grupo y tiempo debe cuadrar exacta; tras un reintento, lo que no cuadre se muestra pero **bloquea la aprobación**, en la pantalla y en `PlanAlimenticioFacade.aprobar`. (3) Un alimento que nombra algo restringido siempre se rechaza, a diferencia de Paul, que solo lo pone en el prompt. (4) Para los alimentos cuya medida Java conoce, **la medida la calcula Java**: la prueba con `gpt-4o-mini` real mostró medidas que no correspondían a los equivalentes. (5) El chat de ajustes regenera la dieta completa con los ajustes acumulados.
+- **Modelo.** Sin tablas nuevas: las porciones de la IA son `PorcionPlan` con código `LIBRE_<grupo>`, el alimento y la medida como texto. `GeneradorPlanes.validar` las comprueba contra la meta y contra la disponibilidad del grupo; aprobar, entregar y el portal revalidan el texto contra las alergias vigentes.
+- **Rama.** `feature/dieta-ia`, encima de `feature/platillos-ia`, que a su vez va encima de `feature/asistente-whatsapp-ia`.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-dieta-ia.ps1` o `.sh`) | 56 correctas; las de platillos (60), asistente (83) y las anteriores del equipo, sin cambios |
+| Contra Payara y MySQL con IA simulada, sesión real y paciente ficticio | 42 correctas, repetidas: dieta que cuadra, kcal en la meta, ajustes acumulados, rechazo de cambiar calorías, reintento, equivalentes que no cuadran (aviso, botón deshabilitado y nada aprobado), aprobar y guardar `LIBRE_*`, portal, alergia registrada después, alérgeno rechazado tras un reintento y eliminación del paciente |
+| `gpt-4o-mini` real con una llave de desarrollo | Java aceptó la dieta a la primera (1,810 kcal para una meta de 1,800); tardó de 9 a 21 s. Se detectaron y corrigieron medidas que no correspondían a los equivalentes |
+
+**No se verificó:** el estilo y la coherencia gastronómica con el nutriólogo (por ejemplo, el reparto de grasas del generador de equivalentes pone aguacate o aceite en varios tiempos), medidas de alimentos que Java no conoce, el recorrido en Edge ni la actualización del informe de Word (ruta de Windows). No se trajeron el recetario, las sustituciones, el perfil de estilo, el historial, la edición manual, las versiones ni el Word.
+
 ### Platillos con IA y ajustes en lenguaje natural (HU-27)
 
 - **Qué hace.** Con un borrador SMAE generado, la IA redacta un platillo por tiempo de comida con los alimentos que Java ya asignó (`PlatillosIa`, `PlatillosService`), y el nutriólogo puede pedir ajustes («sin lácteos», «más variedad en la cena») sobre el mismo borrador. Regla de diseño del README: la IA solo propone y Java valida. Cada platillo debe usar exactamente los alimentos de su tiempo; se rechaza el formato inválido, los ingredientes de más o de menos, los alimentos restringidos (con sus equivalentes) y los del catálogo ajenos al tiempo. Se reintenta una vez. Un ajuste que quita alimentos hace que Java recalcule las porciones y conserve la meta; uno que pide cambiar calorías o macros se rechaza.

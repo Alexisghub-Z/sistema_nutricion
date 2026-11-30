@@ -17,6 +17,7 @@ import com.nutricion.servicios.ArchivoFacade;
 import com.nutricion.servicios.ConsultaFacade;
 import com.nutricion.servicios.PacienteFacade;
 import com.nutricion.servicios.AjustesPlan;
+import com.nutricion.servicios.DietaIaService;
 import com.nutricion.servicios.PlanAlimenticioFacade;
 import com.nutricion.servicios.PlatillosService;
 import com.nutricion.servicios.PlanTratamientoFacade;
@@ -73,6 +74,9 @@ public class ExpedienteBean implements Serializable {
 
     @EJB
     private PlatillosService platillosService;
+
+    @EJB
+    private DietaIaService dietaIaService;
 
     @EJB
     private ArchivoFacade archivoFacade;
@@ -341,6 +345,25 @@ public class ExpedienteBean implements Serializable {
         instruccionAjuste = null;
     }
 
+    /** La IA elige los alimentos y las medidas de la dieta; Java calcula los equivalentes y valida el resultado. */
+    public void generarDietaIa() {
+        descartarBorradorAlimenticio();
+        try {
+            borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
+            avisarSegunCuadre();
+        } catch (Exception e) {
+            Mensajes.error(e);
+        }
+    }
+
+    private void avisarSegunCuadre() {
+        if (borradorAlimenticio.isCuadra()) {
+            Mensajes.info("Dieta generada con IA. Revisa los alimentos y las porciones antes de aprobar.");
+        } else {
+            Mensajes.error("La IA no logró cuadrar los equivalentes. Revisa el aviso del borrador: no se podrá aprobar hasta que cuadren.");
+        }
+    }
+
     /** La IA propone un platillo por tiempo de comida con las porciones que Java ya calculó. */
     public void proponerPlatillosIa() {
         try {
@@ -355,6 +378,14 @@ public class ExpedienteBean implements Serializable {
     /** Ajuste en lenguaje natural sobre el mismo borrador; la meta calórica se conserva. */
     public void aplicarAjusteIa() {
         try {
+            if (borradorAlimenticio != null && borradorAlimenticio.isGeneradaConIa()) {
+                borradorAlimenticio = dietaIaService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
+                        borradorAlimenticio, ajustesPlan);
+                instruccionAjuste = null;
+                revisionAlimenticiaConfirmada = false;
+                avisarSegunCuadre();
+                return;
+            }
             borradorAlimenticio = platillosService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
                     borradorAlimenticio, ajustesPlan);
             instruccionAjuste = null;

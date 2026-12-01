@@ -23,6 +23,8 @@ import java.util.Locale;
  * </pre>
  */
 public final class ConfiguracionAsistente {
+    // Toda la configuración llega por propiedades de JVM (-Dnutricion....). Así las claves no viven en el
+    // repositorio, ni en la base, ni en domain.xml; cada máquina pone las suyas al arrancar Payara.
 
     private static final String WHATSAPP = "nutricion.whatsapp.";
     private static final String IA = "nutricion.ia.";
@@ -31,14 +33,17 @@ public final class ConfiguracionAsistente {
     private ConfiguracionAsistente() {
     }
 
+    /** Lee nutricion.whatsapp.&lt;nombre&gt; (vacío si no existe). */
     public static String whatsapp(String nombre) {
         return System.getProperty(WHATSAPP + nombre, "").trim();
     }
 
+    /** Lee nutricion.ia.&lt;nombre&gt;: endpoint, apiKey, modelo, umbral. */
     public static String ia(String nombre) {
         return System.getProperty(IA + nombre, "").trim();
     }
 
+    /** URL pública del sitio, sin "/" final, para armar el enlace de reservación. */
     public static String urlPublica() {
         String url = System.getProperty("nutricion.publicUrl", "").trim();
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
@@ -49,6 +54,7 @@ public final class ConfiguracionAsistente {
         return !whatsapp("verifyToken").isEmpty() && !whatsapp("appSecret").isEmpty();
     }
 
+    /** ¿Hay lo necesario para ENVIAR mensajes (endpoint válido y token)? */
     public static boolean whatsappListo() {
         return endpointMensajes() != null && !whatsapp("token").isEmpty();
     }
@@ -57,6 +63,7 @@ public final class ConfiguracionAsistente {
     public static URI endpointMensajes() {
         String version = whatsapp("version");
         String numeroId = whatsapp("numeroId");
+        // Validar el formato evita armar URLs raras a partir de configuración mal escrita.
         if (!version.matches("v[0-9]+\\.[0-9]+") || !numeroId.matches("[0-9]+")) {
             return null;
         }
@@ -68,14 +75,17 @@ public final class ConfiguracionAsistente {
         return uri == null ? null : URI.create(uri.toString().replaceAll("/+$", "") + "/" + version + "/" + numeroId + "/messages");
     }
 
+    /** ¿Hay endpoint seguro, apiKey y modelo? Si no, el sistema funciona sin IA (deriva o avisa). */
     public static boolean iaConfigurada() {
         return endpointIa() != null && !ia("apiKey").isEmpty() && !ia("modelo").isEmpty();
     }
 
+    /** Endpoint de IA validado por urlSegura, o null. */
     public static URI endpointIa() {
         return urlSegura(ia("endpoint"));
     }
 
+    /** Confianza mínima (0 a 1) para que el asistente conteste sin una persona; 0.7 si no se configura. */
     public static double umbral() {
         try {
             double valor = Double.parseDouble(ia("umbral"));

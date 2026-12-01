@@ -51,6 +51,8 @@ final class GeneradorPlanes {
         for (PorcionPlan porcion : plan.getPorciones()) {
             Grupo grupo;
             int medios = porcion.getMediosEquivalentes();
+            // "Porción libre" = alimento elegido por la IA (código LIBRE_<grupo>) en vez de uno del catálogo fijo.
+            // Se vuelve a validar AL APROBAR y AL ENTREGAR, no solo al generar: nunca se confía en lo guardado.
             if (porcion.isLibre()) {
                 grupo = grupoLibre(porcion);
                 if (medios <= 0 || !grupo.etiqueta.equals(porcion.getGrupo()) || vacio(porcion.getAlimento())
@@ -145,6 +147,7 @@ final class GeneradorPlanes {
         return porciones;
     }
 
+    /** Grupo SMAE de una porción libre, leído del código "LIBRE_CEREAL" etc.; si es desconocido, se rechaza. */
     private static Grupo grupoLibre(PorcionPlan porcion) {
         try {
             return Grupo.valueOf(porcion.getCodigoAlimento().substring(PorcionPlan.PREFIJO_LIBRE.length()));

@@ -358,6 +358,7 @@ public class ExpedienteBean implements Serializable {
 
     /** La IA elige los alimentos y las medidas de la dieta; Java calcula los equivalentes y valida el resultado. */
     public void generarDietaIa() {
+        // Empieza de cero: se descarta cualquier borrador y ajuste previo para no mezclar dietas.
         descartarBorradorAlimenticio();
         try {
             borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
@@ -367,6 +368,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /** Mensaje verde si la dieta cuadra; rojo si no (y entonces el botón Aprobar queda deshabilitado en la vista). */
     private void avisarSegunCuadre() {
         if (borradorAlimenticio.isCuadra()) {
             Mensajes.info("Dieta generada con IA. Revisa los alimentos y las porciones antes de aprobar.");
@@ -389,6 +391,8 @@ public class ExpedienteBean implements Serializable {
     /** Ajuste en lenguaje natural sobre el mismo borrador; la meta calórica se conserva. */
     public void aplicarAjusteIa() {
         try {
+            // Dos caminos según el tipo de borrador: si la dieta la eligió la IA se regenera completa con el
+            // ajuste; si es el borrador SMAE básico (con o sin platillos) solo se ajustan los platillos.
             if (borradorAlimenticio != null && borradorAlimenticio.isGeneradaConIa()) {
                 borradorAlimenticio = dietaIaService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
                         borradorAlimenticio, ajustesPlan);
@@ -407,6 +411,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /** La vista lo usa para habilitar o no los botones de IA. */
     public boolean isIaConfigurada() {
         return platillosService.iaConfigurada();
     }

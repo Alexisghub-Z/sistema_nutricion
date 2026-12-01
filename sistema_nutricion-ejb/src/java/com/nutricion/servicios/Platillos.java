@@ -52,6 +52,7 @@ final class Platillos {
 
     /** Todas las palabras que un texto no puede contener: las dadas, sus equivalentes y sus plurales. */
     static Set<String> bloqueados(Collection<String> terminos) {
+        // Paso 1: separar términos compuestos y normalizarlos. Paso 2 (abajo): ampliar con toda su familia.
         Set<String> base = new LinkedHashSet<>();
         for (String t : terminos) {
             // "Gluten / trigo" o "Frutos secos (nuez, almendra)" son varias palabras que se evitan por separado.
@@ -62,6 +63,7 @@ final class Platillos {
                 }
             }
         }
+        // Si algún término (o su singular) pertenece a una familia, se bloquea la familia completa.
         Set<String> todos = new LinkedHashSet<>(base);
         for (List<String> familia : FAMILIAS) {
             for (String t : base) {
@@ -103,6 +105,7 @@ final class Platillos {
     /** Comprueba el texto de cada platillo contra las restricciones y contra los alimentos de su tiempo. */
     static void validarTextos(PlanAlimenticio plan, List<PlatilloPlan> platillos, Set<String> bloqueados) {
         for (PlatilloPlan platillo : platillos) {
+            // Primera comprobación: nombre + descripción normalizados contra los términos prohibidos del paciente.
             String texto = " " + DetectorTemasClinicos.normalizar(platillo.getNombre() + " " + platillo.getDescripcion()) + " ";
             for (String termino : bloqueados) {
                 if (menciona(texto, termino)) {
@@ -110,6 +113,8 @@ final class Platillos {
                             + "», que está restringido para este paciente.");
                 }
             }
+            // Segunda comprobación: el platillo tampoco puede nombrar alimentos del catálogo que NO están en su
+            // tiempo (si el plan no trae aguacate, la IA no puede escribir "con aguacate").
             Set<String> propios = codigosDe(plan, platillo.getTiempo());
             for (Alimento alimento : Alimento.values()) {
                 if (propios.contains(alimento.name())) {
@@ -150,6 +155,7 @@ final class Platillos {
         return null;
     }
 
+    /** Códigos de alimento (p. ej. "ARROZ") asignados a un tiempo de comida del plan. */
     static Set<String> codigosDe(PlanAlimenticio plan, TiempoComida tiempo) {
         Set<String> codigos = new HashSet<>();
         for (PorcionPlan porcion : plan.porcionesDe(tiempo)) {
@@ -158,6 +164,7 @@ final class Platillos {
         return codigos;
     }
 
+    /** Lo mismo que codigosDe pero como enum Alimento. */
     static Set<Alimento> alimentosDe(PlanAlimenticio plan, TiempoComida tiempo) {
         Set<Alimento> alimentos = EnumSet.noneOf(Alimento.class);
         for (String codigo : codigosDe(plan, tiempo)) {

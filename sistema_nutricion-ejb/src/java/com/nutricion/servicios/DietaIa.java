@@ -64,10 +64,10 @@ final class DietaIa {
      * medida que corresponde a los equivalentes en lugar de fiarse de la que escribió la IA.
      */
     private static final class Conocida {
-        final Grupo grupo;
-        final Alimento alimento;
-        final int numerador;
-        final int denominador;
+        final Grupo grupo;          // grupo SMAE al que pertenece (CEREAL, FRUTA...)
+        final Alimento alimento;    // alimento del catálogo, o null si es una equivalencia extra
+        final int numerador;        // medida de 1 equivalente = numerador/denominador de "unidad"
+        final int denominador;      // (p. ej. pasta cocida: 1/2 taza)
         final String unidad;
 
         Conocida(Grupo grupo, Alimento alimento, int numerador, int denominador, String unidad) {
@@ -78,6 +78,7 @@ final class DietaIa {
             this.unidad = unidad;
         }
 
+        /** Medida casera para N medios de equivalente (p. ej. 3 medios de tortilla = "1 1/2 piezas"), calculada por Java. */
         String medida(int medios) {
             if (alimento != null) {
                 return alimento.medida(medios);
@@ -94,6 +95,7 @@ final class DietaIa {
             return medida + " " + (enteros > 0 && cantidad > divisor ? unidad + "s" : unidad);
         }
 
+        /** Máximo común divisor, para simplificar fracciones (2/4 pasa a 1/2). */
         private static int mcd(int a, int b) {
             return b == 0 ? a : mcd(b, a % b);
         }
@@ -123,6 +125,7 @@ final class DietaIa {
         extra(Grupo.LEGUMINOSA, 1, 2, "taza", "Haba cocida", "Habas");
     }
 
+    /** Registra una equivalencia extra con varios nombres posibles (p. ej. "Pasta cocida" y "Pasta"). */
     private static void extra(Grupo grupo, int numerador, int denominador, String unidad, String... nombres) {
         for (String nombre : nombres) {
             CONOCIDAS.put(DetectorTemasClinicos.normalizar(nombre), new Conocida(grupo, null, numerador, denominador, unidad));
@@ -131,7 +134,10 @@ final class DietaIa {
 
     private DietaIa() { }
 
-    /** Lo que la IA propuso, ya validado. */
+    /**
+     * Lo que la IA propuso, ya validado: porciones listas para el plan, discrepancias (equivalentes que no
+     * cuadran, corregibles) y violaciones (alimentos restringidos, nunca aceptables).
+     */
     static final class Resultado {
         final List<PorcionPlan> porciones;
         final List<String> discrepancias;
@@ -146,6 +152,7 @@ final class DietaIa {
         boolean limpio() { return discrepancias.isEmpty() && violaciones.isEmpty(); }
     }
 
+    /** Un renglón tal como lo escribió la IA (todavía sin confiar): grupo, medios de equivalente, alimento y medida. */
     private static final class Propuesta {
         final Grupo grupo;
         final int medios;
@@ -175,6 +182,7 @@ final class DietaIa {
         return distribucion;
     }
 
+    /** Grupo SMAE de una porción: de su código LIBRE_x si la eligió la IA, o del catálogo si no. */
     static Grupo grupoDe(PorcionPlan porcion) {
         if (porcion.isLibre()) {
             return Grupo.valueOf(porcion.getCodigoAlimento().substring(PorcionPlan.PREFIJO_LIBRE.length()));
@@ -368,6 +376,7 @@ final class DietaIa {
         return new Resultado(porciones, discrepancias, violaciones);
     }
 
+    /** Valida UN alimento del JSON: grupo conocido, equivalentes múltiplos de 0.5, nombre y medida con longitud razonable. */
     private static Propuesta propuesta(JsonValue valor, TiempoComida tiempo) {
         if (valor.getValueType() != JsonValue.ValueType.OBJECT) {
             throw new ReglaNegocioException("Un alimento de " + tiempo.getEtiqueta() + " no tiene el formato esperado.");
@@ -445,6 +454,7 @@ final class DietaIa {
         return ultimo;
     }
 
+    /** Texto para el reintento: lista exacta de lo que estuvo mal, para que la IA lo corrija. */
     static String correccion(Resultado r) {
         StringBuilder sb = new StringBuilder("\n\nTu propuesta anterior NO es válida. Corrige esto:\n");
         for (String v : r.violaciones) {
@@ -478,6 +488,7 @@ final class DietaIa {
 
     // ------------------------------------------------------------------ utilidades
 
+    /** Convierte el texto de la IA a TiempoComida; uno desconocido invalida la respuesta. */
     private static TiempoComida tiempoDe(String texto) {
         try {
             return TiempoComida.valueOf(texto.trim().toUpperCase(Locale.ROOT));
@@ -486,6 +497,7 @@ final class DietaIa {
         }
     }
 
+    /** Lee un campo de texto obligatorio del JSON. */
     private static String texto(JsonObject o, String clave, String donde) {
         JsonValue v = o.get(clave);
         if (v == null || v.getValueType() != JsonValue.ValueType.STRING) {
@@ -499,6 +511,7 @@ final class DietaIa {
         return medios % 2 == 0 ? Integer.toString(medios / 2) : (medios / 2) + ".5";
     }
 
+    /** Número sin ".0" si es entero (1800 y no 1800.0). */
     private static String cifra(double valor) {
         return valor == Math.rint(valor) ? Long.toString((long) valor) : String.format(Locale.ROOT, "%.1f", valor);
     }

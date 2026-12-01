@@ -6,6 +6,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
+ * "Base de conocimiento" del asistente: respuestas FIJAS y el prompt de la IA.
+ * Por qué respuestas fijas: horario, dirección y contacto no necesitan IA; contestarlos con plantillas es
+ * gratis, instantáneo y no puede inventar datos. Solo se usa lo capturado en el consultorio.
+ *
  * Lo que el asistente sabe del consultorio y cómo se lo dice al paciente. Solo usa datos que el
  * consultorio ya tiene capturados: si falta uno, no responde ese tema en lugar de inventarlo.
  */
@@ -38,6 +42,7 @@ public final class BaseConocimiento {
         public String getUrlReserva() { return urlReserva; }
     }
 
+    // Frases (normalizadas) que activan cada respuesta fija. Para soportar una pregunta nueva, se agrega aquí.
     private static final List<String> SALUDOS = Arrays.asList(
             "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "que tal", "saludos", "hey", "buen dia");
     private static final List<String> HORARIO = Arrays.asList(
@@ -69,6 +74,7 @@ public final class BaseConocimiento {
         return false;
     }
 
+    /** Mensaje de bienvenida: dice qué sí puede hacer el asistente para no prometer de más. */
     public static String saludo(DatosConsultorio d) {
         return "¡Hola! Soy el asistente de " + d.getNombre() + ". Puedo darte información sobre horarios, "
                 + "ubicación y cómo agendar tu cita. ¿En qué te ayudo?";
@@ -76,6 +82,8 @@ public final class BaseConocimiento {
 
     /** Respuesta fija a una pregunta frecuente, o null si no aplica o falta el dato. */
     public static String respuestaFaq(String texto, DatosConsultorio d) {
+        // Se evalúa en orden: horario, ubicación, contacto y agendar. Si falta el dato (no capturado) devuelve
+        // null para que decida la IA o se derive, en lugar de inventar.
         String t = " " + DetectorTemasClinicos.normalizar(texto) + " ";
         if (coincide(t, HORARIO) && !d.getHorario().isEmpty()) {
             StringBuilder sb = new StringBuilder("Nuestro horario de atención es:");
@@ -117,6 +125,8 @@ public final class BaseConocimiento {
     /** Instrucciones para la IA. Pide una respuesta en JSON y prohíbe consejos clínicos. */
     public static String promptSistema(DatosConsultorio d) {
         StringBuilder sb = new StringBuilder();
+        // Estructura del prompt: 1) rol y estilo, 2) lo que SÍ puede, 3) lo que NO (clínico), 4) defensa contra
+        // "prompt injection" (ignorar órdenes dentro del mensaje del paciente), 5) datos reales, 6) formato JSON.
         sb.append("Eres el asistente virtual por WhatsApp de ").append(d.getNombre()).append(", un consultorio de nutrición. ")
           .append("Escribes en español de México, de forma breve, cálida y natural, como una persona por WhatsApp ")
           .append("(máximo 3 líneas, máximo 1 emoji).\n\n");
@@ -148,6 +158,7 @@ public final class BaseConocimiento {
         return sb.toString();
     }
 
+    /** ¿El texto (con espacios en los extremos) contiene alguna de las frases como palabra completa? */
     private static boolean coincide(String textoNormalizadoConEspacios, List<String> frases) {
         for (String f : frases) {
             if (textoNormalizadoConEspacios.contains(" " + f + " ")) {
@@ -157,10 +168,12 @@ public final class BaseConocimiento {
         return false;
     }
 
+    /** null o solo espacios. */
     private static boolean vacio(String s) {
         return s == null || s.trim().isEmpty();
     }
 
+    /** Texto recortado, o "" si no hay dato. */
     private static String limpio(String s) {
         return vacio(s) ? "" : s.trim();
     }

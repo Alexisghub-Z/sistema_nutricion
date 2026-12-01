@@ -68,6 +68,10 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return bloqueadosDe(paciente, excluidosPorAjuste);
     }
 
+    /**
+     * Calcula TODO lo que no puede aparecer en texto para este paciente: alimentos que el catálogo excluye por
+     * sus restricciones, más los que el nutriólogo pidió quitar, más los nombres de sus alergias registradas.
+     */
     private Set<String> bloqueadosDe(Paciente paciente, Set<String> excluidosPorAjuste) {
         Set<Alimento> prohibidos = EnumSet.allOf(Alimento.class);
         prohibidos.removeAll(permitidos(paciente));
@@ -95,6 +99,8 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         if (borrador == null || !revisado) {
             throw new ReglaNegocioException("Revisa el borrador y confirma la revisión antes de aprobar.");
         }
+        // Candado de seguridad: una dieta de IA cuyos equivalentes no cuadran NO se puede aprobar, aunque
+        // alguien intente saltarse el botón deshabilitado de la pantalla (la regla vive aquí, en el servidor).
         if (!borrador.isCuadra()) {
             throw new ReglaNegocioException("Los alimentos propuestos no cuadran con los equivalentes de cada tiempo. "
                     + "Pide un ajuste o genera otra dieta antes de aprobar.");
@@ -138,7 +144,8 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
             try {
                 GeneradorPlanes.validar(plan, permitidos(paciente));
                 if (plan.isConPlatillos() || plan.isGeneradaConIa()) {
-                    // Una alergia registrada después de aprobar también aplica al texto de platillos y alimentos.
+                    // Re-validación al ENTREGAR al paciente (portal): una alergia registrada después de aprobar
+                    // también aplica al texto de platillos y alimentos. Si falla, no se muestra el plan. también aplica al texto de platillos y alimentos.
                     Set<String> bloqueados = bloqueadosDe(paciente, new LinkedHashSet<String>());
                     Platillos.validarTextos(plan, plan.getPlatillos(), bloqueados);
                     Platillos.validarTextosPorciones(plan, bloqueados);

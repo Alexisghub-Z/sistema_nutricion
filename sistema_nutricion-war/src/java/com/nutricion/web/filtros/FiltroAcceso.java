@@ -17,7 +17,8 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 /** Protege las vistas privadas y sus descargas con una sesión activa y el rol vigente. */
-@WebFilter(urlPatterns = {"/vistas/*", "/archivo", "/api/google/callback", "/recuperar.xhtml", "/restablecer.xhtml"})
+@WebFilter(urlPatterns = {"/vistas/*", "/archivo", "/api/google/callback", "/recuperar.xhtml", "/restablecer.xhtml",
+    "/registro.xhtml"})
 public class FiltroAcceso implements Filter {
 
     @EJB
@@ -33,7 +34,7 @@ public class FiltroAcceso implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
         String ruta = req.getServletPath();
-        if ("/recuperar.xhtml".equals(ruta) || "/restablecer.xhtml".equals(ruta)) {
+        if ("/recuperar.xhtml".equals(ruta) || "/restablecer.xhtml".equals(ruta) || "/registro.xhtml".equals(ruta)) {
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Referrer-Policy", "no-referrer");
             chain.doFilter(request, response);

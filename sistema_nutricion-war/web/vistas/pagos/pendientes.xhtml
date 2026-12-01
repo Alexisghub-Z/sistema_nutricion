@@ -13,7 +13,7 @@
         <div class="encabezado-pagina">
             <div>
                 <h1>Pagos pendientes</h1>
-                <p class="texto-ayuda">Consulta y liquida los cobros de consultas cerradas.</p>
+                <p class="texto-ayuda">Consulta y liquida los cobros de consultas en curso. Una consulta solo se cierra con su cobro pagado.</p>
             </div>
         </div>
 
@@ -40,9 +40,9 @@
                 </h:panelGroup>
                 <div class="acciones-pago">
                     <p:commandButton value="Filtrar" icon="ui-icon-search" action="#{pagosBean.filtrar}" styleClass="btn-primario"
-                                     process="@this filtros" update="mensajes resultados :growl" />
+                                     process="@this filtros" update="mensajes resultados registrados :growl" />
                     <p:commandButton value="Limpiar filtros" action="#{pagosBean.limpiar}" process="@this"
-                                     update="filtros mensajes resultados" resetValues="true" styleClass="btn-secundario" />
+                                     update="filtros mensajes resultados registrados" resetValues="true" styleClass="btn-secundario" />
                 </div>
             </div>
 
@@ -81,10 +81,47 @@
                             </p:column>
                             <p:column headerText="Registrar">
                                 <p:commandButton value="Liquidar" icon="ui-icon-check" action="#{pagosBean.liquidar}"
-                                                 process="@this :frmPagos:metodo" update=":frmPagos:resultados :growl">
+                                                 process="@this :frmPagos:metodo" update=":frmPagos:resultados :frmPagos:registrados :growl">
                                     <f:param name="consultaCobro" value="#{pago.id}" />
                                     <p:confirm header="Registrar pago" message="¿Confirmas que el pago de #{pago.nombrePaciente} quedó liquidado?" />
                                 </p:commandButton>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                </h:panelGroup>
+            </div>
+
+            <div class="tarjeta">
+                <h2 class="subtitulo-seccion">Pagos registrados</h2>
+                <p class="texto-ayuda">Cobros liquidados del consultorio, del más reciente al más antiguo. Aquí las fechas
+                    del filtro se aplican al día de liquidación. Los ingresos del panel suman estos pagos.</p>
+                <h:panelGroup id="registrados" layout="block">
+                    <p class="texto-ayuda" role="status">#{pagosBean.registrados.size()} pagos mostrados
+                        (máximo #{pagosBean.maximoRegistrados})</p>
+                    <div class="tabla-pagos" role="region" aria-label="Pagos registrados" tabindex="0">
+                        <p:dataTable id="tablaRegistrados" value="#{pagosBean.registrados}" var="registro" rows="8"
+                                     styleClass="lista-cobros" paginator="true" paginatorAlwaysVisible="false"
+                                     emptyMessage="No hay pagos registrados con estos filtros.">
+                            <p:column headerText="Paciente" styleClass="cobro-paciente">
+                                <h:outputText value="#{registro.nombrePaciente}" />
+                            </p:column>
+                            <p:column headerText="Fecha de pago">
+                                <span class="etiqueta-pago-movil" aria-hidden="true">Pago</span>
+                                <h:outputText value="#{registro.fechaPago}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm" /></h:outputText>
+                            </p:column>
+                            <p:column headerText="Fecha de consulta">
+                                <span class="etiqueta-pago-movil" aria-hidden="true">Consulta</span>
+                                <h:outputText value="#{registro.fechaConsulta}"><f:convertDateTime pattern="dd/MM/yyyy" /></h:outputText>
+                            </p:column>
+                            <p:column headerText="Monto">
+                                <span class="etiqueta-pago-movil" aria-hidden="true">Monto</span>
+                                <h:outputText value="#{registro.monto}">
+                                    <f:convertNumber type="currency" currencySymbol="$" locale="es_MX" />
+                                </h:outputText>
+                            </p:column>
+                            <p:column headerText="Método">
+                                <span class="etiqueta-pago-movil" aria-hidden="true">Método</span>
+                                <h:outputText value="#{registro.metodo.etiqueta}" />
                             </p:column>
                         </p:dataTable>
                     </div>

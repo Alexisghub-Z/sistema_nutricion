@@ -16,6 +16,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
+ * FILTRO DE SEGURIDAD de lo que escribe la IA (alérgenos y ingredientes).
+ *
+ * Es la defensa principal contra una alergia: la IA es texto libre y puede olvidar una restricción, así que
+ * Java comprueba cada palabra. Funciona con una lista de "familias" de sinónimos: si el paciente evita
+ * "leche", también se bloquean queso, yogur, crema, lactosa... (y sus plurales). Se compara sin acentos
+ * y por palabra completa, para que "pan" no bloquee "panela".
+ *
  * Reglas que Java aplica a los platillos que propone la IA. La IA solo redacta: los ingredientes
  * deben ser exactamente los alimentos que el sistema asignó a ese tiempo, y el texto no puede nombrar
  * alimentos restringidos ni alimentos del catálogo que no corresponden.
@@ -25,6 +32,7 @@ final class Platillos {
     static final int MAXIMO_NOMBRE = 80;
     static final int MAXIMO_DESCRIPCION = 300;
 
+    // Limitación conocida (decirlo si preguntan): la lista es manual y conservadora; debe revisarla el nutriólogo.
     /** Palabras que significan lo mismo para una restricción: quien evita una, evita todas. */
     private static final List<List<String>> FAMILIAS = Arrays.asList(
             Arrays.asList("leche", "lacteo", "lacteos", "lactosa", "queso", "quesos", "yogur", "yogurt", "crema", "mantequilla",

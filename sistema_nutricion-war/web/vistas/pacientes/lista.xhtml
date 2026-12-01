@@ -5,6 +5,7 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantillamenu.xhtml">
 
     <ui:define name="titulo">Pacientes</ui:define>
@@ -22,12 +23,13 @@
 
             <div class="tarjeta">
                 <div class="buscador">
-                    <p:inputText value="#{pacienteBean.filtro}" placeholder="Buscar por nombre, correo o teléfono">
+                    <p:inputText value="#{pacienteBean.filtro}" placeholder="Buscar por nombre, correo o teléfono"
+                                 pt:aria-label="Buscar pacientes" pt:type="search">
                         <p:ajax event="keyup" delay="300" listener="#{pacienteBean.buscar}" update="tabla" />
                     </p:inputText>
                 </div>
                 <p:dataTable id="tabla" value="#{pacienteBean.pacientes}" var="p" rows="10" paginator="true"
-                             paginatorAlwaysVisible="false" emptyMessage="No hay pacientes.">
+                             paginatorAlwaysVisible="false" emptyMessage="No hay pacientes que coincidan. Registra uno con «Nuevo paciente».">
                     <p:column headerText="Nombre" sortBy="#{p.nombre}">
                         <h:link outcome="/vistas/pacientes/expediente" value="#{p.nombre}" styleClass="enlace-paciente"
                                 rendered="#{loginBean.puedeVerExpedientes}">
@@ -35,14 +37,14 @@
                         </h:link>
                         <h:outputText value="#{p.nombre}" rendered="#{not loginBean.puedeVerExpedientes}" />
                     </p:column>
-                    <p:column headerText="Edad" style="width:70px">#{p.edad}</p:column>
-                    <p:column headerText="Correo">#{p.email}</p:column>
-                    <p:column headerText="Teléfono">#{p.telefono}</p:column>
-                    <p:column headerText="Código portal" style="width:110px">
+                    <p:column headerText="Edad" style="width:70px" styleClass="col-sec-movil">#{p.edad}</p:column>
+                    <p:column headerText="Correo" styleClass="col-sec">#{p.email}</p:column>
+                    <p:column headerText="Teléfono" styleClass="col-sec">#{p.telefono}</p:column>
+                    <p:column headerText="Código portal" style="width:130px" styleClass="col-sec">
                         <code>#{empty p.codigoAcceso ? '—' : p.codigoAcceso}</code>
                     </p:column>
-                    <p:column headerText="Alergias" rendered="#{loginBean.puedeVerExpedientes}">#{empty p.alergias ? '—' : p.alergias}</p:column>
-                    <p:column headerText="" style="width:140px">
+                    <p:column headerText="Alergias" rendered="#{loginBean.puedeVerExpedientes}" styleClass="col-sec">#{empty p.alergias ? '—' : p.alergias}</p:column>
+                    <p:column headerText="Acciones" style="width:150px">
                         <p:button outcome="/vistas/pacientes/expediente" icon="ui-icon-folder-open" title="Expediente clínico"
                                   styleClass="btn-primario" rendered="#{loginBean.puedeVerExpedientes}">
                             <f:param name="id" value="#{p.id}" />

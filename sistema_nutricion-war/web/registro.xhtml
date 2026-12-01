@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                xmlns:p="http://primefaces.org/ui"
+                template="/plantillas/plantilla.xhtml">
+
+    <ui:define name="titulo">Registrar consultorio · NutriVida</ui:define>
+    <ui:define name="notificaciones" />
+
+    <ui:define name="content">
+        <div class="acceso">
+            <h:form id="frmRegistro" styleClass="tarjeta tarjeta-registro">
+                <h1>Registrar consultorio</h1>
+
+                <h:panelGroup layout="block" rendered="#{not registroBean.habilitado}" styleClass="alerta-solo-lectura">
+                    El registro público de consultorios no está disponible. Solicita el alta a la administración de NutriVida.
+                </h:panelGroup>
+
+                <h:panelGroup id="exito" layout="block" rendered="#{registroBean.registrado ne null}" styleClass="registro-exito">
+                    <p><strong>#{registroBean.registrado.nombre}</strong> quedó registrado con su espacio de datos propio.</p>
+                    <p>Inicia sesión con el correo y la contraseña de la cuenta de administración para configurar horarios,
+                        usuarios y pacientes.</p>
+                    <p>Enlace de reservación para tus pacientes:
+                        <h:link outcome="/reservar" value="Reservar en #{registroBean.registrado.nombre}">
+                            <f:param name="c" value="#{registroBean.registrado.slug}" />
+                        </h:link>
+                    </p>
+                    <h:link outcome="/acceso" value="Ir al acceso" styleClass="ui-button btn-primario registro-ir" />
+                </h:panelGroup>
+
+                <h:panelGroup id="formulario" layout="block"
+                              rendered="#{registroBean.habilitado and registroBean.registrado eq null}">
+                    <p class="texto-ayuda">Crea el espacio de tu consultorio y su primera cuenta de administración.
+                        La información de cada consultorio queda separada de la de los demás.</p>
+                    <p:messages id="mensajes" />
+
+                    <h2 class="subtitulo-seccion">Datos del consultorio</h2>
+                    <div class="rejilla">
+                        <div class="campo">
+                            <p:outputLabel for="nombre" value="Nombre del consultorio" />
+                            <p:inputText id="nombre" value="#{registroBean.consultorio.nombre}" required="true" maxlength="120"
+                                         requiredMessage="Escribe el nombre del consultorio." />
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="telefono" value="Teléfono" />
+                            <p:inputText id="telefono" value="#{registroBean.consultorio.telefono}" maxlength="20"
+                                         pt:autocomplete="tel" pt:inputmode="tel" />
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="correo" value="Correo de contacto" />
+                            <p:inputText id="correo" value="#{registroBean.consultorio.email}" maxlength="120"
+                                         pt:inputmode="email" validatorMessage="Escribe un correo de contacto válido.">
+                                <f:validateRegex pattern="[^\s@]+@[^\s@]+\.[^\s@]+" />
+                            </p:inputText>
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="direccion" value="Dirección (aparece en las confirmaciones)" />
+                            <p:inputText id="direccion" value="#{registroBean.consultorio.direccion}" maxlength="300" />
+                        </div>
+                    </div>
+
+                    <h2 class="subtitulo-seccion">Cuenta de administración</h2>
+                    <div class="rejilla">
+                        <div class="campo">
+                            <p:outputLabel for="admNombre" value="Nombre completo" />
+                            <p:inputText id="admNombre" value="#{registroBean.nombreAdministrador}" required="true"
+                                         maxlength="120" pt:autocomplete="name"
+                                         requiredMessage="Escribe el nombre de la persona administradora." />
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="admCorreo" value="Correo para iniciar sesión" />
+                            <p:inputText id="admCorreo" value="#{registroBean.correoAdministrador}" required="true"
+                                         maxlength="120" pt:autocomplete="email" pt:inputmode="email"
+                                         requiredMessage="Escribe el correo de la cuenta."
+                                         validatorMessage="Escribe un correo válido para la cuenta.">
+                                <f:validateRegex pattern="[^\s@]+@[^\s@]+\.[^\s@]+" />
+                            </p:inputText>
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="admPass" value="Contraseña (mínimo 6 caracteres)" />
+                            <p:password id="admPass" value="#{registroBean.password}" required="true" maxlength="128"
+                                        pt:autocomplete="new-password" requiredMessage="Escribe una contraseña."
+                                        validatorMessage="La contraseña debe tener de 6 a 128 caracteres.">
+                                <f:validateLength minimum="6" maximum="128" />
+                            </p:password>
+                        </div>
+                        <div class="campo">
+                            <p:outputLabel for="admConfirmacion" value="Confirma la contraseña" />
+                            <p:password id="admConfirmacion" value="#{registroBean.confirmacion}" required="true"
+                                        maxlength="128" pt:autocomplete="new-password"
+                                        requiredMessage="Confirma la contraseña." />
+                        </div>
+                    </div>
+
+                    <div class="campo-trampa" aria-hidden="true">
+                        <h:outputLabel for="sitioWeb" value="Deja este campo vacío" />
+                        <h:inputText id="sitioWeb" value="#{registroBean.sitioWeb}" pt:tabindex="-1" pt:autocomplete="off" />
+                    </div>
+
+                    <p:commandButton value="Registrar consultorio" action="#{registroBean.registrar}"
+                                     update="@form" icon="ui-icon-check" styleClass="btn-primario btn-bloque acceso-accion" />
+                </h:panelGroup>
+                <h:link outcome="/acceso" value="¿Ya tienes cuenta? Inicia sesión" styleClass="acceso-enlace"
+                        rendered="#{registroBean.registrado eq null}" />
+            </h:form>
+        </div>
+    </ui:define>
+</ui:composition>

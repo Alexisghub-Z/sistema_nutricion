@@ -5,6 +5,7 @@
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui">
     <h:form id="frmPlanAlimenticio">
+        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
         <h:panelGroup rendered="#{empty expedienteBean.planesGuardados}" layout="block" styleClass="alerta-solo-lectura">
             Guarda primero la meta y los macros en Cálculo dietético.
         </h:panelGroup>

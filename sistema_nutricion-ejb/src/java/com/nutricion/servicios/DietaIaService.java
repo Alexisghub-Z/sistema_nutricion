@@ -20,6 +20,9 @@ import javax.ejb.TransactionAttributeType;
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class DietaIaService {
 
+    // Esta clase es el "pegamento" entre la pantalla (ExpedienteBean) y la lógica: no valida nada por sí
+    // misma; pide la base a PlanAlimenticioFacade (cálculo SMAE en Java) y delega la IA y su validación a DietaIa.
+    // NOT_SUPPORTED: la llamada a la IA tarda segundos y no debe tener una transacción abierta.
     @EJB
     private PlanAlimenticioFacade planes;
 
@@ -44,6 +47,9 @@ public class DietaIaService {
 
     PlanAlimenticio ajustar(Long pacienteId, Long usuarioId, String instruccion, PlanAlimenticio actual,
             AjustesPlan ajustes, ProveedorJson ia) {
+        // Ajuste en lenguaje natural ("sin lácteos", "más variedad"): 1) la IA lo convierte a un JSON
+        // estructurado (qué alimentos excluir y qué estilo), 2) Java rechaza lo que toca la meta calórica,
+        // 3) se regenera TODA la dieta con los ajustes acumulados. Si algo falla no se pierde el borrador anterior.
         String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
         Ajuste ajuste = PlatillosIa.interpretarAjuste(ia, texto);
         if (ajuste.rechazo != null) {
@@ -58,8 +64,11 @@ public class DietaIaService {
     }
 
     PlanAlimenticio construir(Long pacienteId, Long usuarioId, AjustesPlan ajustes, ProveedorJson ia) {
+        // 1) Java: meta y equivalentes por tiempo, ya sin los alimentos que el nutriólogo pidió excluir.
         PlanAlimenticio base = planes.generar(pacienteId, usuarioId, ajustes.getExcluidos());
+        // 2) Java: términos prohibidos = alergias/restricciones del paciente + exclusiones del ajuste.
         Set<String> bloqueados = planes.terminosBloqueados(pacienteId, usuarioId, ajustes.getExcluidos());
+        // 3) IA elige alimentos y Java valida (con un reintento). 4) Se arma el borrador con totales reales.
         DietaIa.Resultado resultado = DietaIa.generar(ia, base, bloqueados, ajustes.getEstilos());
         PlanAlimenticio plan = DietaIa.armar(base, resultado);
         plan.asignarPlatillos(Collections.<com.nutricion.entidades.PlatilloPlan>emptyList(), ajustes.getResumen());

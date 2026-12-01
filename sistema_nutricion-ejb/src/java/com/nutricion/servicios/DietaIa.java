@@ -23,6 +23,19 @@ import javax.json.JsonString;
 import javax.json.JsonValue;
 
 /**
+ * DIETA ELEGIDA POR LA IA (HU-25 y HU-27), "como en paulnutriologo".
+ *
+ * Reparto de trabajo (la idea central para explicar en la defensa):
+ *   - JAVA calcula CUÁNTO: la meta de kcal/macros y los equivalentes SMAE por grupo y tiempo de comida
+ *     (eso lo hace GeneradorPlanes, determinista y auditable).
+ *   - LA IA decide CON QUÉ: qué alimentos concretos y qué medidas caseras cubren esos equivalentes.
+ *   - JAVA VUELVE A VALIDAR: la suma de lo que propuso la IA debe cuadrar exacto, y ningún alimento puede
+ *     contradecir las alergias/restricciones del paciente. Si no cuadra, se reintenta UNA vez diciéndole
+ *     a la IA qué falló; si aun así no cuadra, se muestra al nutriólogo con alertas y NO se puede aprobar.
+ *
+ * Así la IA nunca decide la parte clínica (calorías y reparto), y un error suyo no llega al paciente.
+ * Flujo: {@link #generar} -> sistema()/peticion() (prompts) -> IA -> interpretar() (valida) -> armar() (borrador).
+ *
  * La IA elige los alimentos concretos de la dieta. Java ya calculó cuántos equivalentes de cada grupo
  * van en cada tiempo de comida; la IA solo decide con qué alimentos y medidas caseras se cumplen. Todo
  * lo que devuelve se valida aquí: la suma por grupo y tiempo debe cuadrar exacta y ningún alimento puede
@@ -35,6 +48,7 @@ final class DietaIa {
     private static final int MAXIMO_ALIMENTOS_POR_TIEMPO = 12;
     private static final int MAXIMO_TERMINOS_EN_PROMPT = 60;
 
+    // Constantes de seguridad: topes para que una respuesta absurda (o un ataque por prompt) no inunde la pantalla.
     /** Más equivalencias verificadas para los grupos donde la IA suele confundir peso crudo y cocido. */
     private static final Map<Grupo, String[]> REFERENCIAS_EXTRA = new EnumMap<>(Grupo.class);
 
@@ -85,6 +99,11 @@ final class DietaIa {
         }
     }
 
+    /**
+     * Por qué existe: gpt-4o-mini acierta los alimentos pero se equivoca en las medidas (mezcla peso crudo y
+     * cocido). Si el alimento está aquí, Java ignora la medida de la IA y calcula la correcta desde la tabla SMAE.
+     * Se indexa por nombre sin acentos ni mayúsculas para tolerar "Tortilla de maíz" / "tortilla de maiz".
+     */
     /** Por nombre normalizado: los 16 alimentos del catálogo y las equivalencias extra de la tabla de referencia. */
     private static final Map<String, Conocida> CONOCIDAS = new HashMap<>();
 
@@ -143,6 +162,7 @@ final class DietaIa {
 
     // ------------------------------------------------------------------ lo que Java pide
 
+    // Se trabaja en "medios" (enteros) en vez de decimales: 1.5 equivalentes = 3 medios. Evita errores de redondeo al sumar.
     /** Equivalentes (en medios) que Java calculó por tiempo de comida y grupo. */
     static Map<TiempoComida, Map<Grupo, Integer>> distribucionDe(PlanAlimenticio base) {
         Map<TiempoComida, Map<Grupo, Integer>> distribucion = new EnumMap<>(TiempoComida.class);
@@ -164,6 +184,11 @@ final class DietaIa {
 
     // ------------------------------------------------------------------ prompts
 
+    /**
+     * Mensaje de SISTEMA: las reglas fijas que la IA debe obedecer (restricciones del paciente primero, luego
+     * la regla de que la suma cuadre, las medidas de referencia SMAE y el estilo de cocina mexicana casera).
+     * Las restricciones van con "prioridad máxima" porque son seguridad del paciente (alergias).
+     */
     static String sistema(Set<String> bloqueados) {
         StringBuilder sb = new StringBuilder();
         sb.append("Eres el asistente de un nutriólogo en México. Propones los ALIMENTOS CONCRETOS de una dieta, "
@@ -215,6 +240,10 @@ final class DietaIa {
         return sb.toString();
     }
 
+    /**
+     * Mensaje de USUARIO: los datos de ESTE paciente (meta, equivalentes por tiempo, indicaciones del
+     * nutriólogo) y la forma exacta del JSON que esperamos de vuelta.
+     */
     static String peticion(PlanAlimenticio base, Map<TiempoComida, Map<Grupo, Integer>> pedido, List<String> estilos) {
         StringBuilder sb = new StringBuilder();
         sb.append("Meta diaria: ").append(cifra(base.getMetaKcal())).append(" kcal · proteína ")
@@ -263,6 +292,8 @@ final class DietaIa {
      * Lee la respuesta de la IA. Un formato inválido lanza {@link ReglaNegocioException}; si el formato
      * sirve, las desviaciones (equivalentes que no cuadran, alimentos restringidos) vuelven en el resultado.
      */
+    // Validación en dos niveles: FORMATO inválido => excepción (se reintenta); DESVIACIÓN (no cuadra o
+    // restringido) => se guarda en el Resultado para corregir o mostrar. Nunca se confía en el JSON tal cual.
     static Resultado interpretar(String contenido, Map<TiempoComida, Map<Grupo, Integer>> pedido, Set<String> bloqueados) {
         JsonObject json = PlatillosIa.objeto(contenido);
         JsonValue lista = json.get("tiempos");
@@ -299,6 +330,7 @@ final class DietaIa {
         for (TiempoComida tiempo : TiempoComida.values()) {
             List<Propuesta> propuestas = porTiempo.containsKey(tiempo) ? porTiempo.get(tiempo) : new ArrayList<Propuesta>();
             for (Grupo grupo : Grupo.values()) {
+                // Para cada (tiempo, grupo) se suman los medios que propuso la IA y se compara con lo pedido.
                 int propuesto = 0;
                 for (Propuesta p : propuestas) {
                     if (p.grupo == grupo) {
@@ -316,6 +348,7 @@ final class DietaIa {
                         }
                         porciones.add(new PorcionPlan(tiempo, PorcionPlan.PREFIJO_LIBRE + grupo.name(), p.alimento,
                                 grupo.etiqueta, p.medios, medida));
+                        // Seguridad: si el alimento o la medida nombra algo restringido (alérgeno), es violación.
                         String termino = Platillos.primeroBloqueado(p.alimento + " " + p.medida, bloqueados);
                         if (termino != null) {
                             violaciones.add("«" + p.alimento + "» (" + tiempo.getEtiqueta() + ") menciona «" + termino
@@ -325,6 +358,7 @@ final class DietaIa {
                 }
                 Integer p = pedido.get(tiempo).get(grupo);
                 int pedidos = p == null ? 0 : p;
+                // La comprobación clave: equivalentes propuestos == equivalentes pedidos, por grupo y tiempo.
                 if (pedidos != propuesto) {
                     discrepancias.add(tiempo.getEtiqueta() + " · " + grupo.etiqueta + ": se pidieron " + equivalentes(pedidos)
                             + " equivalentes y la IA propuso " + equivalentes(propuesto) + ".");
@@ -380,6 +414,7 @@ final class DietaIa {
         String retro = "";
         ReglaNegocioException ultimoFormato = null;
         Resultado ultimo = null;
+        // Máximo 2 intentos (1 + 1 reintento): acota el gasto de tokens. En el segundo, 'retro' le explica a la IA qué falló.
         for (int intento = 0; intento < 2; intento++) {
             String contenido = PlatillosIa.llamar(ia, sistema, peticion + retro, MAX_TOKENS, SEGUNDOS);
             Resultado r;
@@ -401,6 +436,8 @@ final class DietaIa {
             throw new ReglaNegocioException("La IA no devolvió una dieta con el formato esperado. " + ultimoFormato.getMessage()
                     + " Inténtalo de nuevo.");
         }
+        // Un alimento restringido NUNCA se acepta (error duro). En cambio, equivalentes que no cuadran se
+        // devuelven como borrador con alertas: el nutriólogo decide, pero no podrá aprobarlo (ver PlanAlimenticioFacade.aprobar).
         if (!ultimo.violaciones.isEmpty()) {
             throw new ReglaNegocioException("La IA propuso un alimento restringido para este paciente: " + ultimo.violaciones.get(0)
                     + " Inténtalo de nuevo o cambia la indicación.");
@@ -419,6 +456,7 @@ final class DietaIa {
         return sb.append("Vuelve a generar TODA la dieta respetando exactamente los equivalentes de cada grupo y tiempo.").toString();
     }
 
+    // Los totales (kcal y macros) se recalculan desde las porciones reales, no se toman de la IA.
     /** El borrador que se muestra: las porciones de la IA con sus totales reales y sus discrepancias. */
     static PlanAlimenticio armar(PlanAlimenticio base, Resultado r) {
         double kcal = 0;

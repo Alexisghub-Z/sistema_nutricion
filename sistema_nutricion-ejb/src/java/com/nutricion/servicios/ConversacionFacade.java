@@ -20,7 +20,15 @@ import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
-/** Conversaciones de WhatsApp del consultorio: registro de mensajes, derivación a una persona y bandeja. */
+/**
+ * ACCESO A DATOS de las conversaciones de WhatsApp (patrón Facade: una clase por entidad con su lógica de base).
+ *
+ * Ciclo de vida de una conversación (EstadoConversacion):
+ *   BOT  --(el asistente deriva)-->  REQUIERE_HUMANO  --(alguien pulsa "Atendida")-->  ATENDIDA
+ *   Mientras está en REQUIERE_HUMANO (24 h) el asistente NO contesta; si el paciente escribe después de
+ *   atendida, o pasa el plazo, vuelve a BOT. Así nunca se pelea con el nutriólogo por el chat.
+ *
+ * Conversaciones de WhatsApp del consultorio: registro de mensajes, derivación a una persona y bandeja. */
 @Stateless
 public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
 
@@ -60,6 +68,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
      * ya se había registrado (Meta reenvía los webhooks que no recibe confirmados).
      */
     public Entrada registrarEntrante(Consultorio consultorio, MensajeEntrante m) {
+        // Idempotencia: Meta reenvía el webhook si no recibe 200 a tiempo. Si el id del mensaje ya existe, se ignora.
         long repetidos = em.createNamedQuery("MensajeWhatsapp.porWaId", Long.class)
                 .setParameter("waId", m.getId()).getSingleResult();
         if (repetidos > 0) {
@@ -68,6 +77,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         Date ahora = new Date();
         List<ConversacionWhatsapp> existentes = em.createNamedQuery("ConversacionWhatsapp.porTelefono", ConversacionWhatsapp.class)
                 .setParameter("consultorio", consultorio).setParameter("telefono", m.getDesde())
+                // Bloqueo pesimista: dos mensajes del mismo teléfono a la vez no deben crear dos conversaciones.
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
         ConversacionWhatsapp conv;
         if (existentes.isEmpty()) {
@@ -97,6 +107,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         em.persist(mensaje);
         conv.setFechaUltimoEntrante(ahora);
 
+        // ¿Contestamos? No si una persona tiene pendiente esta conversación (derivación vigente).
         boolean responder = true;
         if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO && derivacionVigente(conv.getDerivadaEn(), ahora)) {
             responder = false;

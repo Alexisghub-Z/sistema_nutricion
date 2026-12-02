@@ -19,9 +19,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+/**
+ * Catálogo SMAE inicial (Sistema Mexicano de Alimentos Equivalentes) y reglas de restricciones. Contiene los 8 grupos con su aporte por equivalente
+ * (kcal y gramos de proteína, lípidos y carbohidratos), un conjunto pequeño de alimentos concretos con su medida casera y el motor que decide
+ * qué alimentos quedan excluidos por las alergias o intolerancias del paciente. Es la fuente de verdad que Java usa para calcular; la IA solo elige alimentos.
+ */
 final class CatalogoSmae {
 
     // IMSS: 225GRR, tabla 1 (aportes), y Cartera de Alimentación 2024, pp. 9–11 (medidas).
+    /**
+     * Grupo SMAE. Parámetros: etiqueta, kcal, proteínas, lípidos y carbohidratos por equivalente, límite de la búsqueda base (máximo de medios),
+     * cantidad preferida y tiempos de comida donde suele colocarse. Los aportes siguen la tabla de equivalentes del IMSS.
+     */
     enum Grupo {
         VERDURA("Verduras", 25, 2, 0, 4, 8, 6, COMIDA, CENA, DESAYUNO),
         FRUTA("Frutas", 60, 0, 0, 15, 8, 4, COLACION_MATUTINA, COLACION_VESPERTINA, DESAYUNO, COMIDA, CENA),
@@ -50,6 +59,10 @@ final class CatalogoSmae {
         }
     }
 
+    /**
+     * Alimento concreto del catálogo. numerador/denominador definen la cantidad de la medida por equivalente (p. ej. 1/2 taza); unidad es la medida casera;
+     * alias son palabras con las que un texto o una alergia puede nombrarlo.
+     */
     enum Alimento {
         NOPAL(Grupo.VERDURA, "Nopal cocido", 1, 1, "taza", "nopal", "nopales"),
         BROCOLI(Grupo.VERDURA, "Brócoli cocido", 1, 2, "taza", "brócoli"),
@@ -83,10 +96,16 @@ final class CatalogoSmae {
             this.alias = alias;
         }
 
+        /**
+         * Crea la porción del plan para este alimento en un tiempo de comida con la cantidad en medios de equivalente.
+         */
         PorcionPlan porcion(TiempoComida tiempo, int medios) {
             return new PorcionPlan(tiempo, name(), etiqueta, grupo.etiqueta, medios, medida(medios));
         }
 
+        /**
+         * Convierte medios de equivalente en una medida casera legible ("1 1/2 tazas", "60 g"): fracción simplificada con el mcd y plural si hay más de una unidad entera.
+         */
         String medida(int medios) {
             int cantidad = numerador * medios;
             int divisor = denominador * 2;
@@ -102,14 +121,20 @@ final class CatalogoSmae {
         }
     }
 
+    // Marcas diacríticas Unicode; sirve para quitar acentos al comparar textos ("Atún" = "atun").
     private static final Pattern TILDES = Pattern.compile("\\p{M}+");
     private static final Map<String, Set<Alimento>> RESTRICCIONES = restricciones();
 
     private CatalogoSmae() { }
 
+    /**
+     * Alimentos permitidos para el paciente = todo el catálogo menos lo que choca con sus alergias, intolerancias y otras restricciones.
+     * Si una restricción no se puede verificar contra el catálogo, se lanza ReglaNegocioException en vez de arriesgar una dieta insegura (falla cerrada).
+     */
     static Set<Alimento> permitidos(Paciente paciente, List<Alergia> alergias) {
         Set<Alimento> permitidos = EnumSet.allOf(Alimento.class);
         for (Map.Entry<String, Set<Alimento>> restriccion : evaluar(paciente, alergias).entrySet()) {
+            // Valor nulo = el catálogo no tiene regla para esa restricción: no se puede garantizar seguridad, se detiene el proceso.
             if (restriccion.getValue() == null) {
                 throw new ReglaNegocioException("El catálogo SMAE inicial no puede verificar la restricción «"
                         + restriccion.getKey() + "». Revisa su registro en Alergias e intolerancias antes de continuar.");
@@ -147,6 +172,9 @@ final class CatalogoSmae {
         return terminos;
     }
 
+    /**
+     * Arma la revisión para mostrar en pantalla qué alimentos se excluyen y por qué, y qué restricciones no coinciden con el catálogo o no se pudieron verificar.
+     */
     static RevisionCatalogoSmae revisar(Paciente paciente, List<Alergia> alergias) {
         Map<String, Set<Alimento>> restricciones = evaluar(paciente, alergias);
         List<String> sinVerificar = new ArrayList<>();
@@ -173,6 +201,7 @@ final class CatalogoSmae {
     }
 
     // Una restricción sin regla conserva un valor nulo. Un conjunto vacío indica que el ingrediente no está en el catálogo.
+    // Reúne las restricciones del catálogo de alergias y de los campos de texto libre del paciente (alergias, intolerancias, otras) y las cruza con el mapa de reglas.
     private static Map<String, Set<Alimento>> evaluar(Paciente paciente, List<Alergia> alergias) {
         Map<String, Set<Alimento>> restricciones = new LinkedHashMap<>();
         for (Alergia alergia : alergias) {
@@ -187,6 +216,7 @@ final class CatalogoSmae {
                     "sin alergias ni intolerancias").contains(valor)) {
                 continue;
             }
+            // Si todo el campo coincide con una regla conocida se usa completo; si no, se parte por comas, punto y coma o saltos de línea (sin cortar dentro de paréntesis).
             if (RESTRICCIONES.containsKey(valor)) {
                 evaluarNombre(restricciones, campo);
             } else {
@@ -207,6 +237,9 @@ final class CatalogoSmae {
         restricciones.put(nombre.trim(), RESTRICCIONES.get(normalizar(nombre)));
     }
 
+    /**
+     * Construye el mapa texto normalizado -> alimentos excluidos. Conjunto vacío = ingrediente reconocido pero ausente del catálogo (no hay nada que excluir).
+     */
     private static Map<String, Set<Alimento>> restricciones() {
         Map<String, Set<Alimento>> mapa = new HashMap<>();
         for (Alimento alimento : Alimento.values()) {
@@ -230,11 +263,17 @@ final class CatalogoSmae {
         }
     }
 
+    /**
+     * Normaliza para comparar: minúsculas, sin acentos (NFD + quitar marcas), espacios simples y barras con espacios uniformes.
+     */
     private static String normalizar(String texto) {
         String descompuesto = Normalizer.normalize(texto.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         return TILDES.matcher(descompuesto).replaceAll("").replaceAll("\\s+", " ").replaceAll(" ?/ ?", " / ");
     }
 
+    /**
+     * Máximo común divisor (algoritmo de Euclides), para simplificar fracciones de las medidas.
+     */
     private static int mcd(int a, int b) {
         while (b != 0) {
             int resto = a % b;

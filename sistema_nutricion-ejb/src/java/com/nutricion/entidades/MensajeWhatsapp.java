@@ -6,11 +6,15 @@ import javax.persistence.*;
 
 /** Un mensaje de una conversación de WhatsApp. */
 @Entity
+// Índice para leer rápido los mensajes de una conversación en orden de fecha.
 @Table(name = "mensajes_whatsapp",
         indexes = @Index(name = "idx_msg_wa_conversacion", columnList = "conversacion_id, fecha"))
 @NamedQueries({
+    // Consultas con nombre (JPQL): se validan al arrancar y los servicios las invocan por su nombre.
     @NamedQuery(name = "MensajeWhatsapp.ultimos",
             query = "SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :conversacion ORDER BY m.fecha DESC, m.id DESC"),
+    // porWaId cuenta mensajes con ese identificador de WhatsApp: si ya existe, el mensaje es un reenvío y
+    // se ignora.
     @NamedQuery(name = "MensajeWhatsapp.porWaId",
             query = "SELECT COUNT(m) FROM MensajeWhatsapp m WHERE m.waMessageId = :waId")
 })
@@ -18,18 +22,22 @@ public class MensajeWhatsapp implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    // Llave primaria autoincremental: la genera MySQL al insertar (estrategia IDENTITY).
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Conversación a la que pertenece el mensaje (obligatoria).
     @ManyToOne(optional = false)
     @JoinColumn(name = "conversacion_id", nullable = false)
     private ConversacionWhatsapp conversacion;
 
+    // Entrante (del paciente) o saliente (del consultorio).
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private DireccionMensaje direccion;
 
+    // Contenido del mensaje; 4096 es el máximo que admite WhatsApp para texto.
     @Column(nullable = false, length = 4096)
     private String texto;
 
@@ -41,10 +49,12 @@ public class MensajeWhatsapp implements Serializable {
     @Column(nullable = false)
     private boolean automatico;
 
+    // Momento del mensaje; se asigna al guardar si no venía.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(nullable = false)
     private Date fecha;
 
+    // @PrePersist: asigna la fecha justo antes del INSERT.
     @PrePersist
     void alCrear() {
         if (fecha == null) {
@@ -52,6 +62,7 @@ public class MensajeWhatsapp implements Serializable {
         }
     }
 
+    // Getters y setters simples: solo leen o asignan el campo correspondiente.
     public Long getId() { return id; }
     public ConversacionWhatsapp getConversacion() { return conversacion; }
     public void setConversacion(ConversacionWhatsapp conversacion) { this.conversacion = conversacion; }
@@ -66,6 +77,8 @@ public class MensajeWhatsapp implements Serializable {
     public Date getFecha() { return fecha; }
     public void setFecha(Date fecha) { this.fecha = fecha; }
 
+    // Igualdad por identidad de base de datos: dos objetos son el mismo registro si tienen el mismo id. Un
+    // objeto todavía no guardado (id nulo) nunca es igual a otro.
     @Override
     public int hashCode() { return id == null ? 0 : id.hashCode(); }
 

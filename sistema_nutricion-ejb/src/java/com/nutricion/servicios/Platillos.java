@@ -29,6 +29,7 @@ import java.util.Set;
  */
 final class Platillos {
 
+    // Longitudes máximas aceptadas para el nombre y la descripción de un platillo (las columnas de la base tienen límite).
     static final int MAXIMO_NOMBRE = 80;
     static final int MAXIMO_DESCRIPCION = 300;
 
@@ -67,6 +68,7 @@ final class Platillos {
         Set<String> todos = new LinkedHashSet<>(base);
         for (List<String> familia : FAMILIAS) {
             for (String t : base) {
+                // Se prueba también el singular aproximado quitando la terminación "s" o "es" (huevos -> huevo).
                 if (familia.contains(t) || familia.contains(t.replaceAll("e?s$", ""))) {
                     todos.addAll(familia);
                     break;
@@ -87,6 +89,7 @@ final class Platillos {
 
     /** Si el plan trae platillos, debe haber uno por tiempo y con exactamente los alimentos de ese tiempo. */
     static void validarEstructura(PlanAlimenticio plan) {
+        // Un plan sin platillos (solo porciones) es válido: no hay nada que revisar aquí.
         if (!plan.isConPlatillos()) {
             return;
         }
@@ -146,6 +149,7 @@ final class Platillos {
 
     /** El primer término bloqueado que el texto menciona, o null. */
     static String primeroBloqueado(String texto, Set<String> bloqueados) {
+        // Se rodea de espacios para poder buscar palabras completas con " termino ".
         String normalizado = " " + DetectorTemasClinicos.normalizar(texto) + " ";
         for (String termino : bloqueados) {
             if (menciona(normalizado, termino)) {
@@ -175,6 +179,7 @@ final class Platillos {
 
     /** ¿El texto (ya normalizado y rodeado de espacios) nombra el término, en singular o plural? */
     static boolean menciona(String textoConEspacios, String termino) {
+        // Términos de menos de 3 letras se ignoran para evitar falsos positivos.
         if (termino == null || termino.length() < 3) {
             return false;
         }

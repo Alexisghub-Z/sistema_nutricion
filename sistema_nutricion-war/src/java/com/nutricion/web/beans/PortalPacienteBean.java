@@ -28,6 +28,9 @@ import org.primefaces.model.chart.LineChartModel;
 import org.primefaces.model.chart.LineChartSeries;
 
 /** Próxima cita y mediciones propias mediante código único. */
+// Portal público del paciente: sin usuario ni contraseña, entra con el código de acceso único que le da
+// su nutriólogo. ViewScoped: la información solo vive mientras la pestaña está en esta vista; al salir
+// o recargar hay que volver a escribir el código (no se crea una sesión de paciente).
 @Named
 @ViewScoped
 public class PortalPacienteBean implements Serializable {
@@ -46,6 +49,7 @@ public class PortalPacienteBean implements Serializable {
     @EJB
     private PlanAlimenticioFacade planAlimenticioFacade;
 
+    // Datos que se muestran al paciente: sus mediciones, próxima cita, plan alimenticio entregado y gráficas.
     private String codigoAcceso;
     private Paciente paciente;
     private List<Consulta> consultas = new ArrayList<>();
@@ -54,7 +58,12 @@ public class PortalPacienteBean implements Serializable {
     private LineChartModel graficaPeso;
     private LineChartModel graficaImc;
 
+    /**
+     * Entrada al portal con el código de acceso. Si es válido carga los datos del paciente; si no, muestra
+     * un mensaje que no revela información de nadie.
+     */
     public void ingresar() {
+        // no-store: la página contiene datos de salud y no debe quedar en la caché del navegador.
         FacesContext.getCurrentInstance().getExternalContext().setResponseHeader("Cache-Control", "no-store");
         if (codigoAcceso == null || codigoAcceso.trim().isEmpty()) {
             Mensajes.error("Escribe tu código de acceso.");
@@ -62,6 +71,7 @@ public class PortalPacienteBean implements Serializable {
         }
         Paciente p = pacienteFacade.porCodigoAcceso(codigoAcceso);
         if (p == null) {
+            // Ayuda al usuario: si escribió por error el código de una cita, se le indica dónde consultarla.
             if (citaFacade.porCodigo(codigoAcceso) != null) {
                 Mensajes.error("Ese es un código de cita. Consúltalo en «Mi cita», en el menú superior.");
             } else {
@@ -69,10 +79,15 @@ public class PortalPacienteBean implements Serializable {
             }
             return;
         }
+        // Se borra el código del campo para que no quede visible en el formulario.
         codigoAcceso = null;
         cargar(p);
     }
 
+    /**
+     * Refresca los datos (botón actualizar o después de confirmar/cancelar la cita). Se vuelve a validar el
+     * código: si el consultorio lo revocó o regeneró, se cierra el acceso de inmediato.
+     */
     public void actualizar() {
         FacesContext.getCurrentInstance().getExternalContext().setResponseHeader("Cache-Control", "no-store");
         if (paciente == null) {
@@ -87,14 +102,21 @@ public class PortalPacienteBean implements Serializable {
         cargar(actual);
     }
 
+    /**
+     * Consulta en los EJB todo lo que verá el paciente y arma las gráficas.
+     */
     private void cargar(Paciente actual) {
         paciente = actual;
         consultas = consultaFacade.medicionesParaPortal(paciente);
         siguienteCita = citaFacade.siguienteDePaciente(paciente);
+        // Solo se muestra el plan alimenticio que el nutriólogo marcó como entregado.
         planAlimenticio = planAlimenticioFacade.entregadoParaCodigo(paciente.getCodigoAcceso());
         construirGraficas();
     }
 
+    /**
+     * Cierra el portal limpiando todos los datos del paciente de la vista.
+     */
     public void salir() {
         paciente = null;
         codigoAcceso = null;
@@ -105,6 +127,10 @@ public class PortalPacienteBean implements Serializable {
         graficaImc = null;
     }
 
+    /**
+     * El paciente confirma o cancela su próxima cita desde el portal. El EJB comprueba que la cita sea
+     * realmente de este paciente y que el cambio de estado esté permitido.
+     */
     public void actualizarCita(EstadoCita estado) {
         if (paciente == null || siguienteCita == null) {
             return;
@@ -118,6 +144,9 @@ public class PortalPacienteBean implements Serializable {
         actualizar();
     }
 
+    /**
+     * Construye las gráficas de evolución de peso e IMC (PrimeFaces LineChartModel) a partir de las consultas.
+     */
     private void construirGraficas() {
         SimpleDateFormat fmt = new SimpleDateFormat("dd/MM/yy", new Locale("es", "MX"));
         graficaPeso = crearModeloBase("Evolución de peso (kg)");
@@ -130,6 +159,7 @@ public class PortalPacienteBean implements Serializable {
         LineChartSeries sImc = new LineChartSeries();
         sImc.setLabel("IMC");
 
+        // Si hay dos consultas el mismo día, la etiqueta se numera ("dd/MM/yy (2)") para que no se encimen en el eje X.
         Map<String, Integer> consultasPorFecha = new HashMap<>();
         for (Consulta c : consultas) {
             String et = fmt.format(c.getFecha());
@@ -137,6 +167,7 @@ public class PortalPacienteBean implements Serializable {
             if (numero > 1) {
                 et += " (" + numero + ")";
             }
+            // Solo se grafican los valores que existen; una consulta sin peso no rompe la serie.
             if (c.getPeso() != null) {
                 sPeso.set(et, c.getPeso());
             }
@@ -144,6 +175,7 @@ public class PortalPacienteBean implements Serializable {
                 sImc.set(et, c.getImc());
             }
         }
+        // Una serie vacía no se agrega: así la vista puede mostrar "sin datos" en vez de una gráfica vacía.
         if (!sPeso.getData().isEmpty()) {
             graficaPeso.addSeries(sPeso);
         }
@@ -152,6 +184,10 @@ public class PortalPacienteBean implements Serializable {
         }
     }
 
+    /**
+     * Configuración común de ambas gráficas: título, leyenda, etiquetas en los puntos, eje X por categorías (fechas)
+     * y la función JavaScript graficaNutriVida que ajusta el estilo (extender de jqPlot).
+     */
     private LineChartModel crearModeloBase(String titulo) {
         LineChartModel m = new LineChartModel();
         m.setTitle(titulo);
@@ -162,10 +198,14 @@ public class PortalPacienteBean implements Serializable {
         return m;
     }
 
+    /**
+     * Última consulta registrada (la lista viene en orden cronológico), para mostrar el resumen actual.
+     */
     public Consulta getUltimaConsulta() {
         return consultas.isEmpty() ? null : consultas.get(consultas.size() - 1);
     }
 
+    // Getters y setters para la vista.
     public String getCodigoAcceso() { return codigoAcceso; }
     public void setCodigoAcceso(String codigoAcceso) { this.codigoAcceso = codigoAcceso; }
     public Paciente getPaciente() { return paciente; }

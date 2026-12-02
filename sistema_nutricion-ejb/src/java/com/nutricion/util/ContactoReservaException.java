@@ -12,6 +12,8 @@ public class ContactoReservaException extends ReglaNegocioException {
     public static final String MENSAJE = "No pudimos completar la reserva con estos datos de contacto. "
             + "Si ya tienes una cita, revísala en «Mi cita»; si no, comunícate con el consultorio.";
 
+    // Siempre usa el mismo mensaje para no revelar qué datos existen en el sistema (evita la enumeración
+    // de pacientes).
     public ContactoReservaException() {
         super(MENSAJE);
     }

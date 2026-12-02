@@ -4,13 +4,23 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui">
+    <ui:remove>
+        Fragmento de la pestaña Plan alimenticio del expediente: wizard de dieta en 4 pasos (Cuadro, Grupos, Tiempos, Dieta). El paso actual vive en expedienteBean.pasoDieta; cada botón cambia de paso con irAPaso y refresca el formulario por ajax.
+        preValidate recuerda la pestaña activa del expediente.
+    </ui:remove>
     <h:form id="frmPlanAlimenticio">
         <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
+        <ui:remove>
+            Sin un plan de calorías y macros guardado no se puede empezar el wizard.
+        </ui:remove>
         <h:panelGroup rendered="#{empty expedienteBean.planesGuardados}" layout="block" styleClass="alerta-solo-lectura">
             Guarda primero la meta y los macros en Cálculo dietético.
         </h:panelGroup>
         <!-- Indicador de pasos, igual al de la pantalla Dietas de paulnutriologo: Cuadro, Grupos, Tiempos y Dieta. -->
         <ol class="pasos-dieta">
+            <ui:remove>
+                Lista de pasos generada con una lista literal de EL. Cada paso marca paso-actual o paso-hecho, muestra número o palomita y un resumen (resumenPaso); al pulsarlo salta a ese paso.
+            </ui:remove>
             <ui:repeat value="#{['cuadro','grupos','tiempos','dieta']}" var="paso" varStatus="st">
                 <li class="paso-dieta paso-t-#{paso} #{expedienteBean.pasoDieta == paso ? 'paso-actual' : ''} #{expedienteBean.pasoHecho(paso) ? 'paso-hecho' : ''}">
                     <p:commandLink action="#{expedienteBean.irAPaso(paso)}" process="@this" update="@form :growl">
@@ -60,6 +70,9 @@
                 </table>
             </section>
             <div class="acciones-form">
+                <ui:remove>
+                    Generar borrador: Java calcula los equivalentes SMAE y pasa al paso 2. Revisar catálogo solo refresca el panel de revisión de restricciones.
+                </ui:remove>
                 <p:commandButton value="Generar borrador SMAE y continuar" icon="ui-icon-arrowthick-1-e"
                                  action="#{expedienteBean.generarPlanAlimenticio}"
                                  process="@this" update="@form :growl" styleClass="btn-primario" />
@@ -121,11 +134,17 @@
                              disabled="#{not expedienteBean.iaConfigurada}"
                              process="@this" update="@form :growl" styleClass="btn-primario" />
         </div>
+        <ui:remove>
+            Bloquea el formulario mientras la IA genera la dieta (la llamada puede tardar).
+        </ui:remove>
         <p:blockUI block="@form" trigger="btnDietaIa">
             Generando la dieta con IA… puede tardar hasta un minuto.
         </p:blockUI>
         </h:panelGroup>
 
+        <ui:remove>
+            Borrador en revisión (paso 4): resumen del plan, avisos de discrepancias, herramientas de IA, casilla de revisión y botones Aprobar o Descartar.
+        </ui:remove>
         <h:panelGroup id="borradorAlimenticio" rendered="#{expedienteBean.borradorAlimenticio != null and expedienteBean.pasoDieta == 'dieta'}" layout="block" styleClass="tarjeta">
             <h2>Borrador para revisión</h2>
             <ui:include src="/WEB-INF/fragmentos/resumen-plan-alimenticio.xhtml">
@@ -137,6 +156,9 @@
                 Los alimentos y las medidas de este borrador los eligió la IA. Java calculó los equivalentes de cada grupo y
                 tiempo; revisa las porciones y los ingredientes antes de aprobar.
             </h:panelGroup>
+            <ui:remove>
+                Si los alimentos no cuadran con los equivalentes, se listan las discrepancias y el botón Aprobar queda deshabilitado.
+            </ui:remove>
             <h:panelGroup rendered="#{not expedienteBean.borradorAlimenticio.cuadra}" layout="block"
                           styleClass="alerta-discrepancias" role="alert">
                 <strong>Los alimentos no cuadran con los equivalentes de cada tiempo, por eso no se puede aprobar.</strong>
@@ -147,6 +169,9 @@
                 </ul>
                 Pide un ajuste o genera otra dieta.
             </h:panelGroup>
+            <ui:remove>
+                Herramientas de IA: proponer platillos y pedir ajustes en lenguaje natural. Se deshabilitan si la IA no está configurada en el servidor.
+            </ui:remove>
             <div class="ia-platillos">
                 <h3>Platillos y ajustes con IA</h3>
                 <h:panelGroup rendered="#{not expedienteBean.iaConfigurada}" layout="block">
@@ -183,6 +208,9 @@
                     Consultando a la IA… puede tardar hasta un minuto.
                 </p:blockUI>
             </div>
+            <ui:remove>
+                Casilla obligatoria: el nutriólogo confirma que revisó porciones y alergias antes de aprobar.
+            </ui:remove>
             <div class="plan-smae-revision">
                 <h:selectBooleanCheckbox id="revisionAlimenticia" value="#{expedienteBean.revisionAlimenticiaConfirmada}" />
                 <h:outputLabel for="revisionAlimenticia"
@@ -197,6 +225,9 @@
             </div>
         </h:panelGroup>
 
+        <ui:remove>
+            Último plan aprobado con fechas de aprobación y de entrega; el botón Entregar al portal lo hace visible al paciente.
+        </ui:remove>
         <h:panelGroup id="aprobadoAlimenticio" rendered="#{expedienteBean.planAlimenticioAprobado != null}"
                       layout="block" styleClass="tarjeta">
             <h2>Último plan aprobado</h2>

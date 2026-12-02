@@ -40,11 +40,13 @@ import javax.json.JsonValue;
  */
 final class PlatillosIa {
 
+    // Topes de tokens por tipo de llamada (el ajuste solo devuelve un JSON pequeño) y tiempo máximo de espera de la IA.
     private static final int MAX_TOKENS_PLATILLOS = 1500;
     private static final int MAX_TOKENS_AJUSTE = 300;
     private static final int SEGUNDOS = 30;
 
     /** Lo que Java entendió de un ajuste: alimentos a quitar y estilo, o el motivo por el que no se acepta. */
+    // Si rechazo no es nulo, el ajuste no se aplica (por ejemplo, pidió cambiar calorías).
     static final class Ajuste {
         final Set<String> excluir;
         final String estilo;
@@ -142,6 +144,7 @@ final class PlatillosIa {
             if (nombre.length() > Platillos.MAXIMO_NOMBRE) {
                 throw new ReglaNegocioException("El nombre del platillo de " + tiempo.getEtiqueta() + " es demasiado largo.");
             }
+            // Una descripción demasiado larga no invalida el platillo: se recorta y se marca con puntos suspensivos.
             if (descripcion.length() > Platillos.MAXIMO_DESCRIPCION) {
                 descripcion = descripcion.substring(0, Platillos.MAXIMO_DESCRIPCION - 1).trim() + "…";
             }
@@ -168,6 +171,7 @@ final class PlatillosIa {
             }
             porTiempo.put(tiempo, new PlatilloPlan(tiempo, nombre, descripcion, new ArrayList<>(codigos), etiquetas));
         }
+        // Debe haber exactamente un platillo por cada tiempo de comida; si falta uno, la respuesta se rechaza.
         List<PlatilloPlan> resultado = new ArrayList<>();
         for (TiempoComida tiempo : TiempoComida.values()) {
             PlatilloPlan p = porTiempo.get(tiempo);
@@ -183,6 +187,10 @@ final class PlatillosIa {
 
     // ------------------------------------------------------------------ ajustes
 
+    /**
+     * Mensaje de sistema para interpretar un ajuste: lista el catálogo con sus códigos para que la IA responda solo con códigos válidos,
+     * y le ordena rechazar cambios de calorías, macros, cantidades o temas médicos.
+     */
     static String sistemaAjuste() {
         StringBuilder sb = new StringBuilder("Conviertes una indicación de un nutriólogo sobre un plan de alimentación en JSON. ")
                 .append("El nutriólogo puede pedir quitar alimentos o grupos (\"sin lácteos\", \"sin huevo\") o indicar cómo quiere los ")
@@ -203,6 +211,10 @@ final class PlatillosIa {
         return leerAjuste(llamar(ia, sistemaAjuste(), "Indicación del nutriólogo: " + instruccion, MAX_TOKENS_AJUSTE));
     }
 
+    /**
+     * Valida el JSON del ajuste: si la IA marcó rechazar, devuelve el motivo; si no, solo acepta códigos que existen en el catálogo
+     * y recorta el estilo al máximo permitido.
+     */
     static Ajuste leerAjuste(String contenido) {
         JsonObject json = objeto(contenido);
         JsonValue rechazar = json.get("rechazar");
@@ -249,6 +261,7 @@ final class PlatillosIa {
         if (texto.length() > AjustesPlan.MAXIMO_CARACTERES) {
             throw new ReglaNegocioException("El ajuste admite hasta " + AjustesPlan.MAXIMO_CARACTERES + " caracteres.");
         }
+        // Límite de ajustes acumulados por borrador (evita llamadas infinitas a la IA).
         if (ajustes.getTotal() >= AjustesPlan.MAXIMO_AJUSTES) {
             throw new ReglaNegocioException("Llegaste al máximo de " + AjustesPlan.MAXIMO_AJUSTES
                     + " ajustes. Genera un borrador nuevo para empezar de cero.");
@@ -269,6 +282,9 @@ final class PlatillosIa {
         return cliente;
     }
 
+    /**
+     * Llama a la IA y traduce su falla técnica (sin conexión, tiempo agotado) a un mensaje claro para el usuario.
+     */
     static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens, int segundos) {
         try {
             return ia.completar(sistema, usuario, maxTokens, segundos);
@@ -310,6 +326,7 @@ final class PlatillosIa {
         return ((javax.json.JsonString) v).getString();
     }
 
+    // Un tiempo de comida que no existe en el enum invalida la respuesta completa.
     private static TiempoComida tiempoDe(String texto) {
         try {
             return TiempoComida.valueOf(texto.trim().toUpperCase(java.util.Locale.ROOT));

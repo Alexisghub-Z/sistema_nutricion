@@ -14,11 +14,16 @@ import java.util.Map;
  */
 public final class BloquesSemana {
 
+    // Tope de tamaño del texto recibido del navegador, como defensa ante entradas abusivas.
     private static final int MAX_TEXTO = 4000;
 
     private BloquesSemana() {
     }
 
+    /**
+     * Convierte los horarios de la semana al texto de intercambio (por ejemplo 1=09:00-11:00,13:00-14:00;2=...).
+     * Días separados por punto y coma, bloques por coma, y inicio-fin por guion.
+     */
     public static String formatear(List<HorarioLaboral> semana) {
         StringBuilder texto = new StringBuilder();
         for (HorarioLaboral h : semana) {
@@ -38,8 +43,11 @@ public final class BloquesSemana {
     }
 
     /** Devuelve los bloques de los siete días; un día ausente o vacío queda sin bloques. */
+    // Procesa el texto inverso: valida estructura y rangos y lanza ReglaNegocioException si no se puede leer.
+    // El servidor nunca confía en el texto del navegador: lo valida aquí.
     public static Map<Integer, List<BloqueHorario>> parsear(String texto) {
         Map<Integer, List<BloqueHorario>> semana = new LinkedHashMap<>();
+        // Se inicializan los siete días con lista vacía para que un día ausente quede sin bloques.
         for (int dia = 1; dia <= 7; dia++) {
             semana.put(dia, new ArrayList<>());
         }
@@ -60,6 +68,7 @@ public final class BloquesSemana {
             } catch (NumberFormatException e) {
                 throw new ReglaNegocioException("No se pudo leer el horario. Recarga la página e inténtalo de nuevo.");
             }
+            // Cada parte debe ser exactamente dia=bloques y el día debe estar entre 1 (lunes) y 7 (domingo). split con -1 conserva el valor vacío.
             if (claveValor.length != 2 || dia < 1 || dia > 7) {
                 throw new ReglaNegocioException("No se pudo leer el horario. Recarga la página e inténtalo de nuevo.");
             }
@@ -67,6 +76,7 @@ public final class BloquesSemana {
                 if (bloque.trim().isEmpty()) {
                     continue;
                 }
+                // Cada bloque debe ser inicio-fin; la validación de horas y traslapes la hace BloqueHorario/su servicio.
                 String[] limites = bloque.trim().split("-");
                 if (limites.length != 2) {
                     throw new ReglaNegocioException("No se pudo leer el bloque «" + bloque.trim() + "».");

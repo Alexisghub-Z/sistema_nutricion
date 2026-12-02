@@ -30,6 +30,7 @@ public final class ConfiguracionAsistente {
     private static final String IA = "nutricion.ia.";
     public static final double UMBRAL_PREDETERMINADO = 0.7;
 
+    // Solo métodos estáticos: no se instancia.
     private ConfiguracionAsistente() {
     }
 
@@ -91,6 +92,7 @@ public final class ConfiguracionAsistente {
             double valor = Double.parseDouble(ia("umbral"));
             return valor >= 0 && valor <= 1 ? valor : UMBRAL_PREDETERMINADO;
         } catch (NumberFormatException e) {
+            // Vacío o mal escrito: se usa el valor seguro por omisión en lugar de fallar.
             return UMBRAL_PREDETERMINADO;
         }
     }
@@ -104,6 +106,7 @@ public final class ConfiguracionAsistente {
             URI uri = URI.create(texto);
             String esquema = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            // Se rechaza: sin host, con usuario/contraseña incrustados en la URL, o sin cifrado fuera de la máquina local.
             boolean local = host.equals("localhost") || host.equals("127.0.0.1");
             if (host.isEmpty() || uri.getUserInfo() != null || (!esquema.equals("https") && !(esquema.equals("http") && local))) {
                 return null;

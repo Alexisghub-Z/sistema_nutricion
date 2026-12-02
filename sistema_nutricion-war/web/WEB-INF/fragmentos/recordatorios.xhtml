@@ -3,7 +3,13 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui">
+    <ui:remove>
+        Fragmento incluido por plantillamenu.xhtml en todas las vistas del panel. Avisa de conversaciones de WhatsApp pendientes y de consultas próximas (recordatoriosBean). Solo para roles con acceso a expedientes.
+    </ui:remove>
     <h:form id="frmRecordatorios" rendered="#{loginBean.puedeVerExpedientes}">
+        <ui:remove>
+            Región aria-live para que los lectores de pantalla anuncien los avisos nuevos.
+        </ui:remove>
         <div role="status" aria-live="polite">
             <h:panelGroup id="avisos" layout="block">
                 <h:panelGroup rendered="#{recordatoriosBean.conversacionesPendientes gt 0}" layout="block"
@@ -33,6 +39,9 @@
                 </h:panelGroup>
             </h:panelGroup>
         </div>
+        <ui:remove>
+            Consulta cada 30 s recordatoriosBean.actualizar, sin indicador global de carga y solo con la pestaña visible.
+        </ui:remove>
         <p:poll id="pollRecordatorios" interval="30" listener="#{recordatoriosBean.actualizar}"
                 process="@this" global="false" onstart="return !document.hidden;" />
     </h:form>

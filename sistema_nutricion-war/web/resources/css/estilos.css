@@ -1,6 +1,9 @@
 /* ==========================================================
    Estilos del sistema de nutrición (sobre el tema aristo de PrimeFaces 5)
    ========================================================== */
+/* Variables de diseño (colores, sombras y radios) reutilizadas en todo el archivo con var(--nombre).
+   Cambiar un valor aquí cambia toda la interfaz.
+*/
 :root {
     --verde: #2f855a;
     --verde-oscuro: #22543d;
@@ -23,6 +26,9 @@
 * { box-sizing: border-box; }
 
 html { height: 100%; }
+/* El cuerpo es una columna flex para que el pie (#bottom) quede abajo aunque haya poco contenido.
+   El panel cambia este comportamiento al final del archivo (body.panel).
+*/
 body {
     margin: 0; min-height: 100%;
     display: flex; flex-direction: column;
@@ -42,6 +48,7 @@ a { color: var(--verde); }
 .ui-widget textarea, .ui-widget button { font-family: inherit; font-size: 14px; }
 
 /* ---------- top ---------- */
+/* Barra superior de la plantilla pública (zona top): marca a la izquierda y navegación a la derecha. */
 #top { background: var(--blanco); border-bottom: 1px solid var(--borde); }
 .barra {
     max-width: 1200px; margin: 0 auto; padding: 12px 20px;
@@ -58,10 +65,13 @@ a { color: var(--verde); }
 .sesion-nombre { color: var(--texto-suave); }
 
 /* ---------- content ---------- */
+/* Zona content: ancho máximo centrado; flex 1 0 auto empuja el pie al fondo. */
 .center_content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 28px 20px; flex: 1 0 auto; }
+/* min-width: 0 permite que un hijo flex se encoja; sin esto, las tablas anchas desbordarían la página. */
 #content.center_content { min-width: 0; }
 
 /* Panel: menú lateral + contenido */
+/* Reglas originales del panel (menú blanco); el armazón verde del final las sustituye en body.panel. */
 #cuerpo { display: flex; flex: 1 0 auto; }
 #menu { width: 220px; flex-shrink: 0; background: var(--blanco); border-right: 1px solid var(--borde); padding: 20px 12px; }
 .panel .center_content { flex: 1; max-width: none; margin: 0; min-width: 0; }
@@ -77,6 +87,7 @@ a { color: var(--verde); }
 .menu-lateral a:focus-visible { outline: none; box-shadow: var(--anillo); }
 
 /* ---------- bottom ---------- */
+/* Pie de la plantilla pública. */
 #bottom { background: var(--verde-oscuro); color: #c6f6d5; }
 .pie {
     max-width: 1200px; margin: 0 auto; padding: 16px 20px; font-size: 13px;
@@ -84,6 +95,7 @@ a { color: var(--verde); }
 }
 
 /* ---------- bloques comunes ---------- */
+/* Tarjeta blanca: contenedor base de casi todas las secciones. */
 .tarjeta {
     background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio);
     padding: 20px; margin-bottom: 20px;
@@ -100,10 +112,12 @@ a { color: var(--verde); }
 .buscador { margin-bottom: 14px; }
 .buscador input { width: 100%; max-width: 380px; }
 
+/* Rejillas de formulario: .rejilla a dos columnas, .campo apila etiqueta y control, .campo-ancho ocupa la fila completa. */
 .rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 .campo { display: flex; flex-direction: column; gap: 6px; }
 .campo-ancho { grid-column: 1 / -1; }
 .campo input, .campo textarea, .campo .ui-calendar, .campo .ui-calendar input { width: 100%; }
+/* !important porque PrimeFaces escribe el ancho del desplegable como estilo en línea. */
 .campo .ui-selectonemenu { width: 100% !important; }
 .acciones-form { display: flex; gap: 10px; margin-top: 18px; }
 
@@ -128,6 +142,7 @@ a { color: var(--verde); }
 .indicador-valor { font-size: 28px; font-weight: 700; color: var(--verde-oscuro); }
 .indicador-nombre { color: var(--texto-suave); font-size: 13px; }
 .indicador-detalle { color: var(--texto-suave); font-size: 13px; }
+/* Pantalla de pagos: filtros en rejilla, barras de acciones y tablas con desplazamiento horizontal. */
 .filtros-pago {
     display: grid;
     grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
@@ -145,7 +160,9 @@ a { color: var(--verde); }
 .encabezado-pago .subtitulo-seccion { margin: 0; }
 .tabla-pagos { overflow-x: auto; }
 .tabla-pagos .lista-cobros table { min-width: 430px; }
+/* Etiquetas que solo aparecen cuando la tabla se convierte en tarjetas (ver @media 560px). */
 .etiqueta-pago-movil { display: none; }
+/* 44 px: tamaño mínimo recomendado para objetivos táctiles. */
 .acciones-pago .ui-button, .tabla-pagos .ui-button { min-height: 44px; }
 .tabla-pagos:focus-visible, .acciones-pago .ui-button:focus-visible {
     outline: 2px solid var(--verde);
@@ -153,6 +170,7 @@ a { color: var(--verde); }
 }
 
 /* ---------- página pública ---------- */
+/* Portada (index.xhtml): bloque principal a dos columnas y tarjetas de servicios. */
 .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; align-items: center; padding: 24px 0 40px; }
 .etiqueta { color: var(--verde); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; margin: 0 0 8px; }
 .hero h1 { font-size: 40px; line-height: 1.15; }
@@ -208,6 +226,7 @@ a { color: var(--verde); }
 .perfil-etiquetas { display: flex; gap: 6px; flex-wrap: wrap; }
 
 
+/* Insignias de estado en forma de píldora; las variantes de color se asignan desde las vistas o desde catalogosBean.badgeEstado. */
 .badge {
     display: inline-block; padding: 3px 9px; border-radius: 999px;
     font-size: 12px; font-weight: 600; line-height: 1.4;
@@ -233,6 +252,7 @@ a { color: var(--verde); }
 .texto-ayuda { color: var(--texto-suave); font-size: 14px; margin: 0 0 12px; }
 .estado-vacio { text-align: center; padding: 40px 20px; }
 
+/* Pestañas del expediente y de administración (p:tabView con styleClass tabs-clinicas). */
 .tabs-clinicas.ui-tabs { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; }
 .tabs-clinicas .ui-tabs-nav { background: transparent; border: 0; border-bottom: 1px solid var(--borde); margin-bottom: 16px; }
 .tabs-clinicas .ui-tabs-nav li { border-radius: 8px 8px 0 0; }
@@ -240,6 +260,7 @@ a { color: var(--verde); }
 
 /* ---------- evolución, comparativo y cálculo dietético ---------- */
 .comparativo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+/* auto-fit con min(100%, 240px) crea tantas columnas como quepan sin desbordar en pantallas pequeñas. */
 .plan-smae-tiempos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; margin: 16px 0; }
 .plan-smae-tiempos h3 { margin: 0 0 8px; font-size: 16px; }
 .plan-smae-tiempos ul { margin: 0; padding-inline-start: 20px; }
@@ -255,6 +276,7 @@ a { color: var(--verde); }
     border-bottom: 1px solid var(--borde);
     overflow-wrap: anywhere;
 }
+/* clamp limita la columna Medida entre 88 y 180 px. */
 .plan-smae-catalogo th:nth-child(2) { width: clamp(88px, 39%, 180px); }
 .plan-smae-estado { margin-top: 4px; }
 .plan-smae-revision { display: flex; align-items: flex-start; gap: 8px; }
@@ -274,6 +296,7 @@ a { color: var(--verde); }
 .filtro-fechas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adjuntos-filtro { margin-bottom: 12px; }
 .adjuntos-progreso { margin-top: 24px; }
+/* Galería de fotos de progreso y comparador lado a lado; object-fit: contain evita deformar las imágenes. */
 .fotos-progreso { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
 .fotos-progreso li { display: grid; gap: 6px; width: 160px; overflow-wrap: anywhere; }
 .fotos-progreso img { width: 100%; height: 120px; object-fit: contain; background: var(--fondo); }
@@ -288,6 +311,9 @@ a { color: var(--verde); }
 }
 
 /* ---------- eventos de agenda (p:schedule) ---------- */
+/* Colores de las citas según su estado. Java asigna la clase cita-* a cada evento del ScheduleModel;
+   !important es necesario porque FullCalendar pinta los eventos con estilos en línea.
+*/
 .fc-event.cita-pendiente { background: #fef3c7 !important; border-color: #d97706 !important; color: #78350f !important; }
 .fc-event.cita-confirmada { background: #def7ec !important; border-color: #059669 !important; color: #064e3b !important; }
 .fc-event.cita-completada { background: #e0f2fe !important; border-color: #0284c7 !important; color: #0c4a6e !important; }
@@ -295,6 +321,7 @@ a { color: var(--verde); }
 .fc-event.cita-bloqueo { background: #edf0f4 !important; border-color: #64748b !important; color: #334155 !important; }
 
 /* ---------- reservación pública y portal ---------- */
+/* Botones de horario libre en reservar.xhtml; .slot-activo marca el horario elegido. */
 .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .slot-btn.ui-button {
     background: var(--fondo) !important; color: var(--texto) !important;
@@ -310,6 +337,7 @@ a { color: var(--verde); }
 .nav-publica { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
 /* ---------- pantallas angostas ---------- */
+/* Tabletas y celulares: las rejillas pasan a una columna y el menú lateral se vuelve una fila superior. */
 @media (max-width: 860px) {
     .hero, .servicios, .rejilla, .rejilla-cuatro, .comparativo-grid { grid-template-columns: 1fr; }
     .graficas-grid { grid-template-columns: minmax(0, 1fr); }
@@ -321,6 +349,9 @@ a { color: var(--verde); }
     .hero h1 { font-size: 30px; }
 }
 
+/* Celulares: la tabla de cobros se convierte en tarjetas. El thead se oculta solo visualmente
+   para que los lectores de pantalla sigan leyendo los encabezados.
+*/
 @media (max-width: 560px) {
     .lista-cobros table { min-width: 0; }
     .lista-cobros thead {
@@ -343,6 +374,9 @@ a { color: var(--verde); }
    Unifica controles, tablas, estados y foco con los colores de NutriVida.
    ========================================================== */
 
+/* Detalles globales: color de selección, cursor de texto, anillo de foco visible para teclado
+   y números tabulares para que las cifras queden alineadas en columnas.
+*/
 ::selection { background: #c6f6d5; color: var(--verde-oscuro); }
 input, textarea { caret-color: var(--verde); }
 a { text-underline-offset: 3px; }
@@ -359,6 +393,7 @@ h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
 }
 .ui-button.ui-button-text-only .ui-button-text { padding: .5em 1em; }
 .ui-button.ui-button-text-icon-left .ui-button-text { padding: .5em 1em .5em 2.1em; }
+/* Botón por defecto (sin clase propia) en blanco; se excluyen los de color y los de horario. */
 .ui-button.ui-state-default:not(.btn-primario):not(.btn-peligro):not(.slot-btn) {
     background: var(--blanco); border: 1px solid var(--borde-fuerte); color: var(--texto);
 }
@@ -377,6 +412,9 @@ h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
 .boton:focus-visible { outline: none; box-shadow: var(--anillo); }
 
 /* ---------- Campos ---------- */
+/* Campos: se elimina el degradado de Aristo y se usa borde gris, foco verde y rojo en error.
+   El !important vence a las reglas del tema, que se cargan antes.
+*/
 .ui-inputfield, .ui-widget input.ui-inputfield, .ui-inputtextarea, .ui-selectonemenu, .ui-chkbox-box {
     background: var(--blanco) !important; background-image: none !important;
     border: 1px solid var(--borde-fuerte) !important; box-shadow: none !important;
@@ -410,6 +448,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .rejilla, .rejilla-cuatro { row-gap: 18px; }
 
 /* ---------- Tablas ---------- */
+/* Tablas de PrimeFaces: encabezado gris en mayúsculas, filas con línea inferior y desplazamiento horizontal. */
 .ui-datatable table { border-collapse: separate; border-spacing: 0; }
 .ui-datatable thead th, .ui-datatable thead th.ui-state-default {
     background: var(--fondo) !important; background-image: none !important; color: var(--texto-suave);
@@ -435,6 +474,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .ui-paginator .ui-paginator-page.ui-state-active { background: var(--verde) !important; border-color: var(--verde) !important; color: #fff; }
 
 /* ---------- Pestañas ---------- */
+/* Pestañas con subrayado verde en la activa, en lugar de las pestañas en relieve del tema. */
 .ui-tabs .ui-tabs-nav { background: transparent !important; background-image: none !important; border: 0 !important;
     border-bottom: 1px solid var(--borde) !important; padding: 0 !important; display: flex; flex-wrap: wrap; gap: 2px; }
 .ui-tabs .ui-tabs-nav li, .ui-tabs .ui-tabs-nav li.ui-state-default {
@@ -450,6 +490,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .tabs-clinicas.ui-tabs { box-shadow: var(--sombra); padding: 8px 16px 16px; }
 
 /* ---------- Diálogos y confirmaciones ---------- */
+/* Diálogos: esquinas redondeadas y max-width para que no se salgan de pantallas pequeñas. */
 .ui-dialog { border-radius: 12px !important; border: 1px solid var(--borde) !important; padding: 0 !important;
     box-shadow: 0 10px 30px rgba(31, 41, 51, .18) !important; max-width: calc(100vw - 24px); }
 .ui-dialog .ui-dialog-titlebar { background: var(--blanco) !important; background-image: none !important; border: 0 !important;
@@ -467,6 +508,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .ui-messages .ui-messages-warn, .ui-message-warn { background: #fff8e1 !important; border: 1px solid #f6e05e !important; color: #744210 !important; }
 .ui-messages-error-summary, .ui-messages-info-summary, .ui-messages-warn-summary { font-weight: 600; }
 .ui-messages ul { margin: 0; padding: 0; }
+/* Growl (mensajes globales flotantes) en la esquina superior derecha. */
 .ui-growl { right: 16px; top: 16px; }
 .ui-growl-item-container { border-radius: 10px !important; box-shadow: 0 8px 24px rgba(31, 41, 51, .2) !important; opacity: 1 !important; }
 .ui-growl-item-container.ui-state-highlight { background: var(--verde-oscuro) !important; border: 0 !important; color: #fff; }
@@ -481,10 +523,12 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .ui-datepicker td a.ui-state-highlight { color: var(--verde-oscuro) !important; font-weight: 700; box-shadow: inset 0 0 0 1px var(--verde); }
 .ui-datepicker td a.ui-state-active { background: var(--verde) !important; color: #fff !important; }
 .ui-datepicker .ui-datepicker-unselectable span { color: #b8c0c8 !important; }
+/* Calendario en línea de reservar.xhtml: ocupa el ancho disponible hasta 360 px. */
 .ui-datepicker-inline { width: 100% !important; max-width: 360px; }
 .ui-datepicker-inline td a { padding: 9px 0 !important; font-size: 14px; }
 
 /* ---------- Agenda (FullCalendar de p:schedule) ---------- */
+/* Botones de navegación de la agenda (anterior, siguiente, hoy, mes, semana, día). */
 .fc-header .fc-button { background: var(--blanco) !important; background-image: none !important; border: 1px solid var(--borde-fuerte) !important;
     color: var(--texto) !important; text-shadow: none !important; box-shadow: none !important; height: 34px; }
 .fc-header .fc-state-active, .fc-header .fc-button.ui-state-active { background: var(--verde) !important; border-color: var(--verde) !important; color: #fff !important; }
@@ -506,8 +550,10 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .jqplot-point-label { font-size: 11px !important; color: var(--texto) !important; }
 
 /* ---------- Encabezado de sesión y reserva ---------- */
+/* Datos de sesión en la cabecera; el nombre del consultorio se recorta con puntos suspensivos si es largo. */
 .sesion { flex-wrap: wrap; justify-content: flex-end; }
 .sesion-consultorio { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Resumen del horario elegido en reservar.xhtml; la variante .pendiente se ve en gris mientras no hay horario. */
 .resumen-reserva {
     margin: 16px 0 0; padding: 12px 14px; border-radius: var(--radio-control);
     background: var(--verde-claro); border: 1px solid #b7e4c7; color: var(--verde-oscuro);
@@ -551,6 +597,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
     .acciones-form { flex-wrap: wrap; }
     .acciones-form .ui-button { flex: 1 1 auto; }
 }
+/* Accesibilidad: si el sistema pide menos movimiento, se anulan transiciones y animaciones. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
@@ -571,6 +618,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .buscador input[type="search"] { max-width: 420px; }
 
 /* El menú desplegable conserva su caja: la etiqueta deja espacio al disparador y recorta con puntos suspensivos. */
+/* El disparador (flecha) se coloca en posición absoluta y la etiqueta deja 34 px libres a la derecha. */
 .ui-selectonemenu { position: relative; min-width: 170px; }
 .ui-selectonemenu .ui-selectonemenu-label {
     width: 100% !important; box-sizing: border-box; padding: 10px 34px 10px 10px !important;
@@ -593,21 +641,25 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 /* ==========================================================
    Cuadrícula semanal de horarios (HU-15)
    ========================================================== */
+/* --hs-alto debe coincidir con ALTO_PASO de horario-semanal.js (píxeles por fila de 30 min). */
 .horario-semanal { --hs-alto: 22px; margin-top: 8px; }
 .hs-ayuda { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .hs-ayuda p { margin: 0; color: var(--texto-suave); font-size: 14px; max-width: 72ch; line-height: 1.5; }
 .hs-x-ejemplo { display: inline-flex; vertical-align: -2px; color: var(--texto); }
 .hs-solo-tactil { display: none; }
+/* hover: none identifica pantallas táctiles: allí se muestra la ayuda de mantener presionado. */
 @media (hover: none) { .hs-solo-tactil { display: inline; } }
 .hs-estado:empty { display: none; }
 .hs-estado { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--verde-claro); color: var(--verde-oscuro); white-space: nowrap; }
 .hs-con-cambios .hs-estado { background: #fef3c7; color: #92400e; }
 
 .hs-desplazable { overflow-x: auto; border: 1px solid var(--borde); border-radius: var(--radio-control); background: var(--blanco); }
+/* Rejilla: columna de horas de 56 px y siete días. user-select y touch-callout evitan seleccionar texto al arrastrar. */
 .hs-rejilla {
     display: grid; grid-template-columns: 56px repeat(7, minmax(84px, 1fr)); min-width: 660px;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
+/* Encabezados pegajosos (sticky) para que los días sigan visibles al desplazar. */
 .hs-esquina, .hs-encabezado { position: sticky; top: 0; z-index: 2; background: var(--fondo); border-bottom: 1px solid var(--borde); }
 .hs-encabezado { padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--borde); }
 .hs-encabezado span { font-weight: 700; font-size: 13px; color: var(--texto); }
@@ -619,6 +671,9 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
     font-variant-numeric: tabular-nums;
 }
 .hs-horas span:first-child { transform: none; top: 2px !important; }
+/* Columna de un día. touch-action deja desplazar la página con el dedo; los dos degradados dibujan
+   las líneas de cada hora y de cada media hora sin elementos extra.
+*/
 .hs-columna {
     position: relative; border-left: 1px solid var(--borde); cursor: cell; touch-action: pan-x pan-y;
     background-image:
@@ -627,6 +682,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 }
 .hs-columna:hover { background-color: #fbfdfc; }
 
+/* Bloque de horario posicionado en absoluto; top y height los calcula el JavaScript. */
 .hs-bloque {
     position: absolute; left: 4px; right: 4px; z-index: 1; overflow: hidden;
     display: flex; flex-direction: column; justify-content: flex-start; gap: 1px;
@@ -639,14 +695,17 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .hs-bloque:focus-visible { outline: none; box-shadow: var(--anillo); border-color: var(--verde); }
 .hs-horario { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hs-turnos { font-size: 11px; color: #2f6b4b; white-space: nowrap; }
+/* Bloque más corto que una consulta: color ámbar como advertencia. */
 .hs-bloque.hs-corto { background: #fff6dd; border-color: #e3b341; color: #744210; }
 .hs-bloque.hs-corto .hs-turnos { color: #92400e; }
 .hs-bloque.hs-activo, .hs-arrastrando .hs-bloque.hs-activo {
     cursor: grabbing; z-index: 3; background: #c6f6d5; border-color: var(--verde);
     box-shadow: 0 6px 16px rgba(34, 84, 61, .22);
 }
+/* Vista previa punteada mientras se crea un bloque arrastrando. */
 .hs-bloque.hs-vista { z-index: 3; background: rgba(47, 133, 90, .16); border: 1.5px dashed var(--verde); box-shadow: none; }
 .hs-arrastrando, .hs-arrastrando * { cursor: grabbing !important; }
+/* Asas invisibles arriba y abajo del bloque para cambiar su inicio o su fin; la rayita aparece al pasar el ratón. */
 .hs-asa { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; z-index: 2; }
 .hs-asa-arriba { top: -2px; }
 .hs-asa-abajo { bottom: -2px; }
@@ -657,6 +716,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .hs-asa-arriba::after { top: 3px; }
 .hs-asa-abajo::after { bottom: 3px; }
 .hs-bloque:hover .hs-asa::after, .hs-bloque:focus-visible .hs-asa::after, .hs-activo .hs-asa::after { opacity: .7; }
+/* Botón X: oculto hasta pasar el ratón o enfocar el bloque; en pantallas táctiles siempre visible y más grande. */
 .hs-quitar {
     position: absolute; top: 3px; right: 3px; z-index: 2; width: 20px; height: 20px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
@@ -667,6 +727,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .hs-quitar:hover { background: rgba(197, 48, 48, .12); color: var(--rojo); }
 @media (hover: none) { .hs-quitar { opacity: 1; width: 26px; height: 26px; } }
 
+/* Texto solo para lectores de pantalla (técnica visually-hidden). */
 .hs-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 860px) {
@@ -690,6 +751,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 /* ==========================================================
    Cabecera del expediente: identidad y acciones, contacto, alertas y métricas
    ========================================================== */
+/* Las reglas exp-* corresponden a la cabecera de expediente.xhtml. */
 .exp-cabecera { display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; }
 .exp-superior { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .exp-identidad { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -717,6 +779,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 }
 .exp-copiar:hover { border-color: var(--verde); background: var(--verde-claro); }
 .exp-copiar:focus-visible { outline: none; box-shadow: var(--anillo); }
+/* Estado temporal que añade utilidades.js al copiar el código del portal. */
 .exp-copiar.copiado { border-color: var(--verde); background: var(--verde); color: #fff; }
 
 .exp-alertas {
@@ -727,6 +790,7 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .exp-alertas-titulo { font-size: 13px; font-weight: 700; }
 .exp-sin-alertas { font-size: 13px; color: var(--texto-suave); }
 
+/* Cuatro métricas separadas por líneas verticales; en tableta pasan a dos por fila. */
 .exp-metricas {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0;
     border-top: 1px solid var(--borde); padding-top: 14px;
@@ -797,9 +861,11 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
     transition: border-color .15s ease-out, background-color .15s ease-out;
 }
 .ui-selectmanycheckbox td:hover { border-color: var(--verde); }
+/* :has resalta la opción marcada sin JavaScript (requiere un navegador actual). */
 .ui-selectmanycheckbox td:has(.ui-state-active) { background: var(--verde-claro); border-color: #b7e4c7; }
 
 /* Controles nativos de HTML (selectores, casillas y fechas) con el mismo aspecto que los de PrimeFaces. */
+/* El select nativo usa una flecha SVG embebida como imagen de fondo (data URI) igual a la de PrimeFaces. */
 select:not([multiple]) {
     min-height: 40px; padding: 8px 34px 8px 10px; font: inherit; font-size: 14px; color: var(--texto);
     border: 1px solid var(--borde-fuerte); border-radius: var(--radio-control); background-color: var(--blanco);
@@ -831,6 +897,7 @@ input[type="file"]::file-selector-button {
 input[type="file"]::file-selector-button:hover { border-color: var(--verde); background: var(--verde-claro); }
 
 /* Secciones dentro de pestañas: aire suficiente antes de cada título. */
+/* Separación entre formularios consecutivos dentro de una pestaña (por ejemplo, en archivos.xhtml). */
 .acciones-form + h2, form + form > h2.subtitulo-seccion:first-child, .ui-tabs-panel form + form { margin-top: 28px; }
 .adjuntos-filtro { gap: 10px; }
 .adjuntos-filtro label { font-weight: 600; font-size: 14px; }
@@ -876,6 +943,7 @@ span:has(> .ui-datepicker-trigger) > input { flex: 1 1 auto; min-width: 0; width
 span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 0 40px; width: 40px; min-height: 40px; margin: 0; }
 
 /* Catálogo de alergias: cada opción (casilla y texto en celdas separadas) es una sola tarjeta. */
+/* Esta segunda versión sustituye a la anterior: la tarjeta pasa de la celda a la fila completa (tr). */
 .ui-selectmanycheckbox td {
     display: block; padding: 0 !important; border: 0; background: transparent; border-radius: 0;
 }
@@ -893,6 +961,9 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 /* ==========================================================
    Selector de fechas emergente (jQuery UI datepicker de p:calendar)
    ========================================================== */
+/* #ui-datepicker-div es el único contenedor que jQuery UI usa para todos los calendarios emergentes;
+   z-index alto para quedar por encima de los diálogos.
+*/
 #ui-datepicker-div.ui-datepicker {
     width: 300px; padding: 12px; z-index: 1200 !important;
     background: var(--blanco) !important; border: 1px solid var(--borde) !important; border-radius: 12px;
@@ -935,6 +1006,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 /* ==========================================================
    Agenda de consultas (FullCalendar 1.6 de p:schedule)
    ========================================================== */
+/* Las reglas agenda-nutrivida solo afectan al p:schedule de agenda.xhtml (styleClass agenda-nutrivida). */
 .agenda-nutrivida.fc { font-size: 14px; }
 .agenda-nutrivida .fc-header { margin-bottom: 14px; }
 .agenda-nutrivida .fc-header td { vertical-align: middle; }
@@ -943,6 +1015,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
     height: 36px !important; padding: 0 14px !important; margin: 0 !important; line-height: 34px;
     font-weight: 600; font-size: 14px; border-radius: 0 !important; border-left-width: 0 !important;
 }
+/* Los botones contiguos forman un grupo: solo las esquinas extremas se redondean. */
 .agenda-nutrivida .fc-header .fc-corner-left { border-left-width: 1px !important; border-radius: 8px 0 0 8px !important; }
 .agenda-nutrivida .fc-header .fc-corner-right { border-radius: 0 8px 8px 0 !important; }
 .agenda-nutrivida .fc-header .fc-corner-left.fc-corner-right { border-radius: 8px !important; }
@@ -972,6 +1045,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 .agenda-nutrivida .fc-grid .fc-day.fc-today, .agenda-nutrivida td.fc-today {
     background: #f3fbf6 !important; background-image: none !important;
 }
+/* El número del día de hoy se dibuja dentro de un círculo verde. */
 .agenda-nutrivida .fc-grid .fc-today .fc-day-number {
     display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; margin: 4px 0 0 4px; padding: 0 6px;
     border-radius: 999px; background: var(--verde); color: #fff; font-weight: 700;
@@ -1015,6 +1089,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 .agenda-nutrivida .fc-header .fc-button { display: inline-flex !important; align-items: center; justify-content: center; vertical-align: middle; }
 .agenda-nutrivida .fc-header .fc-button .ui-icon { top: 0; margin: 0; }
 .agenda-nutrivida .fc-agenda .fc-event-inner { overflow: hidden; }
+/* En el mes del celular se oculta el título de la cita y solo queda la hora; el mismo corte de 700 px usa agenda.xhtml. */
 @media (max-width: 700px) {
     .agenda-nutrivida .fc-view-month .fc-event-title { display: none; }
     .agenda-nutrivida .fc-view-month .fc-event { margin: 1px 2px; }
@@ -1027,6 +1102,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 /* Conversaciones de WhatsApp */
 .aviso-conversaciones { border-left: 4px solid #d97706; }
 .aviso-conversaciones p { margin: 0; }
+/* Burbujas de chat: entrantes a la izquierda (gris) y salientes a la derecha (verde). */
 .conversacion { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding: 4px; }
 .burbuja { max-width: 85%; padding: 8px 12px; border-radius: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .burbuja small { display: block; margin-top: 4px; color: #4a5568; font-size: 12px; }
@@ -1058,6 +1134,9 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
    Misma distribución que la pantalla Dietas de paulnutriologo: indicador de pasos con un color por paso.
    ========================================================== */
 .pasos-dieta { display: flex; gap: 10px; list-style: none; margin: 0 0 16px; padding: 0; flex-wrap: wrap; }
+/* Cada paso del wizard es una tarjeta con borde superior de color; paso-t-* define el color de cada paso,
+   paso-actual lo resalta y paso-hecho pinta el número en verde.
+*/
 .paso-dieta { flex: 1 1 180px; border: 1px solid var(--borde); border-radius: 10px; background: var(--blanco); border-top: 4px solid var(--borde-fuerte); }
 .paso-dieta a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--texto); text-decoration: none; }
 .paso-numero { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--fondo); font-weight: 700; flex: none; }
@@ -1069,6 +1148,7 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 .paso-t-tiempos { border-top-color: #f59e0b; }
 .paso-actual { box-shadow: 0 0 0 2px var(--verde) inset; background: var(--verde-claro); }
 .paso-hecho .paso-numero { background: var(--verde); color: #fff; }
+/* Contenido del paso 1 (Cuadro): datos del paciente, resultados energéticos y tabla de macros. */
 .datos-cuadro { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .datos-cuadro dt { color: var(--texto-suave); }
 .datos-cuadro dd { margin: 0; font-weight: 600; }
@@ -1098,10 +1178,12 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
    menú lateral verde fijo (260px) + cabecera blanca de 70px + fondo gris claro.
    Va al final para sustituir las reglas anteriores de #top, #menu y #cuerpo.
    ========================================================== */
+/* --ancho-menu se usa en el ancho del menú y en el margen izquierdo de #principal; deben coincidir. */
 body.panel { --ancho-menu: 260px; background: #f9faf9; display: block; }
 body.panel #cuerpo { display: block; min-height: 100vh; }
 
 /* Menú lateral */
+/* position: fixed mantiene el menú visible al desplazar el contenido. */
 body.panel #menu {
     position: fixed; left: 0; top: 0; bottom: 0; width: var(--ancho-menu);
     display: flex; flex-direction: column; padding: 0; overflow: hidden; z-index: 30;
@@ -1128,6 +1210,7 @@ body.panel .menu-lateral a {
 }
 body.panel .menu-lateral a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
 body.panel .menu-lateral a.activo { background: rgba(255, 255, 255, .13); color: #fff; font-weight: 600; }
+/* Barrita blanca a la izquierda del enlace de la sección actual. */
 body.panel .menu-lateral a.activo::before {
     content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
     width: 3px; height: 60%; border-radius: 0 3px 3px 0; background: #fff;
@@ -1145,7 +1228,9 @@ body.panel .menu-lateral a.activo .ico {
 }
 
 /* Zona principal con cabecera */
+/* Columna principal desplazada a la derecha del menú fijo. */
 #principal { margin-left: var(--ancho-menu); min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+/* Cabecera blanca de 70 px; sticky la mantiene arriba al desplazar. */
 body.panel #top {
     height: 70px; position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -1163,6 +1248,7 @@ body.panel #top {
 .sesion-rol { font-size: 11px; color: var(--texto-suave); text-transform: capitalize; }
 body.panel #content.center_content { padding: 32px; max-width: none; }
 
+/* En tableta y celular el menú deja de ser fijo y se vuelve una fila de enlaces arriba del contenido. */
 @media (max-width: 860px) {
     body.panel #menu { position: static; width: auto; flex-direction: column; }
     .menu-logo, .menu-pie { display: none; }
@@ -1175,6 +1261,7 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 }
 
 /* Estado de la conexión con Google Calendar */
+/* Tarjeta de cuenta vinculada en configuracion.xhtml; el punto verde con halo indica conexión activa. */
 .cuenta-google { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px;
     background: var(--verde-claro); border: 1px solid #b7e4c7; border-radius: 8px; }
 .cuenta-google-punto { width: 10px; height: 10px; border-radius: 50%; background: #2d9f5d; box-shadow: 0 0 0 4px rgba(45,159,93,.2); flex-shrink: 0; }

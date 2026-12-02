@@ -6,6 +6,11 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /** Datos de cobro que puede consultar recepción. */
+/*
+ * Es un objeto de transferencia (DTO) inmutable: todos sus campos son final y solo tiene getters.
+ * Se usa para mostrar a recepción lo mínimo necesario (paciente, fecha, monto y estado) sin exponer
+ * la consulta clínica. Es Serializable porque puede guardarse en beans de vista/sesión de JSF.
+ */
 public final class PagoPendiente implements Serializable {
 
     private static final long serialVersionUID = 1L;

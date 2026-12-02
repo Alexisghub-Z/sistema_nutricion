@@ -8,12 +8,18 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Lista de pacientes del consultorio (plantilla de panel). Altas, ediciones y bajas con pacienteBean; la edición usa un diálogo modal.
+    </ui:remove>
     <ui:define name="titulo">Pacientes</ui:define>
 
     <ui:define name="content">
         <h:form id="frmPacientes">
             <div class="encabezado-pagina">
                 <h1>Pacientes</h1>
+                <ui:remove>
+                    Nuevo paciente: prepara un paciente vacío en el bean, limpia el diálogo con p:resetInput y lo abre al terminar el ajax.
+                </ui:remove>
                 <p:commandButton value="Nuevo paciente" action="#{pacienteBean.nuevo}" process="@this"
                                  update=":frmDialogo" oncomplete="PF('dlgPaciente').show()"
                                  icon="ui-icon-plus" styleClass="btn-primario">
@@ -22,12 +28,18 @@
             </div>
 
             <div class="tarjeta">
+                <ui:remove>
+                    Búsqueda en vivo: cada tecla (con 300 ms de espera) llama a pacienteBean.buscar y refresca solo la tabla.
+                </ui:remove>
                 <div class="buscador">
                     <p:inputText value="#{pacienteBean.filtro}" placeholder="Buscar por nombre, correo o teléfono"
                                  pt:aria-label="Buscar pacientes" pt:type="search">
                         <p:ajax event="keyup" delay="300" listener="#{pacienteBean.buscar}" update="tabla" />
                     </p:inputText>
                 </div>
+                <ui:remove>
+                    Tabla paginada de 10 en 10. El nombre enlaza al expediente solo si el rol puede ver expedientes; las columnas col-sec se ocultan en móvil.
+                </ui:remove>
                 <p:dataTable id="tabla" value="#{pacienteBean.pacientes}" var="p" rows="10" paginator="true"
                              paginatorAlwaysVisible="false" emptyMessage="No hay pacientes que coincidan. Registra uno con «Nuevo paciente».">
                     <p:column headerText="Nombre" sortBy="#{p.nombre}">
@@ -44,6 +56,9 @@
                         <code>#{empty p.codigoAcceso ? '—' : p.codigoAcceso}</code>
                     </p:column>
                     <p:column headerText="Alergias" rendered="#{loginBean.puedeVerExpedientes}" styleClass="col-sec">#{empty p.alergias ? '—' : p.alergias}</p:column>
+                    <ui:remove>
+                        Acciones por fila: abrir expediente (navegación GET con id), editar en el diálogo y eliminar con confirmación global (p:confirm).
+                    </ui:remove>
                     <p:column headerText="Acciones" style="width:150px">
                         <p:button outcome="/vistas/pacientes/expediente" icon="ui-icon-folder-open" title="Expediente clínico"
                                   styleClass="btn-primario" rendered="#{loginBean.puedeVerExpedientes}">
@@ -65,6 +80,9 @@
             </div>
         </h:form>
 
+        <ui:remove>
+            Diálogo modal de alta y edición. Tiene su propio formulario para validar solo estos campos. Guardar refresca la tabla y el growl.
+        </ui:remove>
         <p:dialog header="Paciente" widgetVar="dlgPaciente" modal="true" resizable="false" width="560">
             <h:form id="frmDialogo">
                 <p:messages id="msgs" closable="true" />

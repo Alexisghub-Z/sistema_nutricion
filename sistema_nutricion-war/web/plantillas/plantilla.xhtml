@@ -8,19 +8,34 @@
       xmlns:p="http://primefaces.org/ui"
       xmlns:pt="http://xmlns.jcp.org/jsf/passthrough">
 
+    <ui:remove>
+        Plantilla pública (inicio, reservar, mi cita, portal, acceso). Estructura: #top (barra de navegación), #content y #bottom (pie). Las vistas usan ui:define para titulo y content; notificaciones, top y bottom son opcionales.
+    </ui:remove>
     <f:view locale="es_MX">
+    <ui:remove>
+        Hueco para metadatos de la vista.
+    </ui:remove>
     <ui:insert name="metadata" />
     <h:head>
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ui:remove>
+            Recursos globales: estilos y js/graficas.js.
+        </ui:remove>
         <h:outputStylesheet name="css/estilos.css" />
         <h:outputScript name="js/graficas.js" target="head" />
         <link rel="icon" href="#{request.contextPath}/resources/img/logo.svg" type="image/svg+xml" />
         <title><ui:insert name="titulo">Consultorio de Nutrición</ui:insert></title>
     </h:head>
 
+    <ui:remove>
+        La clase publico activa los estilos de las páginas sin sesión.
+    </ui:remove>
     <h:body styleClass="publico">
 
+        <ui:remove>
+            Barra superior con la marca y la navegación pública; el enlace de la página actual recibe la clase actual y aria-current.
+        </ui:remove>
         <div id="top">
             <ui:insert name="top">
                 <div class="barra">
@@ -44,13 +59,22 @@
             </ui:insert>
         </div>
 
+        <ui:remove>
+            Zona de contenido: aquí se inserta el hueco content de cada vista.
+        </ui:remove>
         <div id="content" class="center_content">
+            <ui:remove>
+                Growl global (id growl). Las páginas de recuperar, restablecer y registro lo definen vacío para ocultarlo.
+            </ui:remove>
             <ui:insert name="notificaciones">
                 <p:growl id="growl" showDetail="false" life="5000" />
             </ui:insert>
             <ui:insert name="content">Content</ui:insert>
         </div>
 
+        <ui:remove>
+            Pie de página con enlace a la reservación.
+        </ui:remove>
         <div id="bottom">
             <ui:insert name="bottom">
                 <div class="pie">
@@ -60,6 +84,9 @@
             </ui:insert>
         </div>
 
+        <ui:remove>
+            Traducción al español del calendario de PrimeFaces.
+        </ui:remove>
         <h:outputScript name="js/locale-es.js" />
     </h:body>
     </f:view>

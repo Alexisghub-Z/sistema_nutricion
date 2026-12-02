@@ -39,6 +39,7 @@ public final class DetectorTemasClinicos {
             "cancelar", "cancela", "cancelacion", "reagendar", "reprogramar", "cambiar mi cita", "cambiar la cita",
             "mover mi cita", "mover la cita", "cambiar de dia", "cambiar de hora", "no puedo asistir", "no voy a poder ir");
 
+    // Solo métodos estáticos: no se instancia.
     private DetectorTemasClinicos() {
     }
 

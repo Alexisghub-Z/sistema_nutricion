@@ -32,12 +32,14 @@ public class MigracionPagos {
     private static final Logger LOG = Logger.getLogger(MigracionPagos.class.getName());
 
     @EJB
+    // @DependsOn("InicioDatos") asegura que este arranque corra después de crear los datos iniciales.
     private PagoFacade pagoFacade;
 
     @Resource(lookup = "jdbc/nutricion")
     private DataSource base;
 
     @PostConstruct
+    // @PostConstruct: el contenedor ejecuta este método una vez, al desplegar la aplicación (@Startup).
     void completar() {
         try {
             permitirPagosSinPaciente();
@@ -62,6 +64,7 @@ public class MigracionPagos {
 
     /** EclipseLink amplía tablas pero no retira un NOT NULL existente: se hace aquí, una sola vez. */
     private void permitirPagosSinPaciente() throws SQLException {
+        // Se consulta el catálogo INFORMATION_SCHEMA de MySQL para saber si las columnas aún son NOT NULL; si ya se cambiaron, no se hace nada (idempotente).
         try (Connection conexion = base.getConnection(); Statement sql = conexion.createStatement()) {
             List<String> cambios = new ArrayList<>();
             try (ResultSet filas = sql.executeQuery("SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
@@ -75,6 +78,7 @@ public class MigracionPagos {
                 sql.executeUpdate("ALTER TABLE pagos " + String.join(", ", cambios));
                 LOG.info("Los pagos ahora conservan su registro aunque se elimine el paciente.");
             }
+            // Copia la fecha de la consulta al pago para conservarla aunque luego se elimine la consulta.
             int copiadas = sql.executeUpdate("UPDATE pagos p JOIN consultas c ON c.id = p.consulta_id "
                     + "SET p.fecha_consulta = c.fecha WHERE p.fecha_consulta IS NULL");
             if (copiadas > 0) {

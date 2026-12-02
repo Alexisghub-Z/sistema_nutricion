@@ -2,7 +2,11 @@ package com.nutricion.asistente;
 
 import java.io.Serializable;
 
-/** Mensaje de texto que un paciente envió por WhatsApp. */
+/**
+ * Mensaje de texto que un paciente envió por WhatsApp, ya extraído del JSON del webhook por ParserWebhook.
+ * Inmutable y Serializable: se pasa como parámetro al método @Asynchronous AsistenteWhatsapp.procesar,
+ * que corre en otro hilo.
+ */
 public final class MensajeEntrante implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -27,6 +31,7 @@ public final class MensajeEntrante implements Serializable {
     public String getDesde() { return desde; }
     /** Nombre del perfil de WhatsApp del remitente; puede venir vacío. */
     public String getNombre() { return nombre; }
+    /** Id único que asigna WhatsApp (wamid); sirve para detectar webhooks repetidos (idempotencia). */
     public String getId() { return id; }
     public String getTexto() { return texto; }
 }

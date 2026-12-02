@@ -7,17 +7,29 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
+    <ui:remove>
+        Pantalla a la que llega el usuario desde el enlace de recuperación. El código del enlace viaja en un campo oculto hacia recuperacionBean.
+    </ui:remove>
     <ui:define name="titulo">Cambiar contraseña · NutriVida</ui:define>
+    <ui:remove>
+        Bloque de notificaciones de la plantilla vacío (sin growl).
+    </ui:remove>
     <ui:define name="notificaciones" />
     <ui:define name="content">
         <div class="acceso">
             <section class="tarjeta tarjeta-acceso">
                 <h1>Cambiar contraseña</h1>
                 <p:messages id="mensajes" />
+                <ui:remove>
+                    Mensaje de éxito; reemplaza al formulario cuando el cambio ya se hizo.
+                </ui:remove>
                 <h:panelGroup rendered="#{recuperacionBean.restablecida}" layout="block">
                     <p role="status">Tu contraseña se actualizó. Inicia sesión con la nueva contraseña.</p>
                     <h:link outcome="/acceso" value="Ir al acceso" styleClass="acceso-enlace" />
                 </h:panelGroup>
+                <ui:remove>
+                    Formulario de nueva contraseña (6 a 128 caracteres) con confirmación. Envío completo (ajax=false). El campo oculto conserva el código del enlace.
+                </ui:remove>
                 <h:form id="frmRestablecer" styleClass="form-restablecer" rendered="#{not recuperacionBean.restablecida}">
                     <h:inputHidden id="codigo" value="#{recuperacionBean.codigo}" />
                     <div class="campo">
@@ -39,6 +51,9 @@
                 </h:form>
             </section>
         </div>
+        <ui:remove>
+            Script que toma el código del fragmento de la URL (#codigo=...), lo copia al campo oculto y lo borra de la barra de direcciones.
+        </ui:remove>
         <h:outputScript name="js/restablecer.js" target="body" />
     </ui:define>
 </ui:composition>

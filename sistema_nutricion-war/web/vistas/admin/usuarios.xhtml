@@ -7,6 +7,9 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Administración (solo rol administrador, adminBean). Dos pestañas: usuarios y consultorios, cada una con su diálogo de edición.
+    </ui:remove>
     <ui:define name="titulo">Administración · Consultorios y Usuarios</ui:define>
 
     <ui:define name="content">
@@ -37,6 +40,9 @@
                         <p:column headerText="Rol" style="width:130px">
                             <span class="badge badge-neutro">#{u.rol.etiqueta}</span>
                         </p:column>
+                        <ui:remove>
+                            Estado de la cuenta: bloqueada por intentos fallidos, activa o inactiva.
+                        </ui:remove>
                         <p:column headerText="Estado" style="width:140px">
                             <h:panelGroup rendered="#{u.bloqueadoAhora}">
                                 <span class="badge badge-peligro">Bloqueado</span>
@@ -48,6 +54,9 @@
                                 <span class="badge badge-alerta">Inactivo</span>
                             </h:panelGroup>
                         </p:column>
+                        <ui:remove>
+                            Desbloquear (si está bloqueada o tiene intentos fallidos) y Editar (abre el diálogo de usuario).
+                        </ui:remove>
                         <p:column headerText="Acciones" style="width:150px">
                             <p:commandButton icon="ui-icon-unlocked" title="Desbloquear cuenta"
                                              action="#{adminBean.desbloquearUsuario(u)}"
@@ -105,6 +114,9 @@
                             </p:commandButton>
                         </p:column>
                     </p:dataTable>
+                    <ui:remove>
+                        Lista de consultorios activos con reservación pública y enlace a su página de reservar (parámetro c = slug).
+                    </ui:remove>
                     <div class="encabezado-pagina" style="margin-top:22px;">
                         <h2>Consultorios con reservación pública</h2>
                         <p:commandButton value="Actualizar lista" action="#{adminBean.actualizarConsultoriosPublicos}"
@@ -127,6 +139,9 @@
         </p:tabView>
 
         <!-- Diálogo Usuario -->
+        <ui:remove>
+            Al guardar se refresca la tabla de usuarios dentro de la pestaña (id compuesto :tabsAdmin:frmUsuarios:tablaUsuarios).
+        </ui:remove>
         <p:dialog header="Usuario del sistema" widgetVar="dlgUsuario" modal="true" resizable="false" width="540">
             <h:form id="frmDialogoUsuario">
                 <p:messages id="msgsUsuario" closable="true" />
@@ -155,6 +170,9 @@
                     </div>
                     <div class="campo campo-ancho">
                         <p:outputLabel for="uPass" value="#{adminBean.usuarioForm.id == null ? 'Contraseña inicial (mín. 6 caracteres)' : 'Nueva contraseña (opcional)'}" />
+                        <ui:remove>
+                            La contraseña es obligatoria solo al crear; al editar, vacía conserva la actual.
+                        </ui:remove>
                         <p:password id="uPass" value="#{adminBean.passwordNueva}" autocomplete="new-password" />
                     </div>
                 </div>
@@ -199,6 +217,9 @@
                         <p:inputTextarea id="cDir" value="#{adminBean.consultorioForm.direccion}" rows="2" maxlength="300" />
                     </div>
                 </div>
+                <ui:remove>
+                    Solo al crear un consultorio se pide la cuenta de su primer administrador.
+                </ui:remove>
                 <h:panelGroup rendered="#{adminBean.consultorioForm.id == null}" layout="block" styleClass="rejilla">
                     <h2 class="campo-ancho subtitulo-seccion">Cuenta del nuevo administrador</h2>
                     <div class="campo campo-ancho">

@@ -128,6 +128,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         }
         List<MensajeWhatsapp> recientes = em.createNamedQuery("MensajeWhatsapp.ultimos", MensajeWhatsapp.class)
                 .setParameter("conversacion", conv).setMaxResults(maximo).getResultList();
+        // La consulta trae los más nuevos primero (para limitar a 'maximo'); se invierten para dejarlos cronológicos.
         Collections.reverse(recientes);
         List<TurnoConversacion> turnos = new ArrayList<>(recientes.size());
         for (MensajeWhatsapp m : recientes) {
@@ -136,6 +137,10 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return turnos;
     }
 
+    /**
+     * Guarda una respuesta enviada al paciente. 'automatico' distingue lo que contestó el asistente de lo que
+     * escribió una persona. El texto se recorta a 4096 caracteres, el máximo que admite WhatsApp por mensaje.
+     */
     public void registrarSaliente(Long conversacionId, String texto, String waMessageId, boolean automatico) {
         ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);
         if (conv == null) {
@@ -160,6 +165,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
             return;
         }
         Date ahora = new Date();
+        // Ya derivada y dentro del plazo: no se reinicia el reloj de 24 h ni se cambia el motivo original.
         if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO && derivacionVigente(conv.getDerivadaEn(), ahora)) {
             return;
         }
@@ -177,6 +183,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
                 .setParameter("consultorio", consultorio).getResultList();
     }
 
+    /** Número de conversaciones que esperan a una persona (contador del menú del panel). */
     public long contarPendientes(Consultorio consultorio) {
         if (consultorio == null) {
             return 0;
@@ -185,7 +192,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
                 .setParameter("consultorio", consultorio).getSingleResult();
     }
 
-    /** Retira la conversación de la bandeja. */
+    /** Retira la conversación de la bandeja. Verifica que sea del consultorio del usuario y la bloquea para escribir. */
     public void marcarAtendida(Long conversacionId, Consultorio consultorio) {
         ConversacionWhatsapp conv = delConsultorio(conversacionId, consultorio, true);
         if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO) {
@@ -208,10 +215,13 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return r.isEmpty() ? "" : r.get(0).getTexto();
     }
 
+    /** true si la derivación ocurrió hace menos de HORAS_DERIVACION horas (3 600 000 ms por hora). */
     static boolean derivacionVigente(Date derivadaEn, Date ahora) {
         return derivadaEn != null && ahora.getTime() - derivadaEn.getTime() < HORAS_DERIVACION * 3_600_000L;
     }
 
+    // Seguridad multiconsultorio: busca la conversación y comprueba que pertenezca al consultorio de quien la
+    // pide; así un usuario no puede leer ni modificar chats de otro consultorio cambiando el id en la petición.
     private ConversacionWhatsapp delConsultorio(Long id, Consultorio consultorio, boolean bloquear) {
         ConversacionWhatsapp conv = id == null ? null
                 : (bloquear ? em.find(ConversacionWhatsapp.class, id, LockModeType.PESSIMISTIC_WRITE)
@@ -223,6 +233,8 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
     }
 
     /** Solo vincula si hay exactamente un paciente con esos últimos 10 dígitos; ante la duda, no vincula. */
+    // Se comparan los últimos 10 dígitos porque WhatsApp manda el número con lada internacional (p. ej. 52...)
+    // y en el expediente suele estar a 10 dígitos. Se piden como máximo 2 resultados: basta para saber si es único.
     private Paciente pacientePorTelefono(Consultorio consultorio, String telefono) {
         if (telefono.length() < 10) {
             return null;

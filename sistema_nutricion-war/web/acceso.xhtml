@@ -7,10 +7,16 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Inicio de sesión del nutriólogo (público). loginBean valida credenciales y crea la sesión.
+    </ui:remove>
     <ui:define name="titulo">Acceso · NutriVida</ui:define>
 
     <ui:define name="content">
         <div class="acceso">
+            <ui:remove>
+                Formulario de acceso con correo y contraseña. El botón usa ajax=false porque el inicio de sesión necesita una petición completa para redirigir.
+            </ui:remove>
             <h:form id="frmAcceso" styleClass="tarjeta tarjeta-acceso">
                 <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-logo" />
                 <h1>Acceso del nutriólogo</h1>
@@ -27,6 +33,9 @@
                 </div>
                 <p:commandButton value="Entrar" action="#{loginBean.entrar}" ajax="false"
                                  icon="ui-icon-key" styleClass="btn-primario btn-bloque" />
+                <ui:remove>
+                    Enlaces a la recuperación de contraseña y al registro de un consultorio nuevo.
+                </ui:remove>
                 <h:link outcome="/recuperar" value="¿Olvidaste tu contraseña?" styleClass="acceso-enlace" />
                 <h:link outcome="/registro" value="¿Tu consultorio aún no usa NutriVida? Regístralo" styleClass="acceso-enlace" />
             </h:form>

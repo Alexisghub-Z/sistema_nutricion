@@ -1,6 +1,9 @@
 package com.nutricion.asistente;
 
-/** Servicio de IA al que se le pide una respuesta JSON para una tarea puntual (no una conversación). */
+/**
+ * Servicio de IA al que se le pide una respuesta JSON para una tarea puntual (no una conversación).
+ * Pedir JSON permite validar la respuesta campo por campo en lugar de confiar en texto libre del modelo.
+ */
 public interface ProveedorJson {
 
     /**

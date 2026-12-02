@@ -1,5 +1,7 @@
 /* Traducción al español del calendario de PrimeFaces 5 (p:calendar locale="es"). */
 if (window.PrimeFaces) {
+    // Registra el idioma 'es' en PrimeFaces; las etiquetas p:calendar y p:schedule con locale="es" leen
+    // de aquí nombres de meses, días y textos de botones. firstDay: 1 hace que la semana empiece en lunes.
     PrimeFaces.locales['es'] = {
         closeText: 'Cerrar',
         prevText: 'Anterior',

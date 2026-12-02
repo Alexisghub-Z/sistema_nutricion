@@ -7,9 +7,15 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Página de inicio pública (sin sesión). Usa la plantilla pública plantilla.xhtml; aquí solo se define el título y el contenido.
+    </ui:remove>
     <ui:define name="titulo">NutriVida · Consultorio de nutrición</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Zona principal (hero): mensaje de bienvenida y tres enlaces de navegación (h:link con outcome) hacia reservar, portal y acceso.
+        </ui:remove>
         <section class="hero">
             <div class="hero-texto">
                 <h1>Come mejor, sin dietas imposibles.</h1>
@@ -21,6 +27,9 @@
                     <h:link outcome="/acceso" value="Acceso del nutriólogo" styleClass="boton boton-secundario" />
                 </div>
             </div>
+            <ui:remove>
+                Tarjeta lateral informativa con los pasos de la consulta (solo texto estático).
+            </ui:remove>
             <div class="hero-tarjeta">
                 <h2>En consulta</h2>
                 <ul class="pasos">
@@ -31,6 +40,9 @@
             </div>
         </section>
 
+        <ui:remove>
+            Tres tarjetas estáticas con los servicios del consultorio.
+        </ui:remove>
         <section class="servicios">
             <article class="servicio">
                 <h3>Control de peso</h3>

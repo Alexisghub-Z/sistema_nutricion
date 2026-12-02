@@ -21,6 +21,10 @@ import javax.faces.context.FacesContext;
 import javax.inject.Inject;
 import javax.inject.Named;
 
+/**
+ * Pantalla de configuración de la integración con Google Calendar: iniciar la conexión (OAuth),
+ * mostrar estado y desvincular. Solo ADMIN y NUTRIOLOGO. La respuesta de Google la recibe GoogleCalendarServlet.
+ */
 @Named
 @RequestScoped
 public class GoogleCalendarBean {
@@ -37,6 +41,9 @@ public class GoogleCalendarBean {
     private ConfiguracionGoogle configuracion;
     private VinculoGoogleCalendar vinculo;
 
+    /**
+     * Lee la configuración de Google y, si el usuario tiene permiso, el vínculo actual de su consultorio.
+     */
     @PostConstruct
     public void cargar() {
         configuracion = ConfiguracionGoogle.cargar();
@@ -45,16 +52,24 @@ public class GoogleCalendarBean {
         }
     }
 
+    /**
+     * Inicia el flujo OAuth: crea una Solicitud con un valor "state" aleatorio, la guarda en la sesión
+     * y redirige al usuario a la pantalla de autorización de Google.
+     */
     public void conectar() throws IOException {
         if (configuracion == null || !login.isPuedeVerExpedientes()) {
             return;
         }
+        // El state liga la solicitud al usuario y consultorio actuales; el callback comprobará que coincida (anti-CSRF).
         Solicitud solicitud = new Solicitud(login.getUsuario().getId(), login.getConsultorioActivo().getId());
         ExternalContext contexto = FacesContext.getCurrentInstance().getExternalContext();
         contexto.getSessionMap().put(Solicitud.ATRIBUTO, solicitud);
         contexto.redirect(GoogleCalendarClient.autorizacion(configuracion, solicitud.estado).toASCIIString());
     }
 
+    /**
+     * Quita la vinculación del consultorio con Google Calendar y recarga el estado.
+     */
     public void desvincular() {
         if (login.isPuedeVerExpedientes()) {
             sincronizador.desvincular(login.getConsultorioActivo());
@@ -63,6 +78,7 @@ public class GoogleCalendarBean {
         }
     }
 
+    // Estados para la vista: configurado (hay credenciales en el servidor), vinculado (hay token guardado), etc.
     public boolean isConfigurado() { return configuracion != null; }
     public boolean isVinculado() { return vinculo != null && vinculo.getTokenCifrado() != null; }
     public Date getUltimaSincronizacion() { return vinculo == null ? null : vinculo.getSincronizadoEn(); }
@@ -70,6 +86,10 @@ public class GoogleCalendarBean {
     public String getCuenta() { return vinculo == null || vinculo.getCuenta() == null ? "" : vinculo.getCuenta(); }
     public boolean isErrorSincronizacion() { return vinculo != null && vinculo.isErrorSincronizacion(); }
 
+    /**
+     * Datos de una autorización OAuth en curso, guardados en sesión. El "state" es un UUID aleatorio de un solo uso
+     * con vigencia de 10 minutos, ligado al usuario y al consultorio. Es Serializable porque vive en la sesión.
+     */
     public static final class Solicitud implements Serializable {
         private static final long serialVersionUID = 1L;
         public static final String ATRIBUTO = "nutricionSolicitudGoogle";
@@ -83,6 +103,10 @@ public class GoogleCalendarBean {
             this.consultorio = consultorio;
         }
 
+        /**
+         * Valida el state recibido de Google: misma longitud, no vencido, mismo usuario y consultorio, y comparación
+         * con MessageDigest.isEqual (tiempo constante, para no filtrar información por tiempos de respuesta).
+         */
         public boolean coincide(String recibido, Long usuarioActual, Long consultorioActual) {
             return recibido != null && recibido.length() == estado.length() && System.currentTimeMillis() < vence
                     && Objects.equals(usuario, usuarioActual) && Objects.equals(consultorio, consultorioActual)

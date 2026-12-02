@@ -8,6 +8,9 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Pagos (plantilla de panel): filtros, cobros por liquidar y pagos registrados. Datos en pagosBean.
+    </ui:remove>
     <ui:define name="titulo">Pagos pendientes</ui:define>
     <ui:define name="content">
         <div class="encabezado-pagina">
@@ -20,6 +23,9 @@
         <h:form id="frmPagos">
             <div class="tarjeta">
                 <p:messages id="mensajes" />
+                <ui:remove>
+                    Filtros por paciente y rango de fechas. Las fechas usan input type=date nativo (passthrough) con conversión yyyy-MM-dd.
+                </ui:remove>
                 <h:panelGroup id="filtros" layout="block" styleClass="filtros-pago">
                     <div class="campo">
                         <p:outputLabel for="paciente" value="Paciente" />
@@ -38,6 +44,9 @@
                         </h:inputText>
                     </div>
                 </h:panelGroup>
+                <ui:remove>
+                    Filtrar procesa solo los filtros y refresca ambas tablas. Limpiar reinicia los valores (resetValues) y vuelve a cargar.
+                </ui:remove>
                 <div class="acciones-pago">
                     <p:commandButton value="Filtrar" icon="ui-icon-search" action="#{pagosBean.filtrar}" styleClass="btn-primario"
                                      process="@this filtros" update="mensajes resultados registrados :growl" />
@@ -47,6 +56,9 @@
             </div>
 
             <div class="tarjeta">
+                <ui:remove>
+                    El método de pago elegido aquí se envía junto con cada botón Liquidar.
+                </ui:remove>
                 <div class="encabezado-pago">
                     <h2 class="subtitulo-seccion">Cobros por liquidar</h2>
                     <div class="campo">
@@ -57,6 +69,9 @@
                         </p:selectOneMenu>
                     </div>
                 </div>
+                <ui:remove>
+                    Cobros pendientes. Las etiquetas etiqueta-pago-movil solo se ven en móvil, donde la tabla se muestra como tarjetas.
+                </ui:remove>
                 <h:panelGroup id="resultados" layout="block">
                     <p class="texto-ayuda" role="status">#{pagosBean.pendientes.size()} cobros encontrados</p>
                     <div class="tabla-pagos" role="region" aria-label="Cobros pendientes por paciente" tabindex="0">
@@ -80,6 +95,9 @@
                                 <span class="badge badge-alerta">#{pago.estado.etiqueta}</span>
                             </p:column>
                             <p:column headerText="Registrar">
+                                <ui:remove>
+                                    Liquidar: envía el id del cobro como parámetro (consultaCobro) y el método; pide confirmación global antes de registrar el pago.
+                                </ui:remove>
                                 <p:commandButton value="Liquidar" icon="ui-icon-check" action="#{pagosBean.liquidar}"
                                                  process="@this :frmPagos:metodo" update=":frmPagos:resultados :frmPagos:registrados :growl">
                                     <f:param name="consultaCobro" value="#{pago.id}" />
@@ -95,6 +113,9 @@
                 <h2 class="subtitulo-seccion">Pagos registrados</h2>
                 <p class="texto-ayuda">Cobros liquidados del consultorio, del más reciente al más antiguo. Aquí las fechas
                     del filtro se aplican al día de liquidación. Los ingresos del panel suman estos pagos.</p>
+                <ui:remove>
+                    Historial de pagos liquidados, del más reciente al más antiguo, con un máximo de registros definido en el bean.
+                </ui:remove>
                 <h:panelGroup id="registrados" layout="block">
                     <p class="texto-ayuda" role="status">#{pagosBean.registrados.size()} pagos mostrados
                         (máximo #{pagosBean.maximoRegistrados})</p>

@@ -1,5 +1,6 @@
 package com.nutricion.entidades;
 
+/** Forma en que se pagó una consulta. */
 public enum MetodoPago {
     EFECTIVO("Efectivo"),
     TARJETA("Tarjeta"),

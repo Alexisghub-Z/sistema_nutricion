@@ -7,15 +7,24 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Agenda de consultas (agendaBean). Arriba, la tabla de citas del día con filtros; abajo, el calendario p:schedule; y un diálogo para crear o editar citas. Accesible también para el rol de recepción.
+    </ui:remove>
     <ui:define name="titulo">Agenda</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Aviso cuando el filtro de seguridad redirige a la agenda a una cuenta de recepción.
+        </ui:remove>
         <h:panelGroup rendered="#{param.denegado eq '1'}" layout="block" styleClass="alerta-solo-lectura">
             Tu cuenta de recepción tiene acceso a la agenda.
         </h:panelGroup>
         <h:form id="frmAgenda">
             <div class="encabezado-pagina">
                 <h1>Agenda de consultas</h1>
+                <ui:remove>
+                    Botones de cabecera: Actualizar (recarga la tabla y redibuja el calendario con PF('miAgenda').update()), Horarios laborales y Nueva cita (abre el diálogo limpio).
+                </ui:remove>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <p:commandButton value="Actualizar agenda" action="#{agendaBean.cargarDia}" process="@this"
                                      update="tablaDia" oncomplete="PF('miAgenda').update()"
@@ -34,6 +43,9 @@
             <div class="tarjeta">
                 <div class="encabezado-pagina" style="margin-bottom:12px;">
                     <h2 style="margin:0;">Citas del día</h2>
+                    <ui:remove>
+                        Filtros de la tabla: fecha y estado; cada cambio llama a agendaBean.cargarDia y refresca solo tablaDia.
+                    </ui:remove>
                     <div class="filtro-fechas">
                         <p:calendar id="fechaAgenda" value="#{agendaBean.fechaSeleccionada}" pattern="dd/MM/yyyy" locale="es" size="10">
                             <p:ajax event="dateSelect" listener="#{agendaBean.cargarDia}" update="tablaDia" />
@@ -63,6 +75,9 @@
                     <p:column headerText="Estado" style="width:120px">
                         <span class="#{catalogosBean.badgeEstado(c.estado)}">#{c.estado.etiqueta}</span>
                     </p:column>
+                    <ui:remove>
+                        Acciones por cita: Confirmar (si está pendiente o apartada), Editar o reprogramar (si aún no tiene consulta) y Cancelar (con confirmación). Tras cada cambio se redibuja el calendario.
+                    </ui:remove>
                     <p:column headerText="Acciones" style="width:180px">
                         <p:commandButton icon="ui-icon-check" title="Confirmar"
                                          action="#{agendaBean.cambiarEstado(c, 'CONFIRMADA')}"
@@ -87,6 +102,9 @@
 
             <!-- Calendario interactivo (HU-17) -->
             <div class="tarjeta">
+                <ui:remove>
+                    Leyenda de colores del calendario; coincide con las clases de estado del CSS.
+                </ui:remove>
                 <ul class="leyenda-agenda" aria-label="Colores de la agenda">
                     <li><i style="background:#fef3c7; border-color:#d97706"></i>Pendiente</li>
                     <li><i style="background:#def7ec; border-color:#059669"></i>Confirmada</li>
@@ -95,6 +113,9 @@
                     <li><i style="background:#edf0f4; border-color:#64748b"></i>Ocupado en Google Calendar</li>
                 </ul>
                 <p class="texto-ayuda">Pulsa un día para agendar o una cita para editarla. Arrastra una cita para moverla.</p>
+                <ui:remove>
+                    Este script envuelve PrimeFaces.cw para inyectar formatos de fecha en español al crear el Schedule, ya que PrimeFaces 5 no permite configurarlos desde la etiqueta.
+                </ui:remove>
                 <script>
                     // PrimeFaces 5 no expone el formato de títulos y encabezados de la agenda: se completan
                     // antes de crear el calendario para que se lean en español.
@@ -113,6 +134,9 @@
                         };
                     })();
                 </script>
+                <ui:remove>
+                    Calendario interactivo (widgetVar miAgenda). dateSelect abre el diálogo para un día libre, eventSelect abre la cita elegida (si el bean lo indica en args.abrirCita) y eventMove reprograma al arrastrar.
+                </ui:remove>
                 <p:schedule id="calendario" value="#{agendaBean.scheduleModel}" locale="es" styleClass="agenda-nutrivida"
                             timeZone="America/Mexico_City" view="month" widgetVar="miAgenda" resizable="false"
                             timeFormat="H:mm" axisFormat="H:mm" allDaySlot="false" minTime="6" maxTime="22"
@@ -124,6 +148,9 @@
                     <p:ajax event="eventMove" listener="#{agendaBean.onEventMove}"
                             update="fechaAgenda tablaDia :growl" oncomplete="PF('miAgenda').update()" />
                 </p:schedule>
+                <ui:remove>
+                    En pantallas de 700 px o menos el calendario cambia a la vista de día.
+                </ui:remove>
                 <script>
                     // En pantallas angostas el mes no se lee: la agenda abre en la vista del día.
                     $(function () {
@@ -137,6 +164,9 @@
             </div>
         </h:form>
 
+        <ui:remove>
+            Diálogo para crear o editar una cita: paciente (con filtro), fecha, hora libre, duración, modalidad, estado y motivo. Guardar actualiza la tabla, el calendario y el growl.
+        </ui:remove>
         <p:dialog header="Cita nutricional" widgetVar="dlgCita" modal="true" resizable="false" width="540">
             <h:form id="frmDialogoCita">
                 <p:messages id="msgsCita" closable="true" />

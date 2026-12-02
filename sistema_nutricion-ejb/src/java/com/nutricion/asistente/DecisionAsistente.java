@@ -21,8 +21,10 @@ public final class DecisionAsistente {
 
     private static final Logger LOG = Logger.getLogger(DecisionAsistente.class.getName());
 
+    /** Las dos únicas salidas posibles: contestar automáticamente o pasar la conversación a una persona. */
     public enum Accion { RESPONDER, DERIVAR }
 
+    /** Resultado inmutable de decidir(): acción, texto para el paciente, motivo (si deriva) y origen. */
     public static final class Decision {
         private final Accion accion;
         private final String texto;
@@ -45,6 +47,7 @@ public final class DecisionAsistente {
         public String getOrigen() { return origen; }
     }
 
+    // Solo métodos estáticos: no se instancia.
     private DecisionAsistente() {
     }
 
@@ -97,6 +100,7 @@ public final class DecisionAsistente {
         }
     }
 
+    // Al derivar el paciente igual recibe un mensaje amable ("una persona te atenderá"), nunca silencio.
     private static Decision derivar(DatosConsultorio datos, MotivoDerivacion motivo, String origen) {
         return new Decision(Accion.DERIVAR, BaseConocimiento.mensajeDerivacion(datos, motivo), motivo, origen);
     }

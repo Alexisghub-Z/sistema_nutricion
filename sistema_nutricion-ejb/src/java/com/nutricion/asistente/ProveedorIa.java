@@ -2,7 +2,11 @@ package com.nutricion.asistente;
 
 import java.util.List;
 
-/** Servicio de IA que redacta la respuesta. Permite probar el asistente con uno ficticio. */
+/**
+ * Servicio de IA que redacta la respuesta. Permite probar el asistente con uno ficticio.
+ * Al ser una interfaz, DecisionAsistente no depende de un proveedor concreto (IaClient en producción,
+ * un doble de prueba en las pruebas unitarias): inversión de dependencias.
+ */
 public interface ProveedorIa {
 
     /**

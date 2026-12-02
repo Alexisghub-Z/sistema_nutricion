@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class FirmaWebhook {
 
+    // Clase de utilidades estáticas: constructor privado para que no se instancie.
     private FirmaWebhook() {
     }
 
@@ -30,6 +31,7 @@ public final class FirmaWebhook {
             return MessageDigest.isEqual(esperada.getBytes(StandardCharsets.UTF_8),
                     cabecera.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
+            // Cualquier error criptográfico se trata como firma inválida: ante la duda, se rechaza.
             return false;
         }
     }

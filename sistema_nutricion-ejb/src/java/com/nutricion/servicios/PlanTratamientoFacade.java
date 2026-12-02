@@ -9,6 +9,9 @@ import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
 @Stateless
+/**
+ * Fachada EJB del plan de tratamiento (meta calórica y macros del paciente). @Stateless: cada método público corre en una transacción del contenedor.
+ */
 public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
 
     @PersistenceContext(unitName = "NutricionPU")
@@ -29,6 +32,10 @@ public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
                 .getResultList();
     }
 
+    /**
+     * Valida y guarda un plan de tratamiento: paciente obligatorio, meta entre 500 y 8000 kcal,
+     * porcentajes de macros entre 0 y 100 y suma exacta de 100%. Es la base de cálculo de la dieta SMAE.
+     */
     public PlanTratamiento guardar(PlanTratamiento plan) {
         if (plan == null || plan.getPaciente() == null) {
             throw new ReglaNegocioException("El plan debe pertenecer a un paciente.");
@@ -46,6 +53,7 @@ public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
         if (suma != 100) {
             throw new ReglaNegocioException("La suma de macronutrientes debe ser exactamente 100% (actual: " + suma + "%).");
         }
+        // Java calcula los gramos de cada macro a partir de la meta y los porcentajes, para no depender de lo que mande la pantalla.
         plan.recalcularMacros();
         // Cada guardado agrega un plan al historial del paciente. Volver a guardar el mismo formulario no
         // reemplaza el anterior, porque los planes alimenticios ya aprobados dependen de su meta.
@@ -55,10 +63,14 @@ public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
         return plan;
     }
 
+    // Un porcentaje vale si no es nulo y está entre 0 y 100.
     private boolean porcentajeValido(Integer valor) {
         return valor != null && valor >= 0 && valor <= 100;
     }
 
+    /**
+     * Elimina un plan por id; si ya no existe no hace nada.
+     */
     public void eliminar(Long id) {
         PlanTratamiento p = em.find(PlanTratamiento.class, id);
         if (p != null) {

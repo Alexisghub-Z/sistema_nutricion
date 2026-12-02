@@ -7,15 +7,24 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Panel de inicio del nutriólogo (plantilla de panel). Indicadores, citas de hoy, próximas citas y asistencia; datos en dashboardBean.
+    </ui:remove>
     <ui:define name="titulo">Inicio</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Aviso cuando el filtro de seguridad redirige aquí con denegado=1 porque el rol no permite la sección pedida.
+        </ui:remove>
         <h:panelGroup rendered="#{param.denegado eq '1'}" layout="block" styleClass="alerta-solo-lectura">
             No tienes permisos para acceder a esa sección con tu rol actual (#{loginBean.usuario.rol.etiqueta}).
         </h:panelGroup>
 
         <div class="encabezado-pagina">
             <h1>Hola, #{loginBean.usuario.nombre}</h1>
+            <ui:remove>
+                Botón Actualizar (refresca resumen y asistencia por ajax) y p:poll que cada 20 s refresca el resumen solo si la pestaña está visible.
+            </ui:remove>
             <h:form id="frmPanel" styleClass="filtro-fechas">
                 <p:commandButton value="Actualizar panel" process="@this" update=":resumenPanel :asistenciaPanel"
                                  icon="ui-icon-refresh" styleClass="btn-secundario js-actualizar-al-volver" />
@@ -24,6 +33,9 @@
             </h:form>
         </div>
 
+        <ui:remove>
+            Bloque que refresca el poll: tarjetas de indicadores y tablas de citas.
+        </ui:remove>
         <h:panelGroup id="resumenPanel" layout="block">
         <div class="indicadores">
             <div class="indicador">
@@ -41,6 +53,9 @@
                 <span class="indicador-valor">#{dashboardBean.consultasMes}</span>
                 <span class="indicador-nombre">Consultas este mes</span>
             </div>
+            <ui:remove>
+                Indicador de ingresos, solo para roles con acceso a expedientes. Compara con el mes anterior y muestra la variación en porcentaje.
+            </ui:remove>
             <h:panelGroup rendered="#{loginBean.puedeVerExpedientes}" layout="block" styleClass="indicador">
                 <span id="ingresosActuales" class="indicador-valor">
                     <h:outputText value="#{dashboardBean.ingresosMes}">
@@ -68,6 +83,9 @@
         </div>
 
         <div class="tarjeta">
+            <ui:remove>
+                Tabla de citas de hoy; la insignia de estado obtiene su clase CSS de catalogosBean.badgeEstado.
+            </ui:remove>
             <h2>Citas de hoy</h2>
             <div class="tabla-pagos" role="region" aria-label="Citas de hoy" tabindex="0">
                 <p:dataTable value="#{dashboardBean.citasHoy}" var="c" emptyMessage="Hoy no tienes citas agendadas.">
@@ -81,6 +99,9 @@
         </div>
 
         <div class="tarjeta">
+            <ui:remove>
+                Tabla de próximas citas; las columnas col-sec se ocultan en pantallas pequeñas.
+            </ui:remove>
             <h2>Próximas citas</h2>
             <p:dataTable value="#{dashboardBean.proximas}" var="c" emptyMessage="No hay citas próximas. Las reservas en línea y las citas de la agenda aparecen aquí.">
                 <p:column headerText="Fecha">
@@ -95,6 +116,9 @@
             </p:dataTable>
         </div>
         </h:panelGroup>
+        <ui:remove>
+            Asistencia por paciente en el periodo, paginada de 8 en 8; marca en ámbar la asistencia baja según el umbral del bean.
+        </ui:remove>
         <h:panelGroup id="asistenciaPanel" layout="block" styleClass="tarjeta">
             <h2>Asistencia a consultas y seguimientos</h2>
             <p class="texto-ayuda">Últimos #{dashboardBean.diasPacienteActivo} días. Asistencia baja por debajo del #{dashboardBean.umbralAsistenciaBaja}%.</p>
@@ -112,6 +136,9 @@
                 </p:dataTable>
             </div>
         </h:panelGroup>
+        <ui:remove>
+            Pulsa automáticamente el botón Actualizar al volver a la pestaña.
+        </ui:remove>
         <h:outputScript name="js/actualizar-al-volver.js" target="body" />
     </ui:define>
 

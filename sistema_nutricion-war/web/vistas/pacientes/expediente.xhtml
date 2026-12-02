@@ -8,6 +8,9 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Expediente clínico de un paciente (expedienteBean). Se abre con ?id= desde la lista; preRenderView llama a inicializar, que carga el paciente y sus datos antes de dibujar la vista.
+    </ui:remove>
     <ui:define name="metadata">
         <f:metadata>
             <f:event type="preRenderView" listener="#{expedienteBean.inicializar}" />
@@ -16,6 +19,9 @@
 
     <ui:define name="titulo">Expediente · #{expedienteBean.paciente != null ? expedienteBean.paciente.nombre : 'Paciente'}</ui:define>
 
+    <ui:remove>
+        Contenido: aviso si no existe el paciente; si existe, migas, cabecera de resumen y pestañas (p:tabView) con historial, consulta, antecedentes, alergias, evolución, cálculo dietético, archivos y plan alimenticio.
+    </ui:remove>
     <ui:define name="content">
         <h:panelGroup rendered="#{expedienteBean.paciente == null}">
             <div class="tarjeta estado-vacio">
@@ -43,6 +49,9 @@
                                     rendered="#{expedienteBean.paciente.sexo != null}" value=" · #{expedienteBean.paciente.sexo.etiqueta}" /></p>
                         </div>
                     </div>
+                    <ui:remove>
+                        Actualizar datos refresca la cabecera, los resultados del cálculo y el plan. Nueva consulta prepara una consulta vacía y redibuja las pestañas.
+                    </ui:remove>
                     <h:form id="frmAccionCabecera" styleClass="exp-acciones">
                         <p:commandButton value="Actualizar datos" action="#{expedienteBean.actualizarDatos}"
                                          process="@this" update=":resumenExpediente :tabsExpediente:frmCalculo:panelResultadosCalculo :tabsExpediente:frmPlanAlimenticio"
@@ -66,6 +75,9 @@
                         <dt>Código del portal</dt>
                         <dd class="exp-codigo">
                             <code>#{expedienteBean.paciente.codigoAcceso}</code>
+                            <ui:remove>
+                                Botón Copiar: NutriVida.copiar (utilidades.js) copia el código del portal al portapapeles.
+                            </ui:remove>
                             <button type="button" class="exp-copiar" data-texto="#{expedienteBean.paciente.codigoAcceso}"
                                     onclick="NutriVida.copiar(this)"
                                     aria-label="Copiar el código del portal #{expedienteBean.paciente.codigoAcceso}">Copiar</button>
@@ -73,6 +85,9 @@
                     </h:panelGroup>
                 </dl>
 
+                <ui:remove>
+                    Alertas clínicas: alergias del catálogo (rojo) e intolerancias (ámbar), más el texto libre.
+                </ui:remove>
                 <h:panelGroup layout="block" styleClass="exp-alertas" pt:role="note"
                               rendered="#{not empty expedienteBean.paciente.alergiasCatalogo or not empty expedienteBean.paciente.alergias or not empty expedienteBean.paciente.intolerancias}">
                     <svg class="exp-alertas-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -97,6 +112,9 @@
                     Sin alergias ni intolerancias registradas.
                 </h:panelGroup>
 
+                <ui:remove>
+                    Métricas rápidas: último peso, IMC con su clasificación, última consulta y próxima cita.
+                </ui:remove>
                 <dl class="exp-metricas">
                     <div>
                         <dt>Último peso</dt>
@@ -145,6 +163,9 @@
                 </dl>
             </h:panelGroup>
 
+            <ui:remove>
+                Pestañas. activeIndex sale de expedienteBean.tabActivo, que cada formulario actualiza con el evento preValidate (recordarPestana) para no perder la pestaña tras un ajax. onTabShow lanza un resize para que las gráficas se ajusten al hacerse visibles.
+            </ui:remove>
             <p:tabView id="tabsExpediente" activeIndex="#{expedienteBean.tabActivo}" styleClass="tabs-clinicas"
                        onTabShow="window.dispatchEvent(new Event('resize'));">
                 <!-- PESTAÑA 1: HISTORIAL DE CONSULTAS -->
@@ -184,6 +205,9 @@
                                     #{con.estadoTexto}
                                 </span>
                             </p:column>
+                            <ui:remove>
+                                Ver (consulta cerrada) o Continuar (borrador): carga la consulta en la pestaña 2.
+                            </ui:remove>
                             <p:column headerText="Acciones" style="width:150px">
                                 <p:commandButton value="#{con.cerrada ? 'Ver' : 'Continuar'}"
                                                  icon="#{con.cerrada ? 'ui-icon-search' : 'ui-icon-pencil'}"
@@ -201,6 +225,9 @@
                         <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:messages id="msgsConsulta" closable="true" />
 
+                        <ui:remove>
+                            Si la consulta está cerrada, todos los campos se deshabilitan y se muestra este aviso.
+                        </ui:remove>
                         <h:panelGroup rendered="#{expedienteBean.consultaActual.cerrada}" layout="block" styleClass="alerta-solo-lectura">
                             <strong>Consulta cerrada (solo lectura):</strong>
                             <h:outputText value=" cerrada el " rendered="#{expedienteBean.consultaActual.fechaCierre != null}" />
@@ -214,6 +241,9 @@
                         <div class="rejilla-cuatro">
                             <div class="campo">
                                 <p:outputLabel for="peso" value="Peso (kg)" />
+                                <ui:remove>
+                                    Peso y talla recalculan el IMC en vivo (keyup con 250 ms de espera y change) y solo refrescan imcLivePanel.
+                                </ui:remove>
                                 <p:inputText id="peso" value="#{expedienteBean.consultaActual.peso}"
                                              disabled="#{expedienteBean.consultaActual.cerrada}" placeholder="Ej. 68.5">
                                     <f:validateDoubleRange minimum="2" maximum="400" />
@@ -350,6 +380,9 @@
                             </div>
                         </div>
 
+                        <ui:remove>
+                            Guardar borrador conserva la consulta abierta; Cerrar consulta la vuelve de solo lectura y exige el pago registrado (confirmación global).
+                        </ui:remove>
                         <div class="acciones-form" style="margin-top: 20px;">
                             <p:commandButton value="Guardar borrador" action="#{expedienteBean.guardarConsulta(false)}"
                                              rendered="#{!expedienteBean.consultaActual.cerrada}"
@@ -440,6 +473,9 @@
                             </div>
                         </div>
                         <div class="acciones-form">
+                            <ui:remove>
+                                Al guardar se refresca también la revisión del catálogo SMAE de la pestaña Plan alimenticio.
+                            </ui:remove>
                             <p:commandButton value="Guardar alergias y preferencias" action="#{expedienteBean.guardarAlergias}"
                                              process="@form" update="@form :resumenExpediente :tabsExpediente:frmPlanAlimenticio:revisionCatalogoSmae :growl"
                                              icon="ui-icon-check" styleClass="btn-primario" />
@@ -451,6 +487,9 @@
                 <p:tab title="Evolución y gráficas">
                     <h:form id="frmEvolucion">
                         <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
+                        <ui:remove>
+                            Comparativo entre la última consulta y la anterior, con diferencia y evaluación contra el objetivo guardado.
+                        </ui:remove>
                         <h:panelGroup id="comparacion" layout="block">
                             <h:panelGroup rendered="#{expedienteBean.hayComparativo}" layout="block" style="margin-bottom: 24px;">
                                 <h2 class="subtitulo-seccion">Última consulta y consulta anterior</h2>
@@ -477,6 +516,9 @@
 
                         <div class="encabezado-pagina" style="margin-bottom: 14px;">
                             <h2 class="subtitulo-seccion" style="margin:0; border:0;">Gráficas por indicador</h2>
+                            <ui:remove>
+                                Filtro de fechas para las cuatro gráficas de evolución (peso, IMC, grasa y masa muscular).
+                            </ui:remove>
                             <div class="filtro-fechas">
                                 <p:calendar value="#{expedienteBean.evolucionDesde}" pattern="dd/MM/yyyy" placeholder="Desde" locale="es" size="10" />
                                 <p:calendar value="#{expedienteBean.evolucionHasta}" pattern="dd/MM/yyyy" placeholder="Hasta" locale="es" size="10" />
@@ -515,6 +557,9 @@
                         <div class="rejilla-cuatro">
                             <div class="campo">
                                 <p:outputLabel for="calcPeso" value="Peso (kg)" />
+                                <ui:remove>
+                                    Cada campo del cálculo llama a recalcularPlan por ajax y refresca solo panelResultadosCalculo (GEB, GET, meta y gramos de macros).
+                                </ui:remove>
                                 <p:inputText id="calcPeso" value="#{expedienteBean.planActual.pesoUsado}">
                                     <p:ajax event="keyup" delay="250" listener="#{expedienteBean.recalcularPlan}" update="panelResultadosCalculo" />
                                     <p:ajax event="change" listener="#{expedienteBean.recalcularPlan}" update="panelResultadosCalculo" />
@@ -552,6 +597,9 @@
                                 <p:outputLabel for="calcObjetivo" value="Objetivo" />
                                 <p:selectOneMenu id="calcObjetivo" value="#{expedienteBean.planActual.objetivo}">
                                     <f:selectItems value="#{catalogosBean.objetivosTratamiento}" var="ob" itemLabel="#{ob.etiqueta}" itemValue="#{ob}" />
+                                    <ui:remove>
+                                        Al cambiar el objetivo el bean propone un ajuste calórico y porcentajes de macros por defecto.
+                                    </ui:remove>
                                     <p:ajax listener="#{expedienteBean.alCambiarObjetivo}" update="panelResultadosCalculo calcAjuste calcProt calcLip calcHc" />
                                 </p:selectOneMenu>
                             </div>
@@ -602,6 +650,9 @@
                             </div>
                         </div>
 
+                        <ui:remove>
+                            Resultados en vivo del cálculo. Avisa si la fórmula necesita % de grasa y si los macros no suman 100 %.
+                        </ui:remove>
                         <h:panelGroup id="panelResultadosCalculo" layout="block" style="margin-top:18px;">
                             <h:panelGroup rendered="#{expedienteBean.formulaFaltaGrasa}" layout="block" styleClass="alerta-solo-lectura">
                                 Esta fórmula requiere capturar el <strong>% de grasa corporal</strong> del paciente para poder calcular el GEB.
@@ -633,6 +684,9 @@
                         </h:panelGroup>
 
                         <div class="acciones-form">
+                            <ui:remove>
+                                Guardar el plan habilita el wizard de dieta (pestaña Plan alimenticio) y actualiza el comparativo.
+                            </ui:remove>
                             <p:commandButton value="Guardar plan de tratamiento" action="#{expedienteBean.guardarPlanTratamiento}"
                                              update="@form :growl :tabsExpediente:frmEvolucion:comparacion :tabsExpediente:frmPlanAlimenticio"
                                              icon="ui-icon-check" styleClass="btn-primario" />
@@ -653,6 +707,9 @@
                         </p:dataTable>
                     </h:form>
                 </p:tab>
+                <ui:remove>
+                    Pestañas finales definidas en fragmentos de WEB-INF para mantener este archivo manejable.
+                </ui:remove>
                 <p:tab title="Archivos">
                     <ui:include src="/WEB-INF/fragmentos/archivos.xhtml" />
                 </p:tab>

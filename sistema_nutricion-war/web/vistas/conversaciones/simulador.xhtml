@@ -7,6 +7,9 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Simulador del asistente de WhatsApp (simuladorBean). Sirve para probar respuestas sin enviar ni guardar nada.
+    </ui:remove>
     <ui:define name="titulo">Probar asistente</ui:define>
     <ui:define name="content">
         <div class="encabezado-pagina">
@@ -17,6 +20,9 @@
         </div>
 
         <h:form id="frmSimulador">
+            <ui:remove>
+                Al pulsar Enter en el formulario se ejecuta el botón Enviar.
+            </ui:remove>
             <p:defaultCommand target="btnEnviar" />
             <div class="tarjeta">
                 <div class="modo-prueba" role="note">
@@ -31,6 +37,9 @@
 
                 <p:messages id="mensajes" closable="true" />
 
+                <ui:remove>
+                    Historial simulado. Las notas del sistema explican por qué el asistente respondió o derivó; el resto son burbujas del paciente o del asistente.
+                </ui:remove>
                 <div class="conversacion simulador" role="log" aria-live="polite">
                     <h:panelGroup rendered="#{empty simuladorBean.lineas}">
                         <p class="texto-ayuda">Aún no hay mensajes. Escribe uno abajo o elige un ejemplo.</p>
@@ -50,6 +59,9 @@
                     </ui:repeat>
                 </div>
 
+                <ui:remove>
+                    Caja de mensaje: Enviar procesa el formulario y redibuja la conversación; Reiniciar la vacía.
+                </ui:remove>
                 <div class="fila-mensaje">
                     <p:inputText id="mensaje" value="#{simuladorBean.texto}" maxlength="1000"
                                  placeholder="Escribe un mensaje de paciente…" styleClass="campo-mensaje" />
@@ -61,6 +73,9 @@
                 </div>
 
                 <h2 class="subtitulo-seccion">Ejemplos para probar</h2>
+                <ui:remove>
+                    Botones de ejemplo que envían mensajes típicos para probar saludo, preguntas frecuentes, reglas y derivación.
+                </ui:remove>
                 <div class="ejemplos">
                     <p:commandButton value="Hola, buenas tardes" action="#{simuladorBean.enviarEjemplo('Hola, buenas tardes')}"
                                      process="@this" update="@form" styleClass="btn-secundario" />

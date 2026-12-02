@@ -24,6 +24,7 @@ import javax.persistence.TypedQuery;
 @Stateless
 public class PagoFacade extends AbstractFacade<Pago> {
 
+    // EJB @Stateless: cada método corre en una transacción del contenedor; el EntityManager lo inyecta el servidor.
     @PersistenceContext(unitName = "NutricionPU")
     private EntityManager em;
 
@@ -37,6 +38,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
     }
 
     /** Indica si la consulta representa un cobro liquidado. */
+    // Solo cuenta como ingreso si está PAGADO y con un monto mayor que cero.
     static boolean esCobroLiquidado(Consulta consulta) {
         return consulta.getEstadoPago() == EstadoPago.PAGADO && consulta.getMontoConsulta() != null
                 && consulta.getMontoConsulta().signum() > 0;
@@ -51,6 +53,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
             return;
         }
         Pago pago = deConsulta(consulta);
+        // Si la consulta dejó de estar pagada, se retira su pago para que no infle los ingresos.
         if (!esCobroLiquidado(consulta)) {
             if (pago != null) {
                 em.remove(pago);
@@ -61,6 +64,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
             pago = new Pago();
             pago.setConsulta(consulta);
         }
+        // Se copian los datos de cobro; la fecha de consulta se guarda aparte para conservarla si se borra el paciente.
         pago.setPaciente(consulta.getPaciente());
         pago.setFechaConsulta(consulta.getFecha());
         pago.setConsultorio(consulta.getPaciente().getConsultorio());
@@ -73,6 +77,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
         }
     }
 
+    /** El pago asociado a la consulta, si existe (hay a lo sumo uno). */
     private Pago deConsulta(Consulta consulta) {
         return em.createQuery("SELECT p FROM Pago p WHERE p.consulta = :consulta", Pago.class)
                 .setParameter("consulta", consulta).getResultStream().findFirst().orElse(null);
@@ -84,6 +89,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
                 + "AND p.estado = :pagado AND p.fecha >= :desde AND p.fecha < :hasta", BigDecimal.class)
                 .setParameter("consultorio", consultorio).setParameter("pagado", EstadoPago.PAGADO)
                 .setParameter("desde", desde).setParameter("hasta", hasta).getSingleResult();
+        // SUM devuelve null cuando no hay filas; se informa cero.
         return total == null ? BigDecimal.ZERO : total;
     }
 
@@ -98,6 +104,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
         // LEFT JOIN: los cobros de pacientes eliminados siguen contando y se listan sin nombre.
         String jpql = "SELECT p.id, pa.nombre, co.fecha, p.fechaConsulta, p.fecha, p.monto, p.metodo FROM Pago p "
                 + "LEFT JOIN p.paciente pa LEFT JOIN p.consulta co WHERE p.consultorio = :consultorio";
+        // La consulta se arma solo con los filtros que el usuario llenó; los valores van como parámetros (evita inyección SQL).
         if (!nombre.isEmpty()) jpql += " AND LOCATE(:nombre, LOWER(pa.nombre)) > 0";
         if (inicio != null) jpql += " AND p.fecha >= :desde";
         if (fin != null) jpql += " AND p.fecha < :hasta";
@@ -105,8 +112,10 @@ public class PagoFacade extends AbstractFacade<Pago> {
                 Object[].class).setParameter("consultorio", consultorio).setMaxResults(maximo);
         if (!nombre.isEmpty()) consulta.setParameter("nombre", nombre);
         if (inicio != null) consulta.setParameter("desde", inicio);
+        // Se suma un día para que la fecha final sea inclusiva (hasta el final de ese día).
         if (fin != null) consulta.setParameter("hasta", Fechas.sumarDias(fin, 1));
         List<PagoRegistrado> pagos = new ArrayList<>();
+        // Cada fila se convierte en un PagoRegistrado (objeto de solo lectura para recepción, sin datos clínicos).
         for (Object[] fila : consulta.getResultList()) {
             String nombrePaciente = fila[1] == null ? PACIENTE_ELIMINADO : (String) fila[1];
             Date fechaConsulta = fila[2] != null ? (Date) fila[2] : (Date) fila[3];
@@ -141,6 +150,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
      * Convierte en pendientes los cobros que quedaron con el estado «Parcial», que ya no existe.
      * @return número de consultas actualizadas
      */
+    // Consulta nativa (SQL directo) porque el valor PARCIAL ya no existe en el enum y JPA no podría leerlo.
     public int retirarEstadoParcial() {
         return em.createNativeQuery("UPDATE consultas SET estado_pago = 'PENDIENTE' WHERE estado_pago = 'PARCIAL'")
                 .executeUpdate();
@@ -154,6 +164,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
         List<Consulta> sinPago = em.createQuery("SELECT c FROM Consulta c WHERE c.estadoPago = :pagado "
                 + "AND c.montoConsulta > 0 AND NOT EXISTS (SELECT p FROM Pago p WHERE p.consulta = c)", Consulta.class)
                 .setParameter("pagado", EstadoPago.PAGADO).getResultList();
+        // Reutiliza la misma regla de sincronización para crear cada pago faltante.
         for (Consulta consulta : sinPago) {
             sincronizar(consulta);
         }

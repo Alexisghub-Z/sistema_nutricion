@@ -13,6 +13,13 @@ import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
+/**
+ * Fachada de pacientes: altas, ediciones, búsquedas, expediente y eliminación.
+ * <p>
+ * Es un EJB {@code @Stateless}; cada método público corre en una transacción gestionada por el contenedor.
+ * Casi todas las consultas reciben el {@link Consultorio} para que un consultorio nunca vea ni modifique
+ * pacientes de otro. Correo y teléfono son únicos DENTRO de cada consultorio.
+ */
 @Stateless
 public class PacienteFacade extends AbstractFacade<Paciente> {
 
@@ -20,6 +27,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
     private EntityManager em;
 
     @EJB
+    // Colaboradores usados solo al eliminar un paciente (se limpian sus archivos, recordatorios y cobros).
     private ArchivoFacade archivoFacade;
 
     @EJB
@@ -37,10 +45,12 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return em;
     }
 
+    /** Todos los pacientes de todos los consultorios (uso interno; la web usa la versión con consultorio). */
     public List<Paciente> todos() {
         return em.createNamedQuery("Paciente.todos", Paciente.class).getResultList();
     }
 
+    /** Pacientes de un consultorio (consulta con nombre definida en la entidad Paciente). */
     public List<Paciente> todos(Consultorio c) {
         return em.createNamedQuery("Paciente.porConsultorio", Paciente.class)
                 .setParameter("consultorio", c)
@@ -56,6 +66,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
                 .getResultList();
     }
 
+    /** Búsqueda por texto (sin distinguir mayúsculas) limitada al consultorio; con texto vacío devuelve todos. */
     public List<Paciente> buscar(String texto, Consultorio c) {
         if (texto == null || texto.trim().isEmpty()) {
             return todos(c);
@@ -66,6 +77,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
                 .getResultList();
     }
 
+    /** Busca un paciente por el código con el que entra al portal; se normaliza a mayúsculas. Devuelve {@code null} si no existe. */
     public Paciente porCodigoAcceso(String codigo) {
         if (codigo == null || codigo.trim().isEmpty()) {
             return null;
@@ -89,6 +101,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return p.getCodigoAcceso();
     }
 
+    /** Genera códigos de portal aleatorios hasta que uno no esté repetido. */
     private String codigoAccesoUnico() {
         String codigo;
         do {
@@ -97,6 +110,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return codigo;
     }
 
+    /** Paciente del consultorio con ese correo (ya normalizado a minúsculas) o {@code null}. */
     public Paciente porEmail(String email, Consultorio consultorio) {
         List<Paciente> r = em.createNamedQuery("Paciente.porEmail", Paciente.class)
                 .setParameter("consultorio", consultorio)
@@ -104,6 +118,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return r.isEmpty() ? null : r.get(0);
     }
 
+    /** Paciente del consultorio con ese teléfono (normalizado a solo dígitos) o {@code null}. */
     public Paciente porTelefono(String telefono, Consultorio consultorio) {
         List<Paciente> r = em.createNamedQuery("Paciente.porTelefono", Paciente.class)
                 .setParameter("consultorio", consultorio)
@@ -119,6 +134,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         if (p.getConsultorio() == null) {
             throw new ReglaNegocioException("Indica el consultorio del paciente.");
         }
+        // Se limpian y normalizan los datos antes de validar, para comparar duplicados de forma consistente.
         p.setNombre(p.getNombre() == null ? null : p.getNombre().trim());
         if (p.getTelefono() != null && !p.getTelefono().trim().matches("\\+?[0-9() .-]+")) {
             throw new ReglaNegocioException("El teléfono solo admite dígitos, un + inicial y separadores.");
@@ -126,6 +142,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         p.setEmail(normalizarEmail(p.getEmail()));
         p.setTelefono(normalizarTelefono(p.getTelefono()));
         validar(p);
+        // Paciente nuevo: se le asigna su código de portal y se inserta.
         if (p.getId() == null) {
             if (p.getCodigoAcceso() == null || p.getCodigoAcceso().trim().isEmpty()) {
                 p.setCodigoAcceso(codigoAccesoUnico());
@@ -133,6 +150,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
             em.persist(p);
             return p;
         }
+        // Edición: se carga la fila bloqueada y se copian solo los campos editables; así no se pisan datos clínicos ni el consultorio.
         Paciente actual = pacienteParaEditar(p.getId(), p.getConsultorio());
         actual.setNombre(p.getNombre());
         actual.setEmail(p.getEmail());
@@ -144,6 +162,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return actual;
     }
 
+    /** Asigna el consultorio indicado por la sesión (no el que venga del formulario) y guarda. */
     public Paciente guardar(Paciente p, Consultorio consultorio) {
         if (p == null) {
             throw new ReglaNegocioException("Indica los datos del paciente.");
@@ -152,6 +171,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         return guardar(p);
     }
 
+    /** Busca por id pero solo dentro del consultorio dado; barrera contra acceder a pacientes ajenos. */
     public Paciente delConsultorio(Long id, Consultorio consultorio) {
         if (id == null || consultorio == null) {
             return null;
@@ -161,12 +181,17 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
                 .getResultStream().findFirst().orElse(null);
     }
 
+    /**
+     * Elimina un paciente y todo lo que depende de él. Todo ocurre en UNA transacción: si algo falla,
+     * no se borra nada. Primero se bloquea el consultorio para evitar operaciones simultáneas.
+     */
     public void eliminar(Long id, Consultorio consultorio) {
         if (consultorio == null
                 || em.find(Consultorio.class, consultorio.getId(), LockModeType.PESSIMISTIC_WRITE) == null) {
             throw new ReglaNegocioException("Selecciona un consultorio.");
         }
         Paciente p = pacienteParaEditar(id, consultorio);
+        // Orden importante: primero se borran los datos hijos que referencian al paciente y al final el paciente (llaves foráneas).
         recordatorioFacade.eliminarDelPaciente(p);
         archivoFacade.eliminarDelPaciente(p);
         // Las conversaciones de WhatsApp se conservan para el consultorio, pero sin apuntar al paciente borrado.
@@ -177,6 +202,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         em.remove(p);
     }
 
+    /** Carga el paciente (validando consultorio) y lo recarga con bloqueo pesimista para editarlo sin choques concurrentes. */
     private Paciente pacienteParaEditar(Long id, Consultorio consultorio) {
         Paciente p = delConsultorio(id, consultorio);
         if (p == null) {
@@ -190,11 +216,13 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
     public Paciente expediente(Long id, Consultorio consultorio) {
         Paciente p = delConsultorio(id, consultorio);
         if (p != null) {
+            // Fuerza la carga de la relación perezosa (lazy) antes de que termine la transacción, para que la vista pueda mostrarla.
             p.getAlergiasCatalogo().size();
         }
         return p;
     }
 
+    /** Guarda los antecedentes clínicos del expediente validando la longitud máxima de cada campo (coincide con la base de datos). */
     public void guardarAntecedentes(Paciente datos, Consultorio consultorio) {
         Paciente p = pacienteParaEditar(datos.getId(), consultorio);
         validarLongitud("Motivo principal", datos.getMotivoPrincipal(), 500);
@@ -210,6 +238,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         p.setMedicamentosActuales(datos.getMedicamentosActuales());
     }
 
+    /** Guarda alergias (catálogo + texto libre), preferencias y disgustos; la lista del catálogo se reemplaza completa. */
     public void guardarAlergias(Paciente datos, List<Long> alergiaIds, Consultorio consultorio) {
         Paciente p = pacienteParaEditar(datos.getId(), consultorio);
         validarLongitud("Otras alergias", datos.getAlergiasOtras(), 1000);
@@ -220,6 +249,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         p.setPreferencias(datos.getPreferencias());
         p.setDisgustos(datos.getDisgustos());
 
+        // Se vacía la selección anterior y se vuelve a llenar con las alergias marcadas.
         p.getAlergiasCatalogo().clear();
         if (alergiaIds != null && !alergiaIds.isEmpty()) {
             List<com.nutricion.entidades.Alergia> seleccion = em.createQuery(
@@ -230,22 +260,29 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         }
     }
 
+    /** Lanza una regla de negocio si el texto excede el máximo permitido. */
     private void validarLongitud(String campo, String valor, int max) {
         if (valor != null && valor.length() > max) {
             throw new ReglaNegocioException(campo + " admite hasta " + max + " caracteres.");
         }
     }
 
+    /** Total de pacientes (todos los consultorios). */
     public long contar() {
         return em.createNamedQuery("Paciente.contar", Long.class).getSingleResult();
     }
 
+    /** Total de pacientes de un consultorio, para el tablero. */
     public long contar(Consultorio c) {
         return em.createNamedQuery("Paciente.contarPorConsultorio", Long.class)
                 .setParameter("consultorio", c)
                 .getSingleResult();
     }
 
+    /**
+     * Reglas de validación del paciente: nombre, correo, fecha de nacimiento (no futura), teléfono de 10 a 15
+     * dígitos y unicidad de correo y teléfono en el consultorio. Los mensajes llegan tal cual al usuario.
+     */
     private void validar(Paciente p) {
         if (p.getNombre() == null || p.getNombre().isEmpty() || p.getNombre().length() > 120) {
             throw new ReglaNegocioException("Escribe un nombre de entre 1 y 120 caracteres.");
@@ -268,6 +305,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
                 throw new ReglaNegocioException("Alergias, intolerancias, preferencias y disgustos admiten hasta 1000 caracteres cada uno.");
             }
         }
+        // Duplicados: se rechaza solo si el otro registro es de OTRO paciente (al editar, coincidir consigo mismo es válido).
         Paciente mismoEmail = porEmail(p.getEmail(), p.getConsultorio());
         if (mismoEmail != null && !mismoEmail.getId().equals(p.getId())) {
             throw new ReglaNegocioException("Ya existe un paciente con el correo " + p.getEmail() + ".");
@@ -278,6 +316,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         }
     }
 
+    /** Correo sin espacios y en minúsculas, para que Ana@x.com y ana@x.com cuenten como el mismo. */
     static String normalizarEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }

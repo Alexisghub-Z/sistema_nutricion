@@ -4,6 +4,10 @@ import java.io.Serializable;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Resultado de revisar el catálogo SMAE contra las listas de alimentos: fichas de lo que se usa,
+ * términos sin coincidencia y términos sin verificar. Es un objeto de solo lectura para mostrar en pantalla.
+ */
 public final class RevisionCatalogoSmae implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -22,6 +26,9 @@ public final class RevisionCatalogoSmae implements Serializable {
     public List<String> getSinCoincidencia() { return sinCoincidencia; }
     public List<String> getSinVerificar() { return sinVerificar; }
 
+    /**
+     * Ficha de un alimento del catálogo: nombre, grupo SMAE, medida casera y, si está excluido, el motivo.
+     */
     public static final class Ficha implements Serializable {
 
         private static final long serialVersionUID = 1L;

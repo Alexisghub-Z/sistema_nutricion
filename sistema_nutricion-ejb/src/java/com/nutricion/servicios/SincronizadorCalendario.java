@@ -42,22 +42,30 @@ import javax.ejb.TransactionAttributeType;
 public class SincronizadorCalendario {
 
     private static final Logger LOG = Logger.getLogger(SincronizadorCalendario.class.getName());
+    // Ventana de sincronización: solo se miran los próximos 90 días (suficiente para reservar, y limita el volumen).
     private static final int DIAS_SINCRONIZADOS = 90;
 
+    // Fachada transaccional de vínculos y bloqueos (aquí no hay transacción; cada llamada a la fachada abre la suya).
     @EJB
     private CalendarioGoogleFacade calendario;
 
     @EJB
     private CitaFacade citas;
 
+    /** Guarda el token (ya cifrado) del consultorio tras el retorno de OAuth. */
     public void vincular(Consultorio consultorio, String tokenCifrado) {
         calendario.vincular(consultorio, tokenCifrado);
     }
 
+    /** Quita el token del consultorio y sus bloqueos: deja de sincronizarse. */
     public void desvincular(Consultorio consultorio) {
         calendario.desvincular(consultorio);
     }
 
+    /**
+     * Tarea programada: el contenedor EJB la ejecuta cada 5 minutos. persistent = false significa que si el
+     * servidor estuvo apagado no se recuperan ejecuciones atrasadas (no hace falta: la siguiente sincroniza todo).
+     */
     @Schedule(hour = "*", minute = "*/5", persistent = false)
     public void sincronizar() {
         // Sin credenciales válidas (ver ConfiguracionGoogle.cargar) la integración queda apagada, sin errores.
@@ -84,6 +92,8 @@ public class SincronizadorCalendario {
         }
     }
 
+    // Sincroniza un vínculo aislando los fallos: si Google falla para un consultorio, se registra una advertencia
+    // (solo ids y tipo de error, sin datos sensibles), se marca el error en el vínculo y los demás consultorios continúan.
     private void sincronizarVinculo(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config) {
         boolean correcto = false;
         String cuenta = "";
@@ -98,6 +108,10 @@ public class SincronizadorCalendario {
         calendario.registrarResultado(vinculo, correcto, cuenta);
     }
 
+    /**
+     * Lógica de la sincronización de un consultorio (visibilidad de paquete para poder probarla con un
+     * cliente de Google falso). Pasos: 1) leer Google, 2) publicar citas, 3) borrar eventos huérfanos.
+     */
     void sincronizar(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config,
             GoogleCalendarClient google, Instant desde) {
         Consultorio consultorio = vinculo.getConsultorio();
@@ -118,6 +132,8 @@ public class SincronizadorCalendario {
             }
         }
 
+        // Reemplaza los bloqueos guardados por los recién leídos. Devuelve false si mientras tanto el nutriólogo
+        // desvinculó la cuenta (o cambió el token): en ese caso se aborta para no republicar con datos viejos.
         if (!calendario.guardarBloqueos(vinculo, bloqueos)) {
             return;
         }
@@ -127,16 +143,20 @@ public class SincronizadorCalendario {
                     && cita.getEstado() != EstadoCita.APARTADA) {
                 continue;
             }
+            // El id del evento = "nv" + marca + "v" + id de cita + "v" + versión (en hexadecimal; Google exige
+            // ids con caracteres 0-9 y a-v). 'prefijo' identifica la cita; al cambiar la versión cambia el id.
             String prefijo = prefijoConsultorio + Long.toHexString(cita.getId()) + "v";
             String id = prefijo + Long.toHexString(cita.getVersion() == null ? 0 : cita.getVersion());
             GoogleCalendarClient.Evento existente = propios.stream().filter(ev -> ev.id.startsWith(prefijo))
                     .findFirst().orElse(null);
             google.publicar(token, id, marca, cita.getFechaHora().toInstant(),
                     Fechas.sumarMinutos(cita.getFechaHora(), cita.getDuracionMinutos()).toInstant(), existente);
+            // Lo ya tratado sale de 'propios'; lo que sobre al final es obsoleto.
             propios.remove(existente);
         }
         // 3) Lo que quedó en 'propios' ya no corresponde a una cita activa (cancelada/reagendada): se borra de Google.
         for (GoogleCalendarClient.Evento obsoleto : propios) {
+            // Los eventos pasados se dejan como historial; solo se borran los futuros.
             if (!obsoleto.inicio.isBefore(desde)) {
                 google.cancelar(token, obsoleto.id);
             }

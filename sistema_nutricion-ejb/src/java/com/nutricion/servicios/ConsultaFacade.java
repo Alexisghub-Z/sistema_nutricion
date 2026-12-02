@@ -20,6 +20,10 @@ import javax.persistence.PersistenceContext;
 import javax.persistence.TypedQuery;
 
 @Stateless
+/**
+ * Fachada EJB de las consultas (mediciones antropométricas y cobro de cada visita). Valida rangos clínicos, que la consulta pertenezca al
+ * consultorio, el cierre en solo lectura y la sincronización con Pagos. @Stateless: cada método público corre en una transacción del contenedor.
+ */
 public class ConsultaFacade extends AbstractFacade<Consulta> {
 
     @PersistenceContext(unitName = "NutricionPU")
@@ -47,6 +51,10 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return em.createNamedQuery("Consulta.porPacienteAsc", Consulta.class).setParameter("paciente", p).getResultList();
     }
 
+    /**
+     * Mediciones que puede ver el paciente en su portal: solo de consultas cerradas o de citas completadas y con peso registrado.
+     * Los borradores abiertos no se muestran.
+     */
     public List<Consulta> medicionesParaPortal(Paciente paciente) {
         return em.createQuery("SELECT c FROM Consulta c LEFT JOIN c.cita cita "
                 + "WHERE c.paciente = :paciente AND (c.cerrada = true OR cita.estado = :completada) "
@@ -55,6 +63,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getResultList();
     }
 
+    /**
+     * Una consulta por id solo si pertenece al paciente indicado; si no, null (evita ver consultas ajenas cambiando el id).
+     */
     public Consulta detalle(Long id, Paciente paciente) {
         return em.createQuery("SELECT c FROM Consulta c WHERE c.id = :id AND c.paciente = :paciente", Consulta.class)
                 .setParameter("id", id).setParameter("paciente", paciente)
@@ -67,6 +78,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         if (desde != null) {
             jpql.append(" AND c.fecha >= :desde");
         }
+        // Rango [desde, hasta + 1 día): así se incluye completo el día final elegido.
         if (hasta != null) {
             jpql.append(" AND c.fecha < :hasta");
         }
@@ -82,6 +94,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return q.getResultList();
     }
 
+    /**
+     * Las últimas consultas del consultorio (para el panel).
+     */
     public List<Consulta> recientes(int max, Consultorio c) {
         return em.createQuery("SELECT c FROM Consulta c WHERE c.paciente.consultorio = :consultorio ORDER BY c.fecha DESC",
                 Consulta.class)
@@ -92,6 +107,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
 
     /** Registra o edita la consulta, con opción de cerrarla en solo lectura. */
     public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio) {
+        // validar() revisa pertenencia, estado y rangos; devuelve la versión guardada (bloqueada) si se está editando.
         Consulta existente = validar(c, consultorio);
         if (existente != null && tienePago(existente) && c.getFechaPago() == null) {
             // El cobro se liquidó en Pagos mientras el expediente seguía abierto: se conserva ese registro.
@@ -100,15 +116,18 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             c.setMontoConsulta(existente.getMontoConsulta());
             c.setFechaPago(existente.getFechaPago());
         }
+        // Regla de negocio: no se puede cerrar una consulta sin su cobro registrado como pagado.
         if (cerrar && !tienePago(c)) {
             throw new ReglaNegocioException("Para cerrar la consulta registra su cobro: captura el monto y marca "
                     + "el estado de pago como Pagado.");
         }
+        // La fecha de pago se fija una sola vez (se conserva la original si ya estaba pagada).
         if (tienePago(c)) {
             c.setFechaPago(existente != null && tienePago(existente) ? existente.getFechaPago() : new Date());
         } else {
             c.setFechaPago(null);
         }
+        // Cerrar la consulta la deja en solo lectura y registra la fecha de cierre.
         if (cerrar) {
             c.setCerrada(true);
             if (c.getFechaCierre() == null) {
@@ -124,6 +143,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         }
         // El identificador de la consulta nueva se asigna al escribirla.
         em.flush();
+        // Mantiene el registro de Pagos alineado con el estado de pago de la consulta.
         pagoFacade.sincronizar(guardada);
         if (guardada.getCita() != null) {
             Cita cita = em.find(Cita.class, guardada.getCita().getId());
@@ -137,6 +157,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return guardada;
     }
 
+    /**
+     * Número de consultas del mes en curso del consultorio (rango [inicio del mes, inicio del mes siguiente)).
+     */
     public long consultasDelMes(Consultorio c) {
         Date hoy = new Date();
         return em.createQuery(
@@ -148,6 +171,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getSingleResult();
     }
 
+    /**
+     * Ingresos del mes en curso, calculados desde los pagos registrados.
+     */
     public BigDecimal ingresosDelMes(Consultorio c) {
         Date hoy = new Date();
         return ingresosEntre(c, Fechas.inicioDelMes(hoy), Fechas.inicioMesSiguiente(hoy));
@@ -158,6 +184,9 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return pagoFacade.ingresosEntre(c, desde, hasta);
     }
 
+    /**
+     * Pacientes distintos con al menos una consulta concluida (cerrada o de cita completada) en los últimos {@code dias} días.
+     */
     public long contarPacientesActivos(Consultorio consultorio, Date ahora, int dias) {
         return em.createQuery("SELECT COUNT(DISTINCT c.paciente.id) FROM Consulta c LEFT JOIN c.cita cita "
                 + "WHERE c.paciente.consultorio = :consultorio AND (c.cerrada = true OR cita.estado = :completada) "
@@ -169,6 +198,10 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getSingleResult();
     }
 
+    /**
+     * Consultas con cobro pendiente (monto mayor a 0 y no pagado), con filtros opcionales por nombre del paciente y rango de fechas.
+     * La JPQL se arma con parámetros (nunca concatenando el texto del usuario), lo que evita inyección SQL.
+     */
     public List<PagoPendiente> pagosPendientes(Consultorio consultorio, String paciente, Date desde, Date hasta) {
         Date inicio = desde == null ? null : Fechas.inicioDelDia(desde);
         Date fin = hasta == null ? null : Fechas.inicioDelDia(hasta);
@@ -190,6 +223,10 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return consulta.getResultList();
     }
 
+    /**
+     * Marca como pagada una consulta del consultorio con el método indicado. Usa bloqueo pesimista para que dos usuarios no la liquiden a la vez.
+     * @return true si se liquidó ahora; false si ya estaba pagada (operación idempotente).
+     */
     public boolean liquidarPago(Long id, Consultorio consultorio, MetodoPago metodo) {
         if (id == null || consultorio == null || metodo == null) {
             throw new ReglaNegocioException("Selecciona un pago y su método de cobro.");
@@ -210,11 +247,19 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return true;
     }
 
+    /**
+     * Hay pago válido si el estado es PAGADO y el monto es mayor que cero.
+     */
     private boolean tienePago(Consulta consulta) {
         return consulta.getEstadoPago() == EstadoPago.PAGADO && consulta.getMontoConsulta() != null
                 && consulta.getMontoConsulta().signum() > 0;
     }
 
+    /**
+     * Validaciones del servidor antes de guardar: paciente del mismo consultorio, consulta existente no cerrada, cita del mismo paciente y en estado
+     * atendible sin otra consulta, fecha no futura, rangos fisiológicos razonables de cada medición y monto con máximo dos decimales.
+     * @return la consulta guardada previamente (bloqueada para escritura) o null si es nueva.
+     */
     private Consulta validar(Consulta c, Consultorio consultorio) {
         Paciente paciente = c == null || c.getPaciente() == null || c.getPaciente().getId() == null
                 ? null : em.find(Paciente.class, c.getPaciente().getId());
@@ -247,6 +292,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         if (c.getFecha() != null && c.getFecha().after(new Date())) {
             throw new ReglaNegocioException("La fecha de la consulta no puede ser futura.");
         }
+        // Rangos plausibles para detectar errores de captura (por ejemplo talla en cm en lugar de metros).
         if (fueraDeRango(c.getPeso(), 2, 400)) {
             throw new ReglaNegocioException("El peso debe estar entre 2 y 400 kg.");
         }
@@ -290,6 +336,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 || estado == EstadoCita.COMPLETADA;
     }
 
+    // Un valor vacío se permite (campo opcional); si viene, debe ser finito y estar dentro del rango.
     private boolean fueraDeRango(Double valor, double minimo, double maximo) {
         return valor != null && (!Double.isFinite(valor) || valor < minimo || valor > maximo);
     }

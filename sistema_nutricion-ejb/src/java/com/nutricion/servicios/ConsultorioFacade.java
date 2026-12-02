@@ -14,6 +14,8 @@ import javax.persistence.PersistenceContext;
 
 /** Fachada de gestión de consultorios (multiconsultorio / HU-01). */
 @Stateless
+// EJB @Stateless: cada método público corre en una transacción; si registrar() falla al crear el administrador,
+// también se revierte la creación del consultorio.
 public class ConsultorioFacade extends AbstractFacade<Consultorio> {
 
     @PersistenceContext(unitName = "NutricionPU")
@@ -31,15 +33,18 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         return em;
     }
 
+    /** Todos los consultorios. */
     public List<Consultorio> todos() {
         return em.createNamedQuery("Consultorio.todos", Consultorio.class).getResultList();
     }
 
+    /** Consultorios activos ordenados por nombre; son los que se ofrecen en el portal público. */
     public List<Consultorio> activos() {
         return em.createQuery("SELECT c FROM Consultorio c WHERE c.activo = true ORDER BY c.nombre", Consultorio.class)
                 .getResultList();
     }
 
+    /** Busca un consultorio por su identificador de URL (slug), en minúsculas. */
     public Consultorio porSlug(String slug) {
         if (slug == null || slug.trim().isEmpty()) {
             return null;
@@ -50,6 +55,7 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         return r.isEmpty() ? null : r.get(0);
     }
 
+    /** Total de consultorios. */
     public long contar() {
         return em.createNamedQuery("Consultorio.contar", Long.class).getSingleResult();
     }
@@ -72,6 +78,7 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         return c;
     }
 
+    /** Alta de un consultorio nuevo junto con su primer usuario administrador, en una sola transacción. */
     public Consultorio registrar(Consultorio nuevo, Usuario administrador, String password) {
         if (nuevo.getId() != null) {
             throw new ReglaNegocioException("Selecciona un consultorio nuevo.");
@@ -81,6 +88,7 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         return guardado;
     }
 
+    /** Valida y guarda un consultorio (nombre, slug único, correo, teléfono y dirección). */
     public Consultorio guardar(Consultorio c) {
         if (c == null) {
             throw new ReglaNegocioException("Indica los datos del consultorio.");
@@ -91,6 +99,7 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         }
         c.setNombre(nombre);
 
+        // Si no se dio slug, se genera a partir del nombre; debe ser único porque forma parte de la URL pública.
         String slug = normalizarSlug(c.getSlug() == null || c.getSlug().trim().isEmpty() ? nombre : c.getSlug());
         if (slug.length() < 2 || slug.length() > 60) {
             throw new ReglaNegocioException("El identificador (slug) debe tener entre 2 y 60 caracteres.");
@@ -126,6 +135,7 @@ public class ConsultorioFacade extends AbstractFacade<Consultorio> {
         return em.merge(c);
     }
 
+    /** Quita acentos, pasa a minúsculas y deja solo letras, números y guiones ("Clínica Sur" pasa a "clinica-sur"). */
     private String normalizarSlug(String texto) {
         String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");

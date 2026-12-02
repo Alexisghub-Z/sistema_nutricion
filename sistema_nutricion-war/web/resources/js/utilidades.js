@@ -1,4 +1,5 @@
 /* Utilidades de interfaz compartidas por las vistas del panel. */
+// Espacio de nombres global NutriVida para no contaminar window con funciones sueltas.
 var NutriVida = window.NutriVida || {};
 
 /**
@@ -10,6 +11,7 @@ NutriVida.copiar = function (boton) {
     var original = boton.getAttribute('data-original') || boton.textContent;
     boton.setAttribute('data-original', original);
 
+    // Cambia el texto del botón a Copiado o al error y lo restaura después de 1.8 s.
     function confirmar(exito) {
         boton.textContent = exito ? 'Copiado' : 'No se pudo copiar';
         boton.classList.toggle('copiado', exito);
@@ -20,6 +22,7 @@ NutriVida.copiar = function (boton) {
         }, 1800);
     }
 
+    // Plan B para navegadores sin API de portapapeles: selecciona un textarea invisible y usa execCommand('copy').
     function alternativa() {
         var area = document.createElement('textarea');
         area.value = texto;
@@ -35,6 +38,7 @@ NutriVida.copiar = function (boton) {
         confirmar(exito);
     }
 
+    // La API moderna solo funciona en contexto seguro (HTTPS o localhost); si falla, se usa la alternativa.
     if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(texto).then(function () { confirmar(true); }, alternativa);
     } else {

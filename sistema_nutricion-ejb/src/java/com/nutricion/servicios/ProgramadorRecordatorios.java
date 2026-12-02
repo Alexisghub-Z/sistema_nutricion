@@ -8,6 +8,11 @@ import javax.ejb.Singleton;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 
+/**
+ * Tarea periódica del servidor (temporizador EJB). Un @Singleton garantiza una sola instancia, así que el
+ * trabajo no se ejecuta duplicado. NOT_SUPPORTED: este método no abre transacción; cada llamada a las
+ * fachadas abre la suya, de modo que el fallo de un consultorio no revierte lo hecho en los demás.
+ */
 @Singleton
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class ProgramadorRecordatorios {
@@ -23,7 +28,12 @@ public class ProgramadorRecordatorios {
     @EJB
     private CitaFacade citas;
 
-    /** Cada minuto publica los recordatorios y libera las citas apartadas cuyo plazo venció. */
+    /**
+     * Cada minuto publica los recordatorios y libera las citas apartadas cuyo plazo venció.
+     * persistent = false: si el servidor estuvo apagado no se recuperan ejecuciones perdidas (la siguiente
+     * pasada ya recalcula todo). Cada tarea va en su propio try/catch para que un error no impida la otra
+     * ni detenga el recorrido por los demás consultorios; el log solo lleva el id y el tipo de error.
+     */
     @Schedule(hour = "*", minute = "*", persistent = false, info = "recordatorios-consulta")
     public void publicar() {
         for (Consultorio consultorio : consultorios.activos()) {

@@ -6,9 +6,14 @@ import java.math.BigDecimal;
 import java.util.Date;
 import javax.persistence.*;
 
+/**
+ * Consulta clínica de un paciente: antropometría, nota clínica en siete apartados (HU-10), datos de
+ * pago y cierre. Al cerrarla queda en solo lectura. El IMC se calcula automáticamente.
+ */
 @Entity
 @Table(name = "consultas")
 @NamedQueries({
+    // Consultas con nombre (JPQL): se validan al arrancar y los servicios las invocan por su nombre.
     @NamedQuery(name = "Consulta.porPaciente", query = "SELECT c FROM Consulta c WHERE c.paciente = :paciente ORDER BY c.fecha DESC, c.id DESC"),
     @NamedQuery(name = "Consulta.porPacienteAsc", query = "SELECT c FROM Consulta c WHERE c.paciente = :paciente ORDER BY c.fecha"),
     @NamedQuery(name = "Consulta.recientes", query = "SELECT c FROM Consulta c ORDER BY c.fecha DESC"),
@@ -19,19 +24,24 @@ public class Consulta implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    // Llave primaria autoincremental: la genera MySQL al insertar (estrategia IDENTITY).
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Paciente atendido (obligatorio).
     @ManyToOne(optional = false)
     @JoinColumn(name = "paciente_id", nullable = false)
     private Paciente paciente;
 
     /** Opcional: las consultas históricas pueden no tener cita. */
+    // Dueño de la relación 1 a 1 con la cita (la llave cita_id está en esta tabla). unique evita dos
+    // consultas para la misma cita.
     @OneToOne
     @JoinColumn(name = "cita_id", unique = true)
     private Cita cita;
 
+    // Fecha y hora de la consulta; si no se captura, se asigna la actual en calcular().
     @Temporal(TemporalType.TIMESTAMP)
     @Column(nullable = false)
     private Date fecha;
@@ -41,6 +51,7 @@ public class Consulta implements Serializable {
 
     // ---- Antropometría ----
     /** kg */
+    // Los datos antropométricos son Double (admiten nulo) porque no siempre se miden todos.
     private Double peso;
     /** metros */
     private Double talla;
@@ -68,6 +79,7 @@ public class Consulta implements Serializable {
 
     // ---- Notas clínicas: 7 apartados independientes (HU-10) ----
     /** 2. Historia dietética */
+    // @Lob: texto largo sin el límite de un VARCHAR normal; se usa en las notas clínicas extensas.
     @Lob
     @Column(name = "historia_dietetica")
     private String historiaDietetica;
@@ -92,6 +104,8 @@ public class Consulta implements Serializable {
     private String monitoreo;
 
     // Campos heredados de la versión inicial (compatibilidad)
+    // Estos tres campos son de la versión inicial del sistema y se conservan para no perder datos
+    // antiguos.
     @Column(length = 2000)
     private String notas;
     @Column(length = 2000)
@@ -100,33 +114,43 @@ public class Consulta implements Serializable {
     private String plan;
 
     /** Si está cerrada, la consulta y su nota clínica quedan en solo lectura (HU-10). */
+    // Regla de negocio: una consulta cerrada ya no se puede editar (queda como registro clínico).
     @Column(nullable = false)
     private boolean cerrada = false;
 
+    // Momento en que se cerró la consulta.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_cierre")
     private Date fechaCierre;
 
+    // Fecha sugerida de la siguiente cita (solo fecha).
     @Temporal(TemporalType.DATE)
     @Column(name = "proxima_cita")
     private Date proximaCita;
 
     // ---- Pago ----
+    // Dinero: BigDecimal con 2 decimales (precision 10, scale 2). Nunca se usa double para dinero por
+    // errores de redondeo.
     @Column(name = "monto_consulta", precision = 10, scale = 2)
     private BigDecimal montoConsulta;
 
+    // Forma de pago; por omisión efectivo.
     @Enumerated(EnumType.STRING)
     @Column(name = "metodo_pago", length = 20)
     private MetodoPago metodoPago = MetodoPago.EFECTIVO;
 
+    // Para cerrar la consulta el cobro debe estar pagado (regla validada en el servicio).
     @Enumerated(EnumType.STRING)
     @Column(name = "estado_pago", nullable = false, length = 20)
     private EstadoPago estadoPago = EstadoPago.PENDIENTE;
 
+    // Momento en que se registró el pago.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_pago")
     private Date fechaPago;
 
+    // @PrePersist y @PreUpdate: se ejecuta antes de insertar y antes de actualizar. Asigna la fecha si
+    // falta y recalcula el IMC con peso y talla, de modo que nunca quede desactualizado.
     @PrePersist
     @PreUpdate
     void calcular() {
@@ -146,6 +170,7 @@ public class Consulta implements Serializable {
         return CalculosNutricion.indiceCinturaCadera(cintura, cadera);
     }
 
+    // Getters y setters simples: solo leen o asignan el campo correspondiente.
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Paciente getPaciente() { return paciente; }
@@ -210,6 +235,8 @@ public class Consulta implements Serializable {
     public Date getFechaPago() { return fechaPago; }
     public void setFechaPago(Date fechaPago) { this.fechaPago = fechaPago; }
 
+    // Igualdad por identidad de base de datos: dos objetos son el mismo registro si tienen el mismo id. Un
+    // objeto todavía no guardado (id nulo) nunca es igual a otro.
     @Override
     public int hashCode() { return id == null ? 0 : id.hashCode(); }
 

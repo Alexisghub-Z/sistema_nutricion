@@ -21,8 +21,16 @@ import javax.persistence.PersistenceContext;
 import javax.persistence.TypedQuery;
 
 @Stateless
+/**
+ * Fachada EJB del plan alimenticio: genera el borrador SMAE, calcula los términos prohibidos, aprueba y entrega el plan al portal.
+ * Es la frontera de seguridad del servidor: cada operación verifica que el usuario sea clínico y activo y que el paciente sea de su
+ * consultorio, y vuelve a validar el plan completo (GeneradorPlanes.validar) antes de aprobarlo o mostrarlo al paciente.
+ * @Stateless: cada método público corre en una transacción gestionada por el contenedor (REQUIRED por defecto).
+ */
 public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
 
+    // REFRESCAR: pista JPA para leer siempre de la base y no de la caché (las alergias o la meta pudieron cambiar).
+    // AMBITO: filtro común; solo planes aprobados del paciente indicado y dentro del consultorio del usuario.
     private static final String REFRESCAR = "javax.persistence.cache.storeMode";
     private static final String AMBITO = " WHERE a.tratamiento.paciente.id = :paciente"
             + " AND a.tratamiento.paciente.consultorio.id = :consultorio AND a.fechaAprobacion IS NOT NULL";
@@ -38,6 +46,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
     @Override
     protected EntityManager getEntityManager() { return em; }
 
+    /**
+     * Genera el borrador sin exclusiones adicionales.
+     */
     public PlanAlimenticio generar(Long pacienteId, Long usuarioId) {
         return generar(pacienteId, usuarioId, new LinkedHashSet<String>());
     }
@@ -50,6 +61,7 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
         PlanTratamiento tratamiento = tratamientoVigente(paciente, LockModeType.NONE);
+        // Permitidos = catálogo menos alergias del paciente menos lo excluido por ajuste; luego Java calcula los equivalentes.
         Set<Alimento> permitidos = EnumSet.noneOf(Alimento.class);
         permitidos.addAll(permitidos(paciente));
         for (String codigo : excluidos) {
@@ -83,18 +95,28 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return Platillos.bloqueados(terminos);
     }
 
+    /**
+     * Revisión para pantalla de qué alimentos del catálogo quedan excluidos por las restricciones del paciente.
+     */
     public RevisionCatalogoSmae revisarCatalogo(Long pacienteId, Long usuarioId) {
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
         return CatalogoSmae.revisar(paciente, alergiasRegistradas(paciente));
     }
 
+    /**
+     * Último plan aprobado del paciente (o null), con sus porciones y platillos ya cargados.
+     */
     public PlanAlimenticio ultimoAprobado(Long pacienteId, Long usuarioId) {
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
         return cargarPorciones(ultimo(paciente, false));
     }
 
+    /**
+     * Aprueba un borrador: exige la casilla de revisión, que los equivalentes cuadren, que la meta no haya cambiado y que todo se valide de nuevo.
+     * Es idempotente: si el mismo borrador (mismo folio) ya se aprobó, devuelve el existente en vez de duplicarlo.
+     */
     public PlanAlimenticio aprobar(Long pacienteId, Long usuarioId, PlanAlimenticio borrador, boolean revisado) {
         if (borrador == null || !revisado) {
             throw new ReglaNegocioException("Revisa el borrador y confirma la revisión antes de aprobar.");
@@ -105,10 +127,12 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
             throw new ReglaNegocioException("Los alimentos propuestos no cuadran con los equivalentes de cada tiempo. "
                     + "Pide un ajuste o genera otra dieta antes de aprobar.");
         }
+        // Bloqueos pesimistas: mientras se aprueba, nadie puede cambiar al paciente ni su tratamiento (evita aprobar con datos viejos o dos veces a la vez).
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.PESSIMISTIC_READ);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.PESSIMISTIC_WRITE);
         PlanTratamiento tratamiento = tratamientoVigente(paciente, LockModeType.PESSIMISTIC_WRITE);
         validarVigente(borrador, tratamiento, paciente);
+        // Si un doble clic o reenvío ya aprobó este mismo folio, no se crea otro plan.
         PlanAlimenticio anterior = primero(consultaPlanes(paciente, " AND a.folioBorrador = :folio")
                 .setParameter("folio", borrador.getFolioBorrador()));
         if (anterior != null) {
@@ -119,6 +143,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return borrador;
     }
 
+    /**
+     * Entrega al portal del paciente el último plan aprobado. Antes de marcar la entrega se revalida contra la meta y las alergias vigentes.
+     */
     public PlanAlimenticio entregar(Long pacienteId, Long usuarioId, Long planId) {
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.PESSIMISTIC_READ);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.PESSIMISTIC_WRITE);
@@ -126,6 +153,7 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         if (plan == null || !plan.getId().equals(planId)) {
             throw new ReglaNegocioException("Aprueba el borrador vigente antes de entregarlo al portal.");
         }
+        // Si ya estaba entregado no se repite; solo la primera entrega valida y registra la fecha.
         if (plan.getFechaEntrega() == null) {
             validarVigente(plan, tratamientoVigente(paciente, LockModeType.PESSIMISTIC_WRITE), paciente);
             plan.entregar();
@@ -133,6 +161,10 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return cargarPorciones(plan);
     }
 
+    /**
+     * Plan entregado que ve el paciente en el portal con su código de acceso. Si el plan ya no pasa las validaciones
+     * (por ejemplo, se registró una alergia nueva), devuelve null para no mostrar una dieta insegura.
+     */
     public PlanAlimenticio entregadoParaCodigo(String codigo) {
         Paciente paciente = pacienteFacade.porCodigoAcceso(codigo);
         if (paciente == null || paciente.getConsultorio() == null) {
@@ -157,6 +189,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return plan;
     }
 
+    /**
+     * Revalidación completa: el plan debe corresponder al tratamiento vigente, sus sumas deben cuadrar y ningún texto puede nombrar algo restringido.
+     */
     private void validarVigente(PlanAlimenticio plan, PlanTratamiento tratamiento, Paciente paciente) {
         if (tratamiento == null || !plan.coincideCon(tratamiento)) {
             throw new ReglaNegocioException("La meta o los macros guardados cambiaron. Genera otro borrador con el cálculo vigente.");
@@ -170,6 +205,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         }
     }
 
+    /**
+     * Comprueba que el usuario exista, esté activo, tenga consultorio y sea ADMIN o NUTRIOLOGO (control de acceso en el servidor).
+     */
     private Usuario usuarioClinico(Long id, LockModeType bloqueo) {
         Usuario usuario = id == null ? null : em.find(Usuario.class, id, bloqueo);
         if (usuario != null) {
@@ -182,6 +220,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return usuario;
     }
 
+    /**
+     * Carga el paciente solo si pertenece al consultorio del usuario (aislamiento entre consultorios).
+     */
     private Paciente expediente(Long id, Usuario usuario, LockModeType bloqueo) {
         Paciente paciente = primero(em.createQuery("SELECT p FROM Paciente p WHERE p.id = :id"
                         + " AND p.consultorio = :consultorio", Paciente.class)
@@ -193,6 +234,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return paciente;
     }
 
+    /**
+     * Tratamiento vigente = el más reciente del paciente (cada guardado crea uno nuevo en el historial).
+     */
     private PlanTratamiento tratamientoVigente(Paciente paciente, LockModeType bloqueo) {
         return primero(em.createQuery("SELECT t FROM PlanTratamiento t WHERE t.paciente = :paciente"
                         + " AND t.paciente.consultorio.id = :consultorio ORDER BY t.fecha DESC, t.id DESC", PlanTratamiento.class)
@@ -211,6 +255,9 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
                 .setHint(REFRESCAR, CacheStoreMode.REFRESH).getResultList();
     }
 
+    /**
+     * Último plan aprobado del paciente; si entregado es true, el último ya entregado al portal.
+     */
     private PlanAlimenticio ultimo(Paciente paciente, boolean entregado) {
         String orden = entregado ? " AND a.fechaEntrega IS NOT NULL ORDER BY a.fechaEntrega DESC, a.id DESC"
                 : " ORDER BY a.id DESC";
@@ -223,11 +270,17 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
                 .setHint(REFRESCAR, CacheStoreMode.REFRESH);
     }
 
+    /**
+     * Primer resultado de la consulta o null (evita la excepción de getSingleResult cuando no hay filas).
+     */
     private static <T> T primero(TypedQuery<T> query) {
         List<T> resultados = query.setMaxResults(1).getResultList();
         return resultados.isEmpty() ? null : resultados.get(0);
     }
 
+    /**
+     * Fuerza la carga de las colecciones perezosas (LAZY) dentro de la transacción, para que la vista JSF pueda mostrarlas después.
+     */
     private PlanAlimenticio cargarPorciones(PlanAlimenticio plan) {
         if (plan != null) {
             plan.getPorciones().size();

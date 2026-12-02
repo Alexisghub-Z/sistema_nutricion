@@ -7,9 +7,15 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Portal del paciente (HU-42 a HU-44): vista pública de solo lectura. El paciente entra con un código único, sin cuenta. Todo el estado vive en portalPacienteBean.
+    </ui:remove>
     <ui:define name="titulo">Portal del paciente · NutriVida</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Estilos de impresión: al imprimir el resumen se ocultan menú, mensajes y botones, y las tarjetas se compactan para ocupar menos hojas.
+        </ui:remove>
         <style>
             @media print {
                 @page { margin: 12mm; }
@@ -29,7 +35,13 @@
                 #frmPortal .graficas-grid > div { break-inside: avoid; }
             }
         </style>
+        <ui:remove>
+            Formulario único del portal. Muestra el acceso por código o la vista del paciente según portalPacienteBean.paciente.
+        </ui:remove>
         <h:form id="frmPortal">
+            <ui:remove>
+                Bloque 1: pantalla de acceso. Solo se muestra mientras no haya paciente identificado en el bean.
+            </ui:remove>
             <!-- Acceso con código único (HU-42) -->
             <h:panelGroup rendered="#{portalPacienteBean.paciente == null}" layout="block" styleClass="acceso">
                 <div class="tarjeta tarjeta-acceso">
@@ -45,6 +57,9 @@
                                      requiredMessage="Escribe tu código de acceso." maxlength="12"
                                      placeholder="Ej. AB3K9P2M" />
                     </div>
+                    <ui:remove>
+                        Botón Entrar: ajax a portalPacienteBean.ingresar, que valida el código; refresca el formulario y el growl global.
+                    </ui:remove>
                     <p:commandButton value="Entrar al portal" action="#{portalPacienteBean.ingresar}"
                                      update="@form :growl" icon="ui-icon-unlocked" styleClass="btn-primario btn-bloque" />
                     <p class="texto-ayuda" style="text-align:center; margin-top:16px;">
@@ -53,6 +68,9 @@
                 </div>
             </h:panelGroup>
 
+            <ui:remove>
+                Bloque 2: vista del paciente identificado. Se muestra solo cuando portalPacienteBean.paciente no es nulo.
+            </ui:remove>
             <!-- Vista de solo lectura del paciente (HU-43, HU-44) -->
             <h:panelGroup rendered="#{portalPacienteBean.paciente != null}">
                 <div class="tarjeta perfil-cabecera">
@@ -68,6 +86,9 @@
                         </div>
                     </div>
                     <div class="portal-acciones" style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <ui:remove>
+                            Acciones de la cabecera: Actualizar (relee datos del bean; el script actualizar-al-volver.js lo dispara al volver a la pestaña), Imprimir (window.print en el cliente) y Cerrar portal (salir).
+                        </ui:remove>
                         <p:commandButton value="Actualizar portal" action="#{portalPacienteBean.actualizar}"
                                          process="@this" update="@form :growl" icon="ui-icon-refresh"
                                          styleClass="btn-secundario js-actualizar-al-volver" />
@@ -78,6 +99,9 @@
                     </div>
                 </div>
 
+                <ui:remove>
+                    Tarjeta Próxima cita: muestra la siguiente cita o un enlace para consultar horarios en el consultorio del paciente (parámetro c = slug).
+                </ui:remove>
                 <section class="tarjeta">
                     <h2>Próxima cita</h2>
                     <h:panelGroup rendered="#{portalPacienteBean.siguienteCita == null}" layout="block">
@@ -87,6 +111,9 @@
                         </h:link>
                     </h:panelGroup>
                     <h:panelGroup rendered="#{portalPacienteBean.siguienteCita != null}" layout="block">
+                        <ui:remove>
+                            Alias ci para la cita siguiente, para no repetir la expresión larga del bean.
+                        </ui:remove>
                         <ui:param name="ci" value="#{portalPacienteBean.siguienteCita}" />
                         <div class="comparativo-grid cita-resumen">
                             <div class="comparativo-card">
@@ -108,6 +135,9 @@
                             </div>
                         </div>
                         <div class="acciones-form portal-acciones">
+                            <ui:remove>
+                                Confirmar solo aparece con la cita PENDIENTE; Cancelar pide confirmación en el navegador antes de enviar. Ambos llaman a actualizarCita con el nuevo estado.
+                            </ui:remove>
                             <p:commandButton value="Confirmar cita" action="#{portalPacienteBean.actualizarCita('CONFIRMADA')}"
                                              rendered="#{ci.estado.name() eq 'PENDIENTE'}"
                                              process="@this" update="@form :growl" styleClass="btn-primario" />
@@ -118,6 +148,9 @@
                     </h:panelGroup>
                 </section>
 
+                <ui:remove>
+                    Plan alimenticio entregado (si existe): reutiliza el fragmento resumen-plan-alimenticio.xhtml pasándole plan y tiempos por ui:param.
+                </ui:remove>
                 <h:panelGroup id="planEntregado" rendered="#{portalPacienteBean.planAlimenticio != null}"
                               layout="block" styleClass="tarjeta">
                     <h2>Tu plan alimenticio</h2>
@@ -128,6 +161,9 @@
                     </ui:include>
                 </h:panelGroup>
 
+                <ui:remove>
+                    Indicadores de la última consulta cerrada (peso, IMC, grasa y cintura); los valores opcionales muestran un guion si faltan.
+                </ui:remove>
                 <!-- Últimas mediciones (HU-43) -->
                 <h:panelGroup rendered="#{portalPacienteBean.ultimaConsulta != null}" layout="block" styleClass="indicadores">
                     <div class="indicador">
@@ -152,6 +188,9 @@
                     </div>
                 </h:panelGroup>
 
+                <ui:remove>
+                    Gráficas de línea de PrimeFaces (p:chart) con peso e IMC. Los widgetVar se usan en el script de abajo para redibujarlas.
+                </ui:remove>
                 <!-- Gráficas de evolución -->
                 <h:panelGroup rendered="#{not empty portalPacienteBean.consultas}" layout="block" styleClass="tarjeta">
                     <h2>Tu evolución</h2>
@@ -168,6 +207,9 @@
                 </h:panelGroup>
             </h:panelGroup>
         </h:form>
+        <ui:remove>
+            Scripts al final del cuerpo: actualizar-al-volver.js y una función que vuelve a dibujar las gráficas al cambiar el tamaño de la ventana o al imprimir.
+        </ui:remove>
         <h:outputScript name="js/actualizar-al-volver.js" target="body" />
         <h:outputScript target="body">
             function ajustarGraficasPortal() {

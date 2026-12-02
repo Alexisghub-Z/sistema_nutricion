@@ -7,10 +7,19 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Consulta pública de una cita con el código recibido al agendar (sin cuenta). Estado en miCitaBean.
+    </ui:remove>
     <ui:define name="titulo">Mi cita · NutriVida</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Formulario único con dos estados: búsqueda por código y detalle de la cita encontrada.
+        </ui:remove>
         <h:form id="frmMiCita">
+            <ui:remove>
+                Estado 1: pantalla de búsqueda; visible mientras miCitaBean.cita sea nulo. El botón llama a miCitaBean.buscar por ajax.
+            </ui:remove>
             <!-- Búsqueda por código de cita -->
             <h:panelGroup rendered="#{miCitaBean.cita == null}" layout="block" styleClass="acceso">
                 <div class="tarjeta tarjeta-acceso">
@@ -36,8 +45,14 @@
                 </div>
             </h:panelGroup>
 
+            <ui:remove>
+                Estado 2: detalle de la cita encontrada. ci es un alias de miCitaBean.cita.
+            </ui:remove>
             <!-- Detalle de la cita encontrada -->
             <h:panelGroup rendered="#{miCitaBean.cita != null}" layout="block">
+                <ui:remove>
+                    Alias para acortar las expresiones de la cita.
+                </ui:remove>
                 <ui:param name="ci" value="#{miCitaBean.cita}" />
                 <section class="tarjeta">
                     <p:messages id="msgsDetalle" closable="true" />
@@ -64,11 +79,17 @@
                         </div>
                         <div class="comparativo-card">
                             <span class="comparativo-etiqueta">Estado</span>
+                            <ui:remove>
+                                Insignia de estado con color según el estado: verde confirmada o completada, rojo cancelada o no asistió, ámbar el resto.
+                            </ui:remove>
                             <span class="badge #{ci.estado.name() eq 'CONFIRMADA' or ci.estado.name() eq 'COMPLETADA' ? 'badge-exito' : (ci.estado.name() eq 'CANCELADA' or ci.estado.name() eq 'NO_ASISTIO' ? 'badge-peligro' : 'badge-alerta')}">
                                 #{ci.estado.etiqueta}
                             </span>
                         </div>
                     </div>
+                    <ui:remove>
+                        Acciones: enlace a Google Calendar y cancelar solo si la cita es cancelable (miCitaBean.cancelable); Cancelar pide confirmación en el navegador; Consultar otro código reinicia el bean.
+                    </ui:remove>
                     <div class="acciones-form">
                         <h:panelGroup rendered="#{miCitaBean.cancelable}">
                             <a href="#{miCitaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-primario boton-google">📅 Agregar a mi Google Calendar</a>

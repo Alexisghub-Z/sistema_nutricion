@@ -34,6 +34,17 @@ import javax.ws.rs.client.Entity;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
+/**
+ * Envía la confirmación de una reserva al paciente, por correo (JavaMail) o por WhatsApp (plantilla
+ * aprobada de la API de WhatsApp Cloud de Meta). Las notificaciones son "mejor esfuerzo": si algo falla
+ * se devuelve false y se registra una advertencia, pero la cita ya guardada no se deshace.
+ *
+ * NOT_SUPPORTED: se llama después de guardar la cita y hace llamadas de red; no debe correr dentro de una
+ * transacción para no retener bloqueos de la base mientras se espera al servidor de correo o a Meta.
+ *
+ * La configuración (token, plantilla, idioma, versión de la API e id del número) se lee de propiedades
+ * del sistema del servidor con prefijo "nutricion.whatsapp."; nunca se escribe en el código.
+ */
 @Stateless
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class NotificacionService {
@@ -43,11 +54,13 @@ public class NotificacionService {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final String PREFIJO = "nutricion.whatsapp.";
 
+    /** true solo si están configurados todos los datos para mandar plantillas de WhatsApp. */
     public boolean whatsappDisponible() {
         return endpointWhatsapp() != null && !propiedad("token").isEmpty()
                 && !propiedad("plantilla").isEmpty() && !propiedad("idioma").isEmpty();
     }
 
+    /** Valida el teléfono en formato internacional E.164: signo +, lada de país sin cero inicial y 10 a 15 dígitos. */
     public boolean telefonoWhatsappValido(String telefono) {
         String normalizado = PacienteFacade.normalizarTelefono(telefono);
         return normalizado != null && normalizado.matches("\\+[1-9][0-9]{9,14}");
@@ -60,6 +73,7 @@ public class NotificacionService {
     public boolean enviarConfirmacion(Cita cita, boolean porWhatsapp) {
         Consultorio consultorio = cita.getPaciente().getConsultorio();
         String direccion = consultorio.getDireccion();
+        // Sin dirección del consultorio la confirmación quedaría incompleta: no se envía.
         if (direccion == null || direccion.trim().isEmpty()) {
             return false;
         }
@@ -72,6 +86,7 @@ public class NotificacionService {
                 if (!whatsappDisponible() || !telefonoWhatsappValido(cita.getPaciente().getTelefono())) {
                     return false;
                 }
+                // La API de Meta espera el número sin el signo "+", por eso se quita el primer carácter.
                 String numero = PacienteFacade.normalizarTelefono(cita.getPaciente().getTelefono()).substring(1);
                 JsonObject mensaje = crearWhatsapp(numero, propiedad("plantilla"), propiedad("idioma"),
                         dia, hora, ubicacion, cita.getCodigo());
@@ -82,14 +97,21 @@ public class NotificacionService {
             Transport.send(crearCorreo(sesion, cita.getPaciente().getEmail(), dia, hora, ubicacion, cita.getCodigo()));
             return true;
         } catch (NameNotFoundException e) {
+            // El servidor no tiene configurado el recurso de correo: simplemente no se notifica.
             return false;
         } catch (NamingException | MessagingException | RuntimeException e) {
+            // Solo se registran el id de la cita y el tipo de error; nada del paciente (correo, teléfono, nombre).
             LOG.log(Level.WARNING, "Falló la notificación de reserva para la cita {0} ({1}).",
                     new Object[]{cita.getId(), e.getClass().getSimpleName()});
             return false;
         }
     }
 
+    /**
+     * Arma el correo de confirmación (asunto y cuerpo en UTF-8 para conservar acentos). setFrom() sin argumento
+     * toma el remitente configurado en la sesión de correo del servidor. El segundo argumento true de
+     * InternetAddress activa la validación estricta de la dirección.
+     */
     static MimeMessage crearCorreo(Session sesion, String destinatario, String dia,
             String hora, String ubicacion, String codigo) throws MessagingException {
         MimeMessage mensaje = new MimeMessage(sesion);
@@ -103,6 +125,11 @@ public class NotificacionService {
         return mensaje;
     }
 
+    /**
+     * Arma el JSON de un mensaje de plantilla de WhatsApp. Meta solo permite iniciar una conversación con
+     * plantillas aprobadas; los cuatro parámetros (día, hora, ubicación y código) rellenan las variables
+     * del cuerpo de la plantilla en ese orden.
+     */
     static JsonObject crearWhatsapp(String numero, String plantilla, String idioma,
             String dia, String hora, String ubicacion, String codigo) {
         JsonArrayBuilder parametros = Json.createArrayBuilder();
@@ -121,6 +148,11 @@ public class NotificacionService {
                 .build();
     }
 
+    /**
+     * Envía el mensaje a la Graph API de Meta. Tiempos límite cortos y sin seguir redirecciones (el token
+     * no debe viajar a otro host). Se considera enviado solo si la respuesta es 2xx y trae el id del mensaje
+     * en "messages"; el cliente HTTP se cierra siempre en el finally.
+     */
     static boolean enviarWhatsapp(URI endpoint, String token, JsonObject mensaje) {
         Client cliente = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS)
                 .readTimeout(5, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
@@ -139,6 +171,8 @@ public class NotificacionService {
         }
     }
 
+    // Construye la URL de envío. Valida el formato de versión (p. ej. v20.0) y que el id del número sea numérico
+    // para evitar que una propiedad mal escrita forme una URL arbitraria; si no es válido devuelve null.
     private static URI endpointWhatsapp() {
         String version = propiedad("version");
         String numeroId = propiedad("numeroId");
@@ -148,6 +182,7 @@ public class NotificacionService {
         return URI.create("https://graph.facebook.com/" + version + "/" + numeroId + "/messages");
     }
 
+    // Lee una propiedad del sistema (definida en el servidor de aplicaciones, fuera del código); vacía si no existe.
     private static String propiedad(String nombre) {
         return System.getProperty(PREFIJO + nombre, "").trim();
     }

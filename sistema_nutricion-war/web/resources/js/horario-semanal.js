@@ -16,24 +16,32 @@
     var ALTO_PASO = 22;       // píxeles por fila
     var ESPERA_TACTIL = 320;  // ms para activar el arrastre con el dedo
     var TOLERANCIA = 8;       // px de movimiento que todavía se considera toque
+    // Icono X que se dibuja en el botón para quitar un bloque.
     var SVG_X = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
         '<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    // Estado compartido por la página: si hay cambios sin guardar y si el usuario ya pulsó Guardar
+    // (lo usa el aviso beforeunload del final).
     var hayCambiosGlobal = false;
     var guardando = false;
 
+    // Convierte "HH:mm" a minutos desde medianoche; devuelve -1 si el texto no es una hora válida (permite 24:00).
     function aMin(t) {
         var m = /^(\d{1,2}):(\d{2})$/.exec((t || '').trim());
         if (!m) { return -1; }
         var h = +m[1], mi = +m[2];
         return h > 24 || mi > 59 || (h === 24 && mi > 0) ? -1 : h * 60 + mi;
     }
+    // Convierte minutos a "HH:mm" con ceros a la izquierda.
     function aTexto(min) {
         var h = Math.floor(min / 60), m = min % 60;
         return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     }
+    // Redondea al múltiplo de PASO más cercano para que los bloques encajen en las filas de 30 min.
     function ajustar(min) { return Math.round(min / PASO) * PASO; }
     function limitar(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+    // Lee el texto del campo oculto (1=09:00-11:00,13:00-14:00;2=;...) y devuelve un objeto
+    // {1: [{ini, fin}], ..., 7: [...]}. Ignora días o bloques mal formados.
     function leer(texto) {
         var dias = {};
         for (var d = 1; d <= 7; d++) { dias[d] = []; }
@@ -49,6 +57,7 @@
         });
         return dias;
     }
+    // Operación inversa de leer: serializa los bloques al formato que entiende configAgendaBean.
     function escribir(dias) {
         var partes = [];
         for (var d = 1; d <= 7; d++) {
@@ -68,11 +77,14 @@
         });
         return res;
     }
+    // Texto legible para el total de horas de un día, por ejemplo "3 h 30 min".
     function duracionTexto(min) {
         var h = Math.floor(min / 60), m = min % 60;
         return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m ? m + ' min' : '') || '0 min';
     }
 
+    // Constructor del editor. raiz es el div.horario-semanal; de sus atributos data-* obtiene el id del campo oculto,
+    // el id del select de duración, la duración por defecto y lo que ya está guardado en el servidor.
     function Horario(raiz) {
         this.raiz = raiz;
         this.campo = document.getElementById(raiz.getAttribute('data-campo'));
@@ -87,11 +99,13 @@
         this.dibujar();
     }
 
+    // Duración de consulta vigente: la del select de la página (si cambió sin guardar) o la guardada.
     Horario.prototype.duracion = function () {
         var v = this.selectDuracion ? parseInt(this.selectDuracion.value, 10) : NaN;
         return v > 0 ? v : this.duracionBase;
     };
 
+    // Rango de horas visible: de 7:00 a 21:00 como mínimo, ampliado si algún bloque se sale de ese horario.
     Horario.prototype.rango = function () {
         var desde = 7 * 60, hasta = 21 * 60;
         for (var d = 1; d <= 7; d++) {
@@ -103,6 +117,8 @@
         return { desde: Math.max(0, desde), hasta: Math.min(24 * 60, hasta) };
     };
 
+    // Crea una sola vez la ayuda, la zona de estado (aria-live) y el contenedor de la rejilla, y registra
+    // los eventos por delegación en la rejilla, para que sigan funcionando cuando dibujar() reemplaza su HTML.
     Horario.prototype.construir = function () {
         var self = this;
         this.raiz.innerHTML =
@@ -140,6 +156,9 @@
         }
     };
 
+    // Vuelve a generar todo el HTML de la rejilla: esquina, encabezados de día con el total de horas,
+    // columna de horas y una columna por día con sus bloques posicionados en píxeles.
+    // Cada bloque muestra cuántos turnos de consulta caben y tiene asas para cambiar inicio y fin.
     Horario.prototype.dibujar = function () {
         var r = this.rango(), filas = (r.hasta - r.desde) / PASO, dur = this.duracion();
         this.desde = r.desde;
@@ -184,6 +203,7 @@
         }
     };
 
+    // Copia el estado al campo oculto que viaja al servidor y marca si hay cambios respecto a lo guardado.
     Horario.prototype.sincronizar = function () {
         var texto = escribir(this.dias);
         if (this.campo) { this.campo.value = texto; }
@@ -193,6 +213,7 @@
         this.estado.textContent = cambios ? 'Cambios sin guardar' : '';
     };
 
+    // Sustituye los bloques de un día (normalizados) y redibuja; foco indica qué bloque debe quedar enfocado.
     Horario.prototype.aplicar = function (dia, lista, foco) {
         this.dias[dia] = normalizar(lista);
         if (foco) {
@@ -210,6 +231,7 @@
         this.anunciar('Bloque quitado del ' + DIAS[dia - 1].toLowerCase() + '.');
     };
 
+    // Mensaje temporal para lectores de pantalla; a los 2.2 s vuelve a mostrar el estado de cambios.
     Horario.prototype.anunciar = function (texto) {
         var self = this;
         this.estado.textContent = texto;
@@ -218,11 +240,14 @@
     };
 
     /* ---------- Arrastre con puntero ---------- */
+    // Convierte la coordenada vertical del puntero en minutos del día dentro de la columna.
     Horario.prototype.minutoEn = function (columna, clientY) {
         var rect = columna.getBoundingClientRect();
         return this.desde + (clientY - rect.top) / ALTO_PASO * PASO;
     };
 
+    // Inicio de un arrastre. Decide el modo: crear (sobre espacio vacío), mover (sobre un bloque)
+    // o arriba/abajo (sobre un asa). Con ratón se activa al instante; con el dedo, tras ESPERA_TACTIL.
     Horario.prototype.alPresionar = function (e) {
         this.presionEnQuitar = e.target.closest('.hs-quitar');
         if (e.button > 0 || this.presionEnQuitar) { return; }
@@ -253,6 +278,7 @@
         }
     };
 
+    // Activa el arrastre: captura el puntero y crea la vista previa (o resalta el bloque que se mueve).
     Horario.prototype.activar = function (pointerId) {
         var a = this.arrastre;
         if (!a) { return; }
@@ -271,6 +297,7 @@
         if (navigator.vibrate && a.espera !== undefined) { navigator.vibrate(12); }
     };
 
+    // Coloca la vista previa en ini-fin y actualiza su etiqueta de horario mientras se arrastra.
     Horario.prototype.vistaPrevia = function (ini, fin) {
         var a = this.arrastre, el = a.vista || a.el;
         a.ini = ini;
@@ -286,6 +313,8 @@
         etiqueta.textContent = aTexto(ini) + '–' + aTexto(fin);
     };
 
+    // Durante el arrastre recalcula la vista previa según el modo. Si el dedo se mueve antes de activarse,
+    // se interpreta como desplazamiento de la página y se cancela.
     Horario.prototype.alMover = function (e) {
         var a = this.arrastre;
         if (!a || e.pointerId !== a.id) { return; }
@@ -314,6 +343,8 @@
         }
     };
 
+    // Fin del arrastre: confirma el bloque creado, movido o redimensionado. Un clic sin arrastrar crea un bloque
+    // del tamaño de una consulta.
     Horario.prototype.alSoltar = function (e) {
         var a = this.arrastre;
         if (!a || e.pointerId !== a.id) { return; }
@@ -353,6 +384,7 @@
         this.aplicar(a.dia, lista, { ini: a.ini, fin: a.fin });
     };
 
+    // El navegador canceló el puntero (por ejemplo, por un gesto del sistema): se descarta la vista previa.
     Horario.prototype.cancelar = function () {
         var a = this.arrastre;
         if (!a) { return; }
@@ -363,6 +395,8 @@
     };
 
     /* ---------- Teclado ---------- */
+    // Accesibilidad con teclado sobre un bloque enfocado: flechas mueven, Mayúsculas + flechas cambian el fin,
+    // Supr o Retroceso quitan el bloque.
     Horario.prototype.alTeclear = function (e) {
         var el = e.target.closest('.hs-bloque');
         if (!el || el.classList.contains('hs-vista')) { return; }
@@ -387,6 +421,8 @@
         this.aplicar(dia, lista, nuevo);
     };
 
+    // API pública que usa configuracion.xhtml: iniciarTodos() crea un editor por cada div.horario-semanal
+    // (se vuelve a llamar cuando el ajax redibuja el formulario) y marcarGuardado() evita el aviso al enviar.
     global.HorarioSemanal = {
         iniciarTodos: function () {
             var raices = document.querySelectorAll('.horario-semanal[data-campo]');
@@ -397,6 +433,7 @@
         marcarGuardado: function () { guardando = true; }
     };
 
+    // Si hay cambios sin guardar y no se está guardando, el navegador pide confirmación antes de salir.
     window.addEventListener('beforeunload', function (e) {
         if (hayCambiosGlobal && !guardando) {
             e.preventDefault();

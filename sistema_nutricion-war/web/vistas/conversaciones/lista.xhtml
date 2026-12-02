@@ -7,6 +7,9 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantillamenu.xhtml">
 
+    <ui:remove>
+        Bandeja de conversaciones de WhatsApp que el asistente derivó a una persona (conversacionesBean).
+    </ui:remove>
     <ui:define name="titulo">Conversaciones de WhatsApp</ui:define>
     <ui:define name="content">
         <div class="encabezado-pagina">
@@ -17,6 +20,9 @@
             </div>
         </div>
 
+        <ui:remove>
+            Tabla de conversaciones pendientes, ordenadas por tiempo de espera. Ver abre el historial en un diálogo; Atendida la quita de la lista tras confirmar.
+        </ui:remove>
         <h:form id="frmConversaciones">
             <div class="tarjeta">
                 <div class="acciones-form acciones-superior">
@@ -59,6 +65,9 @@
             </div>
         </h:form>
 
+        <ui:remove>
+            Diálogo con el historial de mensajes en burbujas: entrantes del paciente y salientes del asistente o del consultorio. dynamic carga el contenido al abrirlo.
+        </ui:remove>
         <p:dialog header="Conversación" widgetVar="dlgConversacion" modal="true" resizable="false" width="520" height="460" dynamic="true">
             <h:form id="frmDialogoConversacion">
                 <h:panelGroup rendered="#{conversacionesBean.abierta ne null}" layout="block">

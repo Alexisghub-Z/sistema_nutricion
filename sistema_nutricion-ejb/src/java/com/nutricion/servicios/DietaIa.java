@@ -43,9 +43,12 @@ import javax.json.JsonValue;
  */
 final class DietaIa {
 
+    // Tope de tokens de la respuesta y tiempo máximo de espera (segundos) de cada llamada a la IA.
     static final int MAX_TOKENS = 2500;
     static final int SEGUNDOS = 60;
     private static final int MAXIMO_ALIMENTOS_POR_TIEMPO = 12;
+    // Máximo de alimentos por tiempo que se aceptan y de términos prohibidos que se listan en el prompt (para no exceder el tamaño del mensaje).
+    // Aunque el prompt se recorte, Java revisa TODOS los términos bloqueados al validar la respuesta.
     private static final int MAXIMO_TERMINOS_EN_PROMPT = 60;
 
     // Constantes de seguridad: topes para que una respuesta absurda (o un ataque por prompt) no inunde la pantalla.
@@ -303,6 +306,7 @@ final class DietaIa {
     // Validación en dos niveles: FORMATO inválido => excepción (se reintenta); DESVIACIÓN (no cuadra o
     // restringido) => se guarda en el Resultado para corregir o mostrar. Nunca se confía en el JSON tal cual.
     static Resultado interpretar(String contenido, Map<TiempoComida, Map<Grupo, Integer>> pedido, Set<String> bloqueados) {
+        // Primer nivel: la respuesta debe ser un objeto JSON con la lista "tiempos"; cada tiempo con su lista "alimentos".
         JsonObject json = PlatillosIa.objeto(contenido);
         JsonValue lista = json.get("tiempos");
         if (lista == null || lista.getValueType() != JsonValue.ValueType.ARRAY) {
@@ -332,6 +336,7 @@ final class DietaIa {
                         + " (máximo " + MAXIMO_ALIMENTOS_POR_TIEMPO + ").");
             }
         }
+        // Segundo nivel: se recorren TODOS los tiempos y grupos (aunque la IA omita alguno) para detectar faltantes y sobrantes.
         List<PorcionPlan> porciones = new ArrayList<>();
         List<String> discrepancias = new ArrayList<>();
         List<String> violaciones = new ArrayList<>();
@@ -392,12 +397,14 @@ final class DietaIa {
         if (eq == null || eq.getValueType() != JsonValue.ValueType.NUMBER) {
             throw new ReglaNegocioException("Un alimento de " + tiempo.getEtiqueta() + " no trae sus equivalentes como número.");
         }
+        // Se convierte a medios (x2) y se exige que sea entero: así se rechazan valores como 0.3; de 1 a 40 medios = 0.5 a 20 equivalentes.
         double doble = ((JsonNumber) eq).doubleValue() * 2;
         long medios = Math.round(doble);
         if (Math.abs(doble - medios) > 1e-9 || medios < 1 || medios > 40) {
             throw new ReglaNegocioException("Los equivalentes de un alimento de " + tiempo.getEtiqueta()
                     + " deben ser múltiplos de 0.5 entre 0.5 y 20.");
         }
+        // Se limpia el texto de la IA (caracteres de control, espacios) antes de mostrarlo o guardarlo.
         String alimento = PlatillosIa.limpiar(texto(o, "alimento", "un alimento"));
         String medida = PlatillosIa.limpiar(texto(o, "medida", "un alimento"));
         if (alimento.isEmpty() || alimento.length() > 80) {
@@ -427,6 +434,7 @@ final class DietaIa {
         for (int intento = 0; intento < 2; intento++) {
             String contenido = PlatillosIa.llamar(ia, sistema, peticion + retro, MAX_TOKENS, SEGUNDOS);
             Resultado r;
+            // Formato inválido: se guarda el error y se reintenta mandando a la IA el motivo del rechazo.
             try {
                 r = interpretar(contenido, pedido, bloqueados);
             } catch (ReglaNegocioException e) {
@@ -435,6 +443,7 @@ final class DietaIa {
                         + "\nCorrígela y responde de nuevo solo con el JSON.";
                 continue;
             }
+            // Sin discrepancias ni violaciones: se acepta de inmediato. Si no, se prepara la retroalimentación para el reintento.
             if (r.limpio()) {
                 return r;
             }
@@ -482,6 +491,7 @@ final class DietaIa {
             carbohidratos += eq * grupo.carbohidratos;
         }
         PlanAlimenticio plan = base.conPorciones(r.porciones, kcal, proteinas, lipidos, carbohidratos);
+        // Las discrepancias quedan en el borrador: se muestran como alertas y bloquean la aprobación.
         plan.registrarDiscrepancias(r.discrepancias);
         return plan;
     }

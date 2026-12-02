@@ -1,5 +1,6 @@
 package com.nutricion.entidades;
 
+/** Modalidad de la cita: presencial en el consultorio o en línea. */
 public enum TipoCita {
     PRESENCIAL("Presencial"),
     EN_LINEA("En línea");

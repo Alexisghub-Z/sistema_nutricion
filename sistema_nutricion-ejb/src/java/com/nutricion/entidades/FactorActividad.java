@@ -1,5 +1,9 @@
 package com.nutricion.entidades;
 
+/**
+ * Factor de actividad física. El gasto energético basal (GEB) se multiplica por este factor para
+ * obtener el gasto energético total diario.
+ */
 public enum FactorActividad {
     SEDENTARIO("Sedentario (1.2)", 1.2),
     LIGERO("Ligero (1.375)", 1.375),
@@ -7,6 +11,7 @@ public enum FactorActividad {
     INTENSO("Intenso (1.725)", 1.725),
     MUY_INTENSO("Muy intenso (1.9)", 1.9);
 
+    // Texto mostrado en pantalla y valor numérico del multiplicador.
     private final String etiqueta;
     private final double factor;
 

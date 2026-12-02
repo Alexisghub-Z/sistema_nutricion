@@ -26,6 +26,7 @@ public final class BaseConocimiento {
 
         public DatosConsultorio(String nombre, String direccion, String telefono, String email,
                 List<String> horario, String urlReserva) {
+            // Se normaliza al construir: los datos faltantes quedan como "" y el nombre tiene un genérico de respaldo.
             this.nombre = vacio(nombre) ? "el consultorio" : nombre.trim();
             this.direccion = limpio(direccion);
             this.telefono = limpio(telefono);
@@ -57,12 +58,14 @@ public final class BaseConocimiento {
             "agendar", "reservar", "reservacion", "sacar cita", "hacer una cita", "quiero una cita", "quiero cita",
             "como agendo", "como reservo", "pedir cita", "apartar una cita");
 
+    // Solo métodos estáticos: no se instancia.
     private BaseConocimiento() {
     }
 
     /** ¿El mensaje es solo un saludo? */
     public static boolean esSaludo(String texto) {
         String t = DetectorTemasClinicos.normalizar(texto);
+        // Más de 4 palabras ya no es "solo un saludo" (p. ej. "hola, ¿qué debo comer?"): se deja a las demás reglas.
         if (t.isEmpty() || t.split(" ").length > 4) {
             return false;
         }
@@ -84,6 +87,7 @@ public final class BaseConocimiento {
     public static String respuestaFaq(String texto, DatosConsultorio d) {
         // Se evalúa en orden: horario, ubicación, contacto y agendar. Si falta el dato (no capturado) devuelve
         // null para que decida la IA o se derive, en lugar de inventar.
+        // Se rodea de espacios para buscar frases como palabras completas (ver coincide()).
         String t = " " + DetectorTemasClinicos.normalizar(texto) + " ";
         if (coincide(t, HORARIO) && !d.getHorario().isEmpty()) {
             StringBuilder sb = new StringBuilder("Nuestro horario de atención es:");

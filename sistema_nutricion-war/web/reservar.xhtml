@@ -7,9 +7,15 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Reserva pública de citas (sin cuenta). Estado y reglas en reservaPublicaBean; el consultorio puede venir en el parámetro c de la URL.
+    </ui:remove>
     <ui:define name="titulo">Agendar cita · NutriVida</ui:define>
 
     <ui:define name="content">
+        <ui:remove>
+            Encabezado con enlaces a Mi cita y al portal del paciente.
+        </ui:remove>
         <div class="encabezado-reserva">
             <div>
                 <h1>Agenda tu consulta nutricional</h1>
@@ -21,9 +27,15 @@
             </div>
         </div>
 
+        <ui:remove>
+            Formulario único. Muestra la confirmación si ya hay una cita agendada, o el formulario de dos pasos: 1) fecha y hora, 2) datos del paciente.
+        </ui:remove>
         <h:form id="frmReserva">
             <p:messages id="msgsReserva" closable="true" />
 
+            <ui:remove>
+                Estado confirmado: código de la cita, resumen y botones (Google Calendar, ver mi cita, agendar otra).
+            </ui:remove>
             <!-- Confirmación de cita agendada -->
             <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada != null}" layout="block" styleClass="tarjeta confirmacion-cita">
                 <span class="badge badge-alerta">Pendiente de confirmar</span>
@@ -66,6 +78,9 @@
                 </div>
             </h:panelGroup>
 
+            <ui:remove>
+                Estado de captura. Rejilla de dos tarjetas: Paso 1 (consultorio, calendario y horarios) y Paso 2 (datos del paciente).
+            </ui:remove>
             <!-- Formulario de disponibilidad y reserva -->
             <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada == null}" layout="block" styleClass="rejilla">
                 <div class="tarjeta">
@@ -74,6 +89,9 @@
                                   styleClass="texto-ayuda" layout="block">#{reservaPublicaBean.nombreConsultorio}</h:panelGroup>
                     <h:panelGroup rendered="#{reservaPublicaBean.consultorios.size() gt 1 or reservaPublicaBean.consultorioId == null}" layout="block" styleClass="campo">
                         <p:outputLabel for="selConsultorio" value="Consultorio" />
+                        <ui:remove>
+                            Selector de consultorio, visible solo si hay varios o ninguno elegido. Al cambiar, ajax recarga los horarios libres y el resumen.
+                        </ui:remove>
                         <p:selectOneMenu id="selConsultorio" value="#{reservaPublicaBean.consultorioId}">
                             <f:selectItem itemLabel="Selecciona un consultorio" itemValue="#{null}" noSelectionOption="true" />
                             <f:selectItems value="#{reservaPublicaBean.consultorios}" var="con" itemLabel="#{con.nombre}" itemValue="#{con.id}" />
@@ -83,12 +101,18 @@
 
                     <div class="campo">
                         <p:outputLabel for="calFecha" value="Fecha de consulta" />
+                        <ui:remove>
+                            Calendario en línea. Al elegir una fecha (dateSelect) se recargan los horarios del día; mindate impide fechas pasadas.
+                        </ui:remove>
                         <p:calendar id="calFecha" value="#{reservaPublicaBean.fecha}" mode="inline"
                                     mindate="#{reservaPublicaBean.fechaMinima}" locale="es">
                             <p:ajax event="dateSelect" listener="#{reservaPublicaBean.cargarHorarios}" update="pnlSlots resumenSeleccion" />
                         </p:calendar>
                     </div>
 
+                    <ui:remove>
+                        Zona de horarios libres. Cada hueco es un botón; seleccionarSlot lo marca como activo y actualiza el resumen sin enviar el formulario completo.
+                    </ui:remove>
                     <h:panelGroup id="pnlSlots" layout="block" style="margin-top:16px;">
                         <p class="horarios-titulo">Horarios libres el #{reservaPublicaBean.fechaLegible}</p>
                         <h:panelGroup rendered="#{reservaPublicaBean.consultorioId == null}">
@@ -109,6 +133,9 @@
                 </div>
 
                 <div class="tarjeta">
+                    <ui:remove>
+                        Paso 2: datos del paciente que se guardan junto con la cita (nombre, correo, teléfono, nacimiento, modalidad y motivo), todos con validación.
+                    </ui:remove>
                     <h2>2. Tus datos</h2>
                     <div class="campo">
                         <p:outputLabel for="pNombre" value="Nombre completo" />
@@ -151,11 +178,17 @@
                                          required="true" requiredMessage="Cuéntanos brevemente el motivo de tu consulta."
                                          maxlength="300" />
                     </div>
+                    <ui:remove>
+                        Opción de confirmación por WhatsApp, solo visible si el servicio está disponible.
+                    </ui:remove>
                     <h:panelGroup rendered="#{reservaPublicaBean.whatsappDisponible}" layout="block" styleClass="campo">
                         <p:selectBooleanCheckbox id="porWhatsapp" value="#{reservaPublicaBean.confirmacionWhatsapp}"
                                                  itemLabel="Recibir confirmación por WhatsApp" />
                         <p class="texto-ayuda">Para usar WhatsApp, escribe el teléfono con + y código de país.</p>
                     </h:panelGroup>
+                    <ui:remove>
+                        Resumen del horario elegido; se actualiza por ajax desde el paso 1.
+                    </ui:remove>
                     <h:panelGroup id="resumenSeleccion" layout="block" role="status"
                                   styleClass="resumen-reserva #{empty reservaPublicaBean.resumenSeleccion ? 'pendiente' : ''}">
                         <h:outputText rendered="#{empty reservaPublicaBean.resumenSeleccion}"
@@ -163,6 +196,9 @@
                         <h:outputText rendered="#{not empty reservaPublicaBean.resumenSeleccion}"
                                       value="Tu cita: #{reservaPublicaBean.resumenSeleccion}" />
                     </h:panelGroup>
+                    <ui:remove>
+                        Botón final: reservaPublicaBean.reservar valida y guarda la cita; actualiza el formulario y el growl.
+                    </ui:remove>
                     <p:commandButton value="Confirmar reservación" action="#{reservaPublicaBean.reservar}"
                                      update="@form :growl" icon="ui-icon-check" styleClass="btn-primario btn-bloque" />
                 </div>

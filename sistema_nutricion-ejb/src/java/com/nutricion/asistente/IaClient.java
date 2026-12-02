@@ -35,12 +35,14 @@ import javax.ws.rs.core.Response;
 public final class IaClient implements ProveedorIa, ProveedorJson {
 
     private static final Logger LOG = Logger.getLogger(IaClient.class.getName());
+    // Máximo de caracteres que se le reenvían al paciente, aunque el modelo escriba más.
     private static final int RESPUESTA_MAXIMA = 600;
 
     private final URI endpoint;
     private final String apiKey;
     private final String modelo;
 
+    /** Constructor explícito: permite crear el cliente contra un servidor de prueba sin tocar la configuración. */
     public IaClient(URI endpoint, String apiKey, String modelo) {
         this.endpoint = endpoint;
         this.apiKey = apiKey;
@@ -60,10 +62,12 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
     public RespuestaIa consultar(String sistema, List<TurnoConversacion> historial) throws IaNoDisponibleException {
         JsonArrayBuilder mensajes = Json.createArrayBuilder()
                 .add(Json.createObjectBuilder().add("role", "system").add("content", sistema));
+        // Cada turno del historial se traduce al papel que espera la API: "user" (paciente) o "assistant" (consultorio).
         for (TurnoConversacion t : historial) {
             mensajes.add(Json.createObjectBuilder()
                     .add("role", t.isDelPaciente() ? "user" : "assistant").add("content", t.getTexto()));
         }
+        // Hasta 400 tokens de respuesta y 20 s de espera como máximo.
         RespuestaIa r = interpretar(solicitar(mensajes, 0.3, 400, 20));
         if (r == null) {
             throw new IaNoDisponibleException("La IA no devolvió el formato esperado");
@@ -101,6 +105,8 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
             }
             return contenidoDe(respuesta.readEntity(String.class));
         } catch (RuntimeException e) {
+            // Errores de red o de tiempo agotado se convierten en la excepción comprobada del asistente.
+            // En el log solo va el tipo de error: ni la clave ni el contenido de la conversación.
             LOG.log(Level.WARNING, "Falló la consulta a la IA ({0}).", e.getClass().getSimpleName());
             throw new IaNoDisponibleException("Falló la consulta a la IA", e);
         } finally {
@@ -118,6 +124,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
             JsonObject mensaje = opciones.getJsonObject(0).getJsonObject("message");
             return mensaje == null ? "" : mensaje.getString("content", "");
         } catch (JsonException | ClassCastException e) {
+            // Respuesta con forma inesperada: se trata como vacía y la validación posterior la rechaza.
             return "";
         }
     }
@@ -144,6 +151,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
                 return null;
             }
             String respuesta = json.getString("respuesta").trim();
+            // Solo un booleano true literal cuenta como derivar; cualquier otro valor se toma como false.
             boolean derivar = json.get("derivar") != null
                     && json.get("derivar").getValueType() == JsonValue.ValueType.TRUE;
             double confianza = 0;
@@ -159,6 +167,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
             if (respuesta.length() > RESPUESTA_MAXIMA) {
                 respuesta = respuesta.substring(0, RESPUESTA_MAXIMA);
             }
+            // La confianza se acota al rango [0, 1] por si el modelo devuelve un número fuera de rango.
             return new RespuestaIa(respuesta, derivar, motivoDe(json.getString("motivo", "")),
                     Math.max(0, Math.min(1, confianza)));
         } catch (JsonException | ClassCastException e) {
@@ -166,6 +175,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
         }
     }
 
+    // Traduce el motivo en texto del modelo al enum; un valor desconocido se convierte en OTRO (no se confía en él).
     private static MotivoDerivacion motivoDe(String texto) {
         switch (texto.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "clinico":

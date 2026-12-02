@@ -34,10 +34,14 @@ public class PlatillosService {
         return proponer(pacienteId, usuarioId, borrador, ajustes, proveedor());
     }
 
+    /**
+     * Versión con IA inyectable (para pruebas). Los términos bloqueados incluyen alergias del paciente y exclusiones pedidas.
+     */
     PlanAlimenticio proponer(Long pacienteId, Long usuarioId, PlanAlimenticio borrador, AjustesPlan ajustes, ProveedorJson ia) {
         if (borrador == null) {
             throw new ReglaNegocioException("Genera primero el borrador SMAE.");
         }
+        // Alergias, restricciones y exclusiones: la IA no puede usarlos y Java los revisará en la respuesta.
         Set<String> bloqueados = planes.terminosBloqueados(pacienteId, usuarioId, ajustes.getExcluidos());
         List<PlatilloPlan> platillos = PlatillosIa.proponer(ia, borrador, bloqueados, ajustes);
         borrador.asignarPlatillos(platillos, ajustes.getResumen());
@@ -54,6 +58,9 @@ public class PlatillosService {
         return ajustar(pacienteId, usuarioId, instruccion, actual, ajustes, proveedor());
     }
 
+    /**
+     * Versión con IA inyectable (para pruebas).
+     */
     PlanAlimenticio ajustar(Long pacienteId, Long usuarioId, String instruccion,
             PlanAlimenticio actual, AjustesPlan ajustes, ProveedorJson ia) {
         String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
@@ -65,11 +72,13 @@ public class PlatillosService {
         AjustesPlan nuevos = ajustes.copia();
         Set<String> antes = new LinkedHashSet<>(nuevos.getExcluidos());
         nuevos.agregar(texto, ajuste.excluir, ajuste.estilo);
+        // Solo si el ajuste excluye alimentos nuevos hay que recalcular las porciones en Java; si es solo de estilo se conserva el borrador.
         boolean cambianAlimentos = !nuevos.getExcluidos().equals(antes);
         PlanAlimenticio borrador = cambianAlimentos ? planes.generar(pacienteId, usuarioId, nuevos.getExcluidos()) : actual;
         Set<String> bloqueados = planes.terminosBloqueados(pacienteId, usuarioId, nuevos.getExcluidos());
         List<PlatilloPlan> platillos = PlatillosIa.proponer(ia, borrador, bloqueados, nuevos);
         borrador.asignarPlatillos(platillos, nuevos.getResumen());
+        // Hasta aquí todo salió bien: recién ahora se confirman los ajustes (si algo fallara antes, no se tocó nada).
         ajustes.reemplazarCon(nuevos);
         return borrador;
     }

@@ -7,10 +7,19 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
+    <ui:remove>
+        Recuperar contraseña (público): el usuario escribe su correo y recuperacionBean.solicitar genera el enlace de restablecimiento.
+    </ui:remove>
     <ui:define name="titulo">Recuperar contraseña · NutriVida</ui:define>
+    <ui:remove>
+        Se deja vacío el bloque de notificaciones de la plantilla para que no aparezca el growl en esta página.
+    </ui:remove>
     <ui:define name="notificaciones" />
     <ui:define name="content">
         <div class="acceso">
+            <ui:remove>
+                Formulario con un solo campo (correo) validado con regex; el envío no es ajax (ajax=false) para que el bean pueda redirigir.
+            </ui:remove>
             <h:form id="frmRecuperar" styleClass="tarjeta tarjeta-acceso">
                 <h1>Recuperar contraseña</h1>
                 <p class="texto-ayuda">Escribe el correo con el que entras a NutriVida.</p>

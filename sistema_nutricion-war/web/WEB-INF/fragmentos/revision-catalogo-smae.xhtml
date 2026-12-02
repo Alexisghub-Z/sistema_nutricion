@@ -3,11 +3,17 @@
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core">
+    <ui:remove>
+        Fragmento incluido en el expediente (plan alimenticio). Muestra la revisión del catálogo SMAE contra las alergias e intolerancias del paciente. revision es un alias de expedienteBean.revisionCatalogoSmae.
+    </ui:remove>
     <ui:param name="revision" value="#{expedienteBean.revisionCatalogoSmae}" />
     <h:panelGroup rendered="#{revision != null}" layout="block">
         <details open="open" class="tarjeta plan-smae-catalogo">
             <summary>Alimentos y restricciones del expediente</summary>
             <p class="texto-ayuda">Cada medida corresponde a un equivalente. Las coincidencias se revisan sobre los ingredientes base. Comprueba las etiquetas y el contacto cruzado antes de aprobar.</p>
+            <ui:remove>
+                Restricciones sin verificar: bloquean generar, aprobar y entregar el plan.
+            </ui:remove>
             <h:panelGroup rendered="#{not empty revision.sinVerificar}" layout="block" styleClass="alerta-solo-lectura">
                 <strong>Restricciones pendientes de verificar</strong>
                 <p>Estas restricciones bloquean la generación, la aprobación y las entregas pendientes. Revísalas en Alergias e intolerancias.</p>
@@ -17,6 +23,9 @@
                     </ui:repeat>
                 </ul>
             </h:panelGroup>
+            <ui:remove>
+                Restricciones que no coinciden con ningún ingrediente del catálogo.
+            </ui:remove>
             <h:panelGroup rendered="#{not empty revision.sinCoincidencia}" layout="block">
                 <strong>Restricciones sin ingrediente coincidente en este catálogo</strong>
                 <ul>
@@ -25,6 +34,9 @@
                     </ui:repeat>
                 </ul>
             </h:panelGroup>
+            <ui:remove>
+                Tabla de alimentos con su estado: excluido (con motivo), pendiente de revisión o sin coincidencia; y la medida de un equivalente.
+            </ui:remove>
             <h:dataTable value="#{revision.alimentos}" var="alimento" styleClass="tabla-simple">
                 <h:column>
                     <f:facet name="header">Alimento y restricción</f:facet>

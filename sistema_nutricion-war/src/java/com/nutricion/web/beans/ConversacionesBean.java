@@ -28,6 +28,7 @@ public class ConversacionesBean implements Serializable {
     @Inject
     private LoginBean login;
 
+    // Filas de la bandeja, conversación abierta en el diálogo y sus mensajes.
     private List<Fila> filas = new ArrayList<>();
     private ConversacionWhatsapp abierta;
     private List<MensajeWhatsapp> mensajes = new ArrayList<>();
@@ -48,6 +49,7 @@ public class ConversacionesBean implements Serializable {
 
         /** Tiempo que lleva esperando, en texto corto. */
         public String getEspera() {
+            // Minutos transcurridos desde el último mensaje del paciente (nunca negativo).
             long minutos = Math.max(0, (new Date().getTime() - conversacion.getFechaUltimoEntrante().getTime()) / 60_000L);
             if (minutos < 1) {
                 return "menos de 1 min";
@@ -60,6 +62,10 @@ public class ConversacionesBean implements Serializable {
         }
     }
 
+    /**
+     * Carga la bandeja: conversaciones del consultorio activo que esperan atención humana,
+     * con un extracto de 140 caracteres del último mensaje del paciente.
+     */
     @PostConstruct
     public void cargar() {
         List<Fila> nuevas = new ArrayList<>();
@@ -69,6 +75,9 @@ public class ConversacionesBean implements Serializable {
         filas = nuevas;
     }
 
+    /**
+     * Abre el diálogo con el historial de la conversación. El EJB vuelve a comprobar que pertenezca al consultorio activo.
+     */
     public void ver(Fila fila) {
         try {
             abierta = fila.getConversacion();
@@ -78,10 +87,14 @@ public class ConversacionesBean implements Serializable {
         }
     }
 
+    /**
+     * Marca la conversación como atendida (el asistente automático vuelve a responder) y la quita de la bandeja.
+     */
     public void atender(Fila fila) {
         try {
             conversaciones.marcarAtendida(fila.getConversacion().getId(), login.getConsultorioActivo());
             Mensajes.info("Conversación marcada como atendida.");
+            // Si era la conversación abierta en el diálogo, se cierra el diálogo y se limpia.
             if (abierta != null && abierta.equals(fila.getConversacion())) {
                 abierta = null;
                 mensajes = new ArrayList<>();
@@ -93,10 +106,14 @@ public class ConversacionesBean implements Serializable {
         }
     }
 
+    /**
+     * Acorta un texto largo y añade puntos suspensivos.
+     */
     private static String recortar(String texto, int maximo) {
         return texto.length() > maximo ? texto.substring(0, maximo - 1) + "…" : texto;
     }
 
+    // Getters para la vista.
     public List<Fila> getFilas() { return filas; }
     public ConversacionWhatsapp getAbierta() { return abierta; }
     public List<MensajeWhatsapp> getMensajes() { return mensajes; }

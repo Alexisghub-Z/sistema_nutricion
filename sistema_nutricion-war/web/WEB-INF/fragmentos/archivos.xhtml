@@ -6,6 +6,10 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 xmlns:p="http://primefaces.org/ui">
 
+    <ui:remove>
+        Fragmento de la pestaña Archivos del expediente (expedienteBean). Tiene tres partes: subir, listar y fotografías de progreso.
+        Parte 1: carga de archivos. Usa multipart y envío completo (ajax=false), necesario para p:fileUpload en modo simple. El evento preValidate recuerda la pestaña activa al recargar.
+    </ui:remove>
     <h:form id="frmCargaAdjunto" enctype="multipart/form-data">
         <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
         <h2 class="subtitulo-seccion">Subir un archivo</h2>
@@ -21,6 +25,9 @@
                     <p:ajax update="campoFechaFoto" />
                 </h:selectOneMenu>
             </div>
+            <ui:remove>
+                La fecha de la foto solo aparece si la categoría es FOTO_PROGRESO; se refresca por ajax al cambiar la categoría.
+            </ui:remove>
             <h:panelGroup id="campoFechaFoto" layout="block">
                 <h:panelGroup styleClass="campo" layout="block" rendered="#{expedienteBean.categoriaAdjunto eq 'FOTO_PROGRESO'}">
                     <p:outputLabel for="fechaFoto" value="Fecha de la foto (opcional)" />
@@ -40,6 +47,9 @@
         </div>
     </h:form>
 
+    <ui:remove>
+        Parte 2: lista de archivos con filtro por categoría (ajax refresca solo la tabla). Cada nombre enlaza al servlet /archivo, que entrega el archivo tras comprobar permisos.
+    </ui:remove>
     <h:form id="frmArchivos">
         <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
         <h2 class="subtitulo-seccion">Archivos del expediente</h2>
@@ -72,6 +82,9 @@
         </p:dataTable>
     </h:form>
 
+    <ui:remove>
+        Parte 3: galería de fotografías de progreso, servidas por /archivo con vista=1 y carga diferida.
+    </ui:remove>
     <section class="adjuntos-progreso">
         <h2 class="subtitulo-seccion">Fotografías de progreso</h2>
         <h:outputText value="Aún no hay fotografías de progreso." styleClass="texto-ayuda"
@@ -91,6 +104,9 @@
                     </li>
                 </ui:repeat>
             </ol>
+            <ui:remove>
+                Comparador: con dos o más fotos se eligen dos y compararFotos las muestra lado a lado en comparacionFotos.
+            </ui:remove>
             <h:form id="frmCompararFotos" rendered="#{expedienteBean.fotosProgreso.size() ge 2}">
                 <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                 <div class="rejilla">

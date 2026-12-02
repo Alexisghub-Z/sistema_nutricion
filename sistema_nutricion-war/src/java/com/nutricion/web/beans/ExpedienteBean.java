@@ -54,13 +54,30 @@ import org.primefaces.model.chart.CategoryAxis;
 import org.primefaces.model.chart.LineChartModel;
 import org.primefaces.model.chart.LineChartSeries;
 
+/**
+ * Bean del expediente clínico de un paciente (vistas/pacientes/expediente.xhtml). Es el más grande del
+ * sistema porque concentra todas las pestañas del expediente:
+ * <ul>
+ * <li>Historial y nueva consulta (mediciones antropométricas, IMC, cerrar consulta).</li>
+ * <li>Evolución: gráficas de peso, IMC, grasa y músculo, y comparativo con la consulta anterior.</li>
+ * <li>Antecedentes y alergias.</li>
+ * <li>Cálculo dietético (plan de tratamiento: GEB, GET, meta calórica y macronutrientes).</li>
+ * <li>Plan alimenticio en 4 pasos (equivalentes SMAE, reparto por tiempos y dieta con IA), aprobación y entrega al portal.</li>
+ * <li>Archivos adjuntos y comparación de fotos de progreso.</li>
+ * </ul>
+ * Es ViewScoped: mientras el nutriólogo permanece en la página se conserva el estado (pestaña activa,
+ * borradores, filtros) entre peticiones AJAX. Solo ADMIN y NUTRIOLOGO pueden ver expedientes; recepción no.
+ * Toda consulta al EJB pasa el consultorio activo para impedir ver pacientes de otro consultorio.
+ */
 @Named
 @ViewScoped
 public class ExpedienteBean implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    // Índice de la pestaña "Archivos" dentro del p:tabView (se usa para volver a ella tras subir un archivo).
     private static final int PESTANA_ARCHIVOS = 6;
 
+    // EJB (lógica de negocio y acceso a datos) que usa el expediente; el bean web solo coordina la pantalla.
     @EJB
     private PacienteFacade pacienteFacade;
 
@@ -91,13 +108,16 @@ public class ExpedienteBean implements Serializable {
     @Inject
     private LoginBean loginBean;
 
+    // Datos principales: id recibido por URL, paciente cargado, historial de consultas (la más reciente primero).
     private Long pacienteId;
     private Paciente paciente;
     private List<Consulta> historial = new ArrayList<>();
     /** Próxima cita pendiente o confirmada del paciente, para la cabecera del expediente. */
     private com.nutricion.entidades.Cita proximaCita;
+    // Catálogo de alergias para los checkboxes e ids marcados para este paciente.
     private List<Alergia> catalogoAlergias = new ArrayList<>();
     private List<Long> alergiasSeleccionadas = new ArrayList<>();
+    // Consulta que se captura o se consulta en la pestaña de consulta, y pestaña visible del p:tabView.
     private Consulta consultaActual = new Consulta();
     private int tabActivo = 0;
 
@@ -121,6 +141,8 @@ public class ExpedienteBean implements Serializable {
     private RevisionCatalogoSmae revisionCatalogoSmae;
     private boolean revisionAlimenticiaConfirmada;
 
+    // Archivos adjuntos (HU de archivos): lista, categoría al subir, filtro de la tabla, fecha de la foto
+    // de progreso y las dos fotos elegidas para compararlas lado a lado.
     private List<ArchivoAdjunto> adjuntos = Collections.emptyList();
     private CategoriaArchivo categoriaAdjunto;
     private CategoriaArchivo filtroAdjuntos;
@@ -129,8 +151,14 @@ public class ExpedienteBean implements Serializable {
     private Long segundaFotoId;
     private List<ArchivoAdjunto> fotosComparadas = Collections.emptyList();
 
+    /**
+     * Punto de entrada de la vista: se invoca con f:event preRenderView antes de dibujar la página.
+     * Lee ?id= de la URL, carga el expediente y prepara una consulta nueva. Solo actúa en la primera carga
+     * (no en postbacks AJAX), porque el bean ViewScoped ya conserva los datos entre peticiones.
+     */
     public void inicializar() {
         FacesContext contexto = FacesContext.getCurrentInstance();
+        // En un postback (envío de formulario o AJAX) no se recarga nada para no perder lo que se está editando.
         if (contexto.isPostback()) {
             return;
         }
@@ -139,26 +167,35 @@ public class ExpedienteBean implements Serializable {
             return;
         }
         try {
+            // Un id no numérico en la URL simplemente deja el expediente vacío.
             pacienteId = Long.valueOf(id);
         } catch (NumberFormatException e) {
             return;
         }
         catalogoAlergias = alergiaFacade.todas();
         recargarExpediente();
+        // Solo si no hay ya una consulta en curso se prepara una nueva.
         if (paciente != null && consultaActual.getPaciente() == null) {
             prepararNuevaConsulta();
         }
         if (paciente != null) {
+            // Los adjuntos se filtran en el EJB por consultorio y rol.
             adjuntos = archivoFacade.porExpediente(pacienteId, loginBean.getConsultorioActivo().getId(),
                     loginBean.getUsuario().getRol());
+            // ?archivos=1 abre directamente la pestaña de archivos (se usa al regresar de una subida).
             if ("1".equals(contexto.getExternalContext().getRequestParameterMap().get("archivos"))) {
                 tabActivo = PESTANA_ARCHIVOS;
             }
         }
     }
 
+    /**
+     * Recarga todo lo del expediente: paciente, historial, alergias, planes, comparativo, gráficas y cálculo dietético.
+     * Se llama al abrir y después de guardar una consulta.
+     */
     private void recargarExpediente() {
         revisionCatalogoSmae = null;
+        // Control de rol también en el servidor: aunque alguien llegue a la URL, sin permiso no se carga el paciente.
         if (!loginBean.isPuedeVerExpedientes()) {
             paciente = null;
             return;
@@ -173,6 +210,7 @@ public class ExpedienteBean implements Serializable {
                 }
             }
             planesGuardados = planTratamientoFacade.porPaciente(paciente);
+            // Último plan alimenticio aprobado (para entregarlo al portal o mostrarlo).
             planAlimenticioAprobado = planAlimenticioFacade.ultimoAprobado(pacienteId, usuarioClinicoId());
             prepararComparativo();
             actualizarGraficas();
@@ -180,6 +218,10 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Carga el paciente validando que pertenezca al consultorio activo (si no, queda null) y su próxima cita.
+     * Si el paciente aún no tiene código de acceso al portal, se le genera uno.
+     */
     private void cargarDatosPaciente() {
         paciente = pacienteFacade.expediente(pacienteId, loginBean.getConsultorioActivo());
         if (paciente != null && (paciente.getCodigoAcceso() == null || paciente.getCodigoAcceso().trim().isEmpty())) {
@@ -188,6 +230,10 @@ public class ExpedienteBean implements Serializable {
         proximaCita = paciente == null ? null : citaFacade.siguienteDePaciente(paciente);
     }
 
+    /**
+     * Botón para refrescar los datos del paciente. Si ya no existe (por ejemplo, otra persona lo eliminó)
+     * regresa a la lista de pacientes; si existe, recalcula el plan con los datos actuales.
+     */
     public String actualizarDatos() {
         cargarDatosPaciente();
         if (paciente == null) {
@@ -199,6 +245,10 @@ public class ExpedienteBean implements Serializable {
         return null;
     }
 
+    /**
+     * Crea una consulta vacía con la fecha de hoy. Copia la talla de la última consulta porque en adultos casi
+     * no cambia y así el nutriólogo no la vuelve a escribir.
+     */
     private void prepararNuevaConsulta() {
         consultaActual = new Consulta();
         consultaActual.setPaciente(paciente);
@@ -209,11 +259,18 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Hay comparativo si existen al menos dos consultas; la anterior es la segunda del historial (orden descendente).
+     */
     private void prepararComparativo() {
         hayComparativo = historial.size() >= 2;
         consultaAnterior = hayComparativo ? historial.get(1) : null;
     }
 
+    /**
+     * Construye las cuatro gráficas de evolución (PrimeFaces LineChartModel / jqPlot) con las consultas
+     * dentro del rango de fechas elegido (si no hay rango, todas).
+     */
     public void actualizarGraficas() {
         if (paciente == null) {
             return;
@@ -231,6 +288,7 @@ public class ExpedienteBean implements Serializable {
         LineChartSeries sGrasa = new LineChartSeries("% Grasa");
         LineChartSeries sMusc = new LineChartSeries("Masa Muscular (kg)");
 
+        // Si hay dos consultas el mismo día, la etiqueta se numera para que no se encimen en el eje X.
         Map<String, Integer> consultasPorFecha = new HashMap<>();
         for (Consulta c : serie) {
             String etiqueta = fmt.format(c.getFecha());
@@ -238,17 +296,23 @@ public class ExpedienteBean implements Serializable {
             if (numero > 1) {
                 etiqueta += " (" + numero + ")";
             }
+            // Solo se agregan puntos con valor; una medición vacía no rompe la línea.
             if (c.getPeso() != null) sPeso.set(etiqueta, c.getPeso());
             if (c.getImc() != null) sImc.set(etiqueta, c.getImc());
             if (c.getGrasaCorporal() != null) sGrasa.set(etiqueta, c.getGrasaCorporal());
             if (c.getMasaMuscular() != null) sMusc.set(etiqueta, c.getMasaMuscular());
         }
+        // Una gráfica sin datos queda en null para que la vista muestre "sin datos" en lugar de un lienzo vacío.
         if (!sPeso.getData().isEmpty()) graficaPeso.addSeries(sPeso); else graficaPeso = null;
         if (!sImc.getData().isEmpty()) graficaImc.addSeries(sImc); else graficaImc = null;
         if (!sGrasa.getData().isEmpty()) graficaGrasa.addSeries(sGrasa); else graficaGrasa = null;
         if (!sMusc.getData().isEmpty()) graficaMusculo.addSeries(sMusc); else graficaMusculo = null;
     }
 
+    /**
+     * Configuración común de las gráficas: título, animación, etiquetas de los puntos, color, eje X por fecha
+     * (inclinado para que quepan las etiquetas) y la función JavaScript graficaNutriVida que afina el estilo.
+     */
     private LineChartModel crearModeloLinea(String titulo, String unidadY, String colorHex) {
         LineChartModel m = new LineChartModel();
         m.setTitle(titulo);
@@ -263,12 +327,19 @@ public class ExpedienteBean implements Serializable {
         return m;
     }
 
+    /**
+     * Quita el rango de fechas y redibuja con todo el historial.
+     */
     public void limpiarFiltroGraficas() {
         evolucionDesde = null;
         evolucionHasta = null;
         actualizarGraficas();
     }
 
+    /**
+     * Valores iniciales del cálculo dietético: fórmula Mifflin-St Jeor, actividad moderada, objetivo mantenimiento,
+     * y peso, talla y grasa tomados de la última consulta.
+     */
     private void prepararCalculoDietetico() {
         planActual = new PlanTratamiento();
         planActual.setPaciente(paciente);
@@ -284,6 +355,10 @@ public class ExpedienteBean implements Serializable {
         recalcularPlan();
     }
 
+    /**
+     * Al cambiar el objetivo (pérdida, mantenimiento, ganancia) se aplican sus valores sugeridos de ajuste
+     * calórico y reparto de macronutrientes, y se recalcula.
+     */
     public void alCambiarObjetivo() {
         if (planActual.getObjetivo() != null) {
             planActual.setAjusteKcal(planActual.getObjetivo().getAjusteSugerido());
@@ -294,11 +369,18 @@ public class ExpedienteBean implements Serializable {
         recalcularPlan();
     }
 
+    /**
+     * Recalcula el plan en pantalla (se llama por AJAX al cambiar cualquier dato):
+     * GEB = gasto energético basal según la fórmula elegida; GET = GEB x factor de actividad;
+     * meta = GET + ajuste del objetivo, nunca menor a 500 kcal; después se reparten los macronutrientes.
+     * Los cálculos están en CalculosNutricion (módulo EJB), así se pueden probar de forma aislada.
+     */
     public void recalcularPlan() {
         if (paciente == null || planActual == null) {
             return;
         }
         boolean masculino = paciente.getSexo() == Sexo.MASCULINO;
+        // Algunas fórmulas (Katch-McArdle y Cunningham) usan el porcentaje de grasa; las demás lo ignoran.
         Double geb = CalculosNutricion.gastoEnergeticoBasal(
                 planActual.getFormula(),
                 planActual.getPesoUsado(),
@@ -311,14 +393,19 @@ public class ExpedienteBean implements Serializable {
             double get = CalculosNutricion.redondear(geb * planActual.getFactorActividad().getFactor(), 0);
             planActual.setGastoTotal(get);
             int ajuste = planActual.getAjusteKcal() == null ? 0 : planActual.getAjusteKcal();
+            // Mínimo de 500 kcal como límite de seguridad para no proponer una dieta peligrosa.
             planActual.setMetaKcal(Math.max(500.0, get + ajuste));
         } else {
             planActual.setGastoTotal(null);
             planActual.setMetaKcal(null);
         }
+        // Convierte los porcentajes de proteínas, lípidos y carbohidratos en gramos y kcal.
         planActual.recalcularMacros();
     }
 
+    /**
+     * Guarda el cálculo dietético actual en el historial de planes del paciente (recalcula antes para guardar valores coherentes).
+     */
     public void guardarPlanTratamiento() {
         try {
             recalcularPlan();
@@ -331,6 +418,10 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Paso 1 del plan alimenticio: genera un borrador con equivalentes SMAE (Sistema Mexicano de Alimentos
+     * Equivalentes) a partir del último plan de tratamiento. El cálculo es determinista, en Java.
+     */
     public void generarPlanAlimenticio() {
         descartarBorradorAlimenticio();
         try {
@@ -341,6 +432,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Revisa el catálogo SMAE frente a las alergias del paciente y muestra qué alimentos quedan excluidos.
+     */
     public void revisarCatalogoSmae() {
         revisionCatalogoSmae = null;
         try {
@@ -350,6 +444,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Descarta el borrador en curso, sus ajustes y la confirmación de revisión (punto de partida limpio).
+     */
     public void descartarBorradorAlimenticio() {
         borradorAlimenticio = null;
         revisionAlimenticiaConfirmada = false;
@@ -357,6 +454,7 @@ public class ExpedienteBean implements Serializable {
         instruccionAjuste = null;
     }
 
+    // La IA solo propone; la aprobación final siempre la hace el nutriólogo (requiere revisión confirmada).
     /** La IA elige los alimentos y las medidas de la dieta; Java calcula los equivalentes y valida el resultado. */
     public void generarDietaIa() {
         // Empieza de cero: se descarta cualquier borrador y ajuste previo para no mezclar dietas.
@@ -379,6 +477,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    // Si falla la IA o no está configurada, el EJB lanza una regla de negocio y se muestra el mensaje.
     /** La IA propone un platillo por tiempo de comida con las porciones que Java ya calculó. */
     public void proponerPlatillosIa() {
         try {
@@ -422,11 +521,13 @@ public class ExpedienteBean implements Serializable {
     // La pestaña "Plan alimenticio" sigue el mismo recorrido que la pantalla Dietas de paulnutriologo:
     //   1 Cuadro (datos y meta calórica) -> 2 Grupos (equivalentes SMAE) -> 3 Tiempos (reparto del día)
     //   -> 4 Dieta (los platillos, con IA). El cálculo sigue siendo de Java; esto solo organiza la pantalla.
+    // pasoDieta (más abajo) guarda cuál de los 4 pasos se muestra; las vistas lo leen con getPasoDieta().
 
     /** Paso visible: cuadro, grupos, tiempos o dieta. */
     private String pasoDieta = "cuadro";
 
     /** Una fila de la tabla del paso 2: un grupo SMAE y el total de equivalentes del día. */
+    // Clase interna de solo lectura (campos final) para la tabla del paso 2; Serializable porque vive en un bean ViewScoped.
     public static final class FilaGrupo implements Serializable {
         private static final long serialVersionUID = 1L;
         private final String grupo;
@@ -456,10 +557,12 @@ public class ExpedienteBean implements Serializable {
         public List<String> getGrupos() { return grupos; }
     }
 
+    // Paso que la vista debe mostrar.
     public String getPasoDieta() { return pasoDieta; }
 
     /** Cambia de paso. Grupos y Tiempos necesitan el borrador SMAE; Cuadro y Dieta siempre se pueden abrir. */
     public void irAPaso(String paso) {
+        // Lista blanca: el nombre del paso llega desde la vista y se ignora cualquier valor desconocido.
         if (!"cuadro".equals(paso) && !"grupos".equals(paso) && !"tiempos".equals(paso) && !"dieta".equals(paso)) {
             return;
         }
@@ -471,6 +574,7 @@ public class ExpedienteBean implements Serializable {
     }
 
     /** El plan de tratamiento (cálculo dietético) más reciente del paciente, o null si no hay. */
+    // La lista de planes viene ordenada del más reciente al más antiguo.
     public PlanTratamiento getPlanGuardadoReciente() {
         return planesGuardados.isEmpty() ? null : planesGuardados.get(0);
     }
@@ -507,6 +611,9 @@ public class ExpedienteBean implements Serializable {
     }
 
     /** Total de equivalentes por grupo en el borrador, en el orden en que aparecen. */
+    // Las porciones se guardan en "medios equivalentes" (enteros) para evitar decimales; aquí se suman por
+    // grupo y se dividen entre 2 para mostrar equivalentes (por ejemplo 3 medios = 1.5 equivalentes).
+    // LinkedHashMap conserva el orden en que aparecen los grupos.
     public List<FilaGrupo> getFilasGrupos() {
         java.util.Map<String, Integer> medios = new java.util.LinkedHashMap<>();
         if (borradorAlimenticio != null) {
@@ -523,6 +630,7 @@ public class ExpedienteBean implements Serializable {
     }
 
     /** Por cada tiempo de comida, sus grupos con equivalentes ("Cereales 2"). */
+    // Igual que getFilasGrupos pero separado por tiempo de comida (desayuno, colación, comida...).
     public List<FilaTiempo> getFilasTiempos() {
         List<FilaTiempo> filas = new ArrayList<>();
         for (TiempoComida tiempo : TiempoComida.values()) {
@@ -536,6 +644,7 @@ public class ExpedienteBean implements Serializable {
             List<String> partes = new ArrayList<>();
             for (java.util.Map.Entry<String, Integer> e : medios.entrySet()) {
                 double eq = e.getValue() / 2.0;
+                // Muestra "2" en lugar de "2.0" cuando el número es entero.
                 partes.add(e.getKey() + " · " + (eq == Math.rint(eq) ? Long.toString((long) eq) : Double.toString(eq)));
             }
             filas.add(new FilaTiempo(tiempo.getEtiqueta(), partes));
@@ -543,10 +652,15 @@ public class ExpedienteBean implements Serializable {
         return filas;
     }
 
+    // Ajustes del plan (preferencias para la IA) e instrucción libre de ajuste en lenguaje natural.
     public AjustesPlan getAjustesPlan() { return ajustesPlan; }
     public String getInstruccionAjuste() { return instruccionAjuste; }
     public void setInstruccionAjuste(String instruccionAjuste) { this.instruccionAjuste = instruccionAjuste; }
 
+    /**
+     * Aprueba el borrador. El EJB exige que el nutriólogo haya marcado la casilla de revisión y que los
+     * equivalentes cuadren con la meta; si algo falla se desmarca la revisión para obligar a revisarlo de nuevo.
+     */
     public void aprobarPlanAlimenticio() {
         try {
             planAlimenticioAprobado = planAlimenticioFacade.aprobar(pacienteId, usuarioClinicoId(),
@@ -559,6 +673,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Publica el plan aprobado en el portal del paciente (lo verá al entrar con su código de acceso).
+     */
     public void entregarPlanAlimenticio() {
         try {
             Long planId = planAlimenticioAprobado == null ? null : planAlimenticioAprobado.getId();
@@ -569,6 +686,10 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Id del usuario clínico que realiza la acción; lanza una regla de negocio si el rol no tiene permiso.
+     * Lo usan todas las operaciones del plan alimenticio, así el control de rol está en un solo lugar.
+     */
     private Long usuarioClinicoId() {
         if (!loginBean.isPuedeVerExpedientes()) {
             throw new ReglaNegocioException("El expediente no está disponible.");
@@ -576,12 +697,18 @@ public class ExpedienteBean implements Serializable {
         return loginBean.getUsuario().getId();
     }
 
+    /**
+     * true si la fórmula elegida requiere % de grasa y no hay un valor válido; la vista muestra un aviso.
+     */
     public boolean isFormulaFaltaGrasa() {
         return planActual != null && planActual.getFormula() != null
                 && planActual.getFormula().isRequiereGrasa()
                 && (planActual.getGrasaUsada() == null || planActual.getGrasaUsada() <= 0);
     }
 
+    /**
+     * Suma de porcentajes de macronutrientes; la vista advierte si no da 100 %.
+     */
     public int getSumaMacros() {
         if (planActual == null) return 0;
         return (planActual.getPctProteinas() == null ? 0 : planActual.getPctProteinas())
@@ -589,6 +716,10 @@ public class ExpedienteBean implements Serializable {
                 + (planActual.getPctCarbohidratos() == null ? 0 : planActual.getPctCarbohidratos());
     }
 
+    /**
+     * Texto de diferencia entre dos mediciones, con signo y variación porcentual, por ejemplo "-1.5 kg (-2.1%)".
+     * Si falta alguna medición devuelve un guion.
+     */
     public String formatDiferencia(Double actual, Double anterior, String unidad) {
         if (actual == null || anterior == null) return "—";
         double diff = CalculosNutricion.redondear(actual - anterior, 2);
@@ -598,10 +729,17 @@ public class ExpedienteBean implements Serializable {
         return signo + diff + (unidad.isEmpty() ? "" : " " + unidad) + pctTxt;
     }
 
+    /**
+     * Objetivo del plan más reciente; sirve para decidir si un cambio en el comparativo es favorable.
+     */
     public ObjetivoTratamiento getObjetivoComparativo() {
         return planesGuardados.isEmpty() ? null : planesGuardados.get(0).getObjetivo();
     }
 
+    /**
+     * Tabla comparativa última consulta vs. anterior. Para peso y masa muscular se indica el sentido esperado
+     * según el objetivo: -1 debe bajar, 0 mantenerse, 1 subir, null no se evalúa.
+     */
     public List<MedicionComparada> getMedicionesComparadas() {
         if (!hayComparativo) return Collections.emptyList();
         Consulta reciente = getUltimaConsulta();
@@ -622,6 +760,9 @@ public class ExpedienteBean implements Serializable {
                 new MedicionComparada("Cadera", "cm", reciente.getCadera(), consultaAnterior.getCadera(), null));
     }
 
+    /**
+     * Fila del comparativo de mediciones: nombre, unidad, valores actual y anterior, y si el cambio va a favor del objetivo.
+     */
     public static final class MedicionComparada {
         private final String nombre;
         private final String unidad;
@@ -642,6 +783,7 @@ public class ExpedienteBean implements Serializable {
         public Double getActual() { return actual; }
         public Double getAnterior() { return anterior; }
         public boolean isEvaluaObjetivo() { return sentidoObjetivo != null; }
+        // Clase CSS y texto del resultado: verde si el cambio va en el sentido esperado, alerta si va en contra.
         public String getClaseObjetivo() {
             if (!isEvaluaObjetivo() || actual == null || anterior == null) return "badge-neutro";
             int sentido = sentido();
@@ -655,16 +797,23 @@ public class ExpedienteBean implements Serializable {
             if (sentido == sentidoObjetivo) return "A favor del objetivo";
             return sentido == 0 ? "Sin cambio" : "En contra del objetivo";
         }
+        // Sentido del cambio (-1, 0 o 1), redondeando a 2 decimales para que diferencias mínimas cuenten como "sin cambio".
         private int sentido() {
             return (int) Math.signum(CalculosNutricion.redondear(actual - anterior, 2));
         }
     }
 
+    /**
+     * Botón "Nueva consulta": prepara una consulta vacía y cambia a la pestaña de consulta (índice 1).
+     */
     public void nuevaConsulta() {
         prepararNuevaConsulta();
         tabActivo = 1;
     }
 
+    /**
+     * Abre una consulta del historial en la pestaña de consulta. El EJB la busca validando que sea del paciente cargado.
+     */
     public void verConsulta(Consulta c) {
         if (c == null || c.getId() == null || paciente == null) {
             return;
@@ -676,12 +825,19 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Recalcula el IMC (peso / talla al cuadrado) por AJAX cuando cambian peso o talla.
+     */
     public void recalcularImc() {
         if (consultaActual != null) {
             consultaActual.setImc(CalculosNutricion.imc(consultaActual.getPeso(), consultaActual.getTalla()));
         }
     }
 
+    /**
+     * Guarda la consulta. Con cerrar = false queda como borrador editable; con cerrar = true se bloquea en modo
+     * solo lectura (no se puede modificar después, como exige un expediente clínico).
+     */
     public void guardarConsulta(boolean cerrar) {
         try {
             if (paciente == null) {
@@ -691,6 +847,7 @@ public class ExpedienteBean implements Serializable {
             consultaActual.setPaciente(paciente);
             Consulta guardada = consultaFacade.guardar(consultaActual, cerrar, loginBean.getConsultorioActivo());
             consultaActual = guardada;
+            // Se recarga todo el expediente para que historial, gráficas y comparativo incluyan la consulta guardada.
             recargarExpediente();
             Mensajes.info(cerrar
                     ? "Consulta cerrada y bloqueada en modo solo lectura."
@@ -700,6 +857,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Guarda los antecedentes clínicos del paciente (validando en el EJB que sea del consultorio activo).
+     */
     public void guardarAntecedentes() {
         try {
             pacienteFacade.guardarAntecedentes(paciente, loginBean.getConsultorioActivo());
@@ -710,6 +870,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Guarda las alergias marcadas. Se borra la revisión SMAE porque las exclusiones de alimentos cambian.
+     */
     public void guardarAlergias() {
         try {
             pacienteFacade.guardarAlergias(paciente, alergiasSeleccionadas, loginBean.getConsultorioActivo());
@@ -721,6 +884,10 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Clase de insignia según los rangos de IMC de la OMS: bajo peso (menor a 18.5), normal (hasta 25),
+     * sobrepeso (hasta 30) y obesidad (30 o más).
+     */
     public String getImcBadgeClass(Double imc) {
         if (imc == null) return "badge badge-neutro";
         if (imc < 18.5) return "badge badge-alerta";
@@ -729,6 +896,12 @@ public class ExpedienteBean implements Serializable {
         return "badge badge-peligro";
     }
 
+    /**
+     * Sube un archivo al expediente. Se lee el Part del formulario multipart directamente de la petición
+     * (p:fileUpload en modo simple, recibido con la API estándar de Servlet 3). El EJB valida tipo,
+     * tamaño, categoría y permisos y guarda el archivo en disco fuera de la carpeta web.
+     * Al terminar se redirige (patrón Post/Redirect/Get) para que recargar la página no vuelva a subir el archivo.
+     */
     public String subirAdjunto() {
         tabActivo = PESTANA_ARCHIVOS;
         try {
@@ -737,16 +910,19 @@ public class ExpedienteBean implements Serializable {
             }
             HttpServletRequest peticion = (HttpServletRequest) FacesContext.getCurrentInstance()
                     .getExternalContext().getRequest();
+            // Nombre del campo = id de cliente JSF completo del input de archivo (pestañas:formulario:campo).
             Part archivo = peticion.getPart("tabsExpediente:frmCargaAdjunto:archivoAdjunto");
             if (archivo == null || archivo.getSize() == 0) {
                 throw new ReglaNegocioException("Selecciona un archivo con contenido.");
             }
+            // try-with-resources: el flujo del archivo se cierra aunque falle el guardado.
             try (InputStream datos = archivo.getInputStream()) {
                 archivoFacade.guardar(pacienteId, loginBean.getConsultorioActivo().getId(),
                         loginBean.getUsuario().getRol(), categoriaAdjunto, fechaFoto,
                         archivo.getSubmittedFileName(), archivo.getSize(), datos);
             }
             Mensajes.info("Archivo guardado en el expediente.");
+            // El mensaje se conserva tras el redirect con el flash de JSF.
             Mensajes.conservarTrasRedireccion();
             return "/vistas/pacientes/expediente?faces-redirect=true&id=" + pacienteId + "&archivos=1";
         } catch (Exception e) {
@@ -755,6 +931,9 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /**
+     * Adjuntos filtrados por la categoría elegida en la tabla (sin filtro, todos).
+     */
     public List<ArchivoAdjunto> getAdjuntosFiltrados() {
         if (filtroAdjuntos == null) {
             return adjuntos;
@@ -763,16 +942,26 @@ public class ExpedienteBean implements Serializable {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Solo las fotos de progreso, ordenadas por fecha de la foto (y por id si coinciden).
+     */
     public List<ArchivoAdjunto> getFotosProgreso() {
         return adjuntos.stream().filter(archivo -> archivo.getCategoria() == CategoriaArchivo.FOTO_PROGRESO)
                 .sorted(Comparator.comparing(ArchivoAdjunto::getFechaFoto).thenComparing(ArchivoAdjunto::getId))
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Texto para el selector de fotos: fecha y nombre del archivo.
+     */
     public String etiquetaFoto(ArchivoAdjunto foto) {
         return new SimpleDateFormat("dd/MM/yyyy").format(foto.getFechaFoto()) + " · " + foto.getNombreOriginal();
     }
 
+    /**
+     * Compara dos fotos de progreso lado a lado. Se buscan dentro de las fotos del propio expediente (no se
+     * aceptan ids ajenos) y deben ser de fechas distintas para que la comparación tenga sentido.
+     */
     public void compararFotos() {
         List<ArchivoAdjunto> seleccion = getFotosProgreso().stream()
                 .filter(foto -> foto.getId().equals(primeraFotoId) || foto.getId().equals(segundaFotoId))
@@ -785,6 +974,7 @@ public class ExpedienteBean implements Serializable {
         fotosComparadas = seleccion;
     }
 
+    // Getters y setters de adjuntos y fotos.
     public CategoriaArchivo[] getCategoriasAdjunto() { return CategoriaArchivo.values(); }
     public CategoriaArchivo getCategoriaAdjunto() { return categoriaAdjunto; }
     public void setCategoriaAdjunto(CategoriaArchivo categoriaAdjunto) { this.categoriaAdjunto = categoriaAdjunto; }
@@ -798,6 +988,7 @@ public class ExpedienteBean implements Serializable {
     public void setSegundaFotoId(Long segundaFotoId) { this.segundaFotoId = segundaFotoId; }
     public List<ArchivoAdjunto> getFotosComparadas() { return fotosComparadas; }
 
+    // Getters y setters de los datos generales del expediente.
     public Paciente getPaciente() { return paciente; }
     public List<Consulta> getHistorial() { return historial; }
     public Consulta getUltimaConsulta() { return historial.isEmpty() ? null : historial.get(0); }
@@ -832,6 +1023,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    // Getters y setters de pestaña, filtros de evolución, gráficas y planes usados por la vista.
     public int getTabActivo() { return tabActivo; }
     public void setTabActivo(int tabActivo) { this.tabActivo = tabActivo; }
     public Date getEvolucionDesde() { return evolucionDesde; }

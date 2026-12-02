@@ -8,11 +8,17 @@
                 xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
+    <ui:remove>
+        Alta pública de un consultorio nuevo con su cuenta de administración. Lógica en registroBean.
+    </ui:remove>
     <ui:define name="titulo">Registrar consultorio · NutriVida</ui:define>
     <ui:define name="notificaciones" />
 
     <ui:define name="content">
         <div class="acceso">
+            <ui:remove>
+                Formulario de registro. Tiene tres estados mutuamente excluyentes: registro deshabilitado, registro exitoso y formulario.
+            </ui:remove>
             <h:form id="frmRegistro" styleClass="tarjeta tarjeta-registro">
                 <h1>Registrar consultorio</h1>
 
@@ -20,6 +26,9 @@
                     El registro público de consultorios no está disponible. Solicita el alta a la administración de NutriVida.
                 </h:panelGroup>
 
+                <ui:remove>
+                    Estado de éxito: confirma el alta y ofrece el enlace de reservación del consultorio (parámetro c = slug).
+                </ui:remove>
                 <h:panelGroup id="exito" layout="block" rendered="#{registroBean.registrado ne null}" styleClass="registro-exito">
                     <p><strong>#{registroBean.registrado.nombre}</strong> quedó registrado con su espacio de datos propio.</p>
                     <p>Inicia sesión con el correo y la contraseña de la cuenta de administración para configurar horarios,
@@ -32,12 +41,18 @@
                     <h:link outcome="/acceso" value="Ir al acceso" styleClass="ui-button btn-primario registro-ir" />
                 </h:panelGroup>
 
+                <ui:remove>
+                    Formulario visible solo si el registro está habilitado y aún no se ha registrado nada.
+                </ui:remove>
                 <h:panelGroup id="formulario" layout="block"
                               rendered="#{registroBean.habilitado and registroBean.registrado eq null}">
                     <p class="texto-ayuda">Crea el espacio de tu consultorio y su primera cuenta de administración.
                         La información de cada consultorio queda separada de la de los demás.</p>
                     <p:messages id="mensajes" />
 
+                    <ui:remove>
+                        Sección 1: datos del consultorio (nombre, teléfono, correo y dirección que se usa en las confirmaciones).
+                    </ui:remove>
                     <h2 class="subtitulo-seccion">Datos del consultorio</h2>
                     <div class="rejilla">
                         <div class="campo">
@@ -63,6 +78,9 @@
                         </div>
                     </div>
 
+                    <ui:remove>
+                        Sección 2: cuenta de administración (correo, contraseña de 6 a 128 caracteres y confirmación).
+                    </ui:remove>
                     <h2 class="subtitulo-seccion">Cuenta de administración</h2>
                     <div class="rejilla">
                         <div class="campo">
@@ -96,11 +114,17 @@
                         </div>
                     </div>
 
+                    <ui:remove>
+                        Campo trampa anti-bots (honeypot): oculto por CSS; si un robot lo llena, registroBean rechaza el alta.
+                    </ui:remove>
                     <div class="campo-trampa" aria-hidden="true">
                         <h:outputLabel for="sitioWeb" value="Deja este campo vacío" />
                         <h:inputText id="sitioWeb" value="#{registroBean.sitioWeb}" pt:tabindex="-1" pt:autocomplete="off" />
                     </div>
 
+                    <ui:remove>
+                        Botón Registrar: ajax a registroBean.registrar y actualiza todo el formulario para mostrar errores o el estado de éxito.
+                    </ui:remove>
                     <p:commandButton value="Registrar consultorio" action="#{registroBean.registrar}"
                                      update="@form" icon="ui-icon-check" styleClass="btn-primario btn-bloque acceso-accion" />
                 </h:panelGroup>

@@ -14,15 +14,30 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Generador y validador del plan alimenticio por equivalentes SMAE. Todo el cálculo numérico vive aquí, en Java:
+ * la IA nunca calcula kcal ni macros. Dos responsabilidades:
+ * <ul><li>{@link #generar}: busca cuántos equivalentes de cada grupo cumplen la meta y los macros del paciente.</li>
+ * <li>{@link #validar}: revalida un plan (sumas, alimentos permitidos, estructura) al generar, al aprobar y al entregar.</li></ul>
+ * Unidad de cantidad: "medios" de equivalente (1 equivalente = 2 medios), así se manejan mitades sin decimales.
+ */
 final class GeneradorPlanes {
 
     private static final Grupo[] GRUPOS = Grupo.values();
+    // Grupos "base": se recorren todas sus cantidades posibles. Los otros tres (cereal, animal magro, grasa) no se recorren a ciegas: se calculan para completar lo que falta.
     private static final Grupo[] BASE = {Grupo.VERDURA, Grupo.FRUTA, Grupo.LEGUMINOSA, Grupo.LECHE, Grupo.ANIMAL_MODERADO};
     private static final TiempoComida[] TIEMPOS = TiempoComida.values();
 
     private GeneradorPlanes() { }
 
+    /**
+     * Genera la base del borrador: busca la mejor combinación de equivalentes por grupo que cumpla meta y macros dentro del margen,
+     * la reparte en los tiempos de comida y revalida el resultado. Falla con ReglaNegocioException si no hay meta guardada o no existe combinación.
+     * @param tratamiento plan de tratamiento (meta kcal y gramos de macros)
+     * @param permitidos alimentos del catálogo que no chocan con alergias ni exclusiones
+     */
     static PlanAlimenticio generar(PlanTratamiento tratamiento, Set<Alimento> permitidos) {
+        // Precondición: meta entre 500 y 8000 kcal y los tres macros en gramos ya calculados; sin eso no se genera nada.
         if (tratamiento == null || !valido(tratamiento.getMetaKcal()) || tratamiento.getMetaKcal() < 500
                 || tratamiento.getMetaKcal() > 8000
                 || !valido(tratamiento.getGramosProteinas()) || !valido(tratamiento.getGramosLipidos())
@@ -30,6 +45,7 @@ final class GeneradorPlanes {
             throw new ReglaNegocioException("Guarda una meta y los tres macronutrientes en Cálculo dietético para generar el borrador.");
         }
         Busqueda busqueda = new Busqueda(tratamiento, permitidos);
+        // Búsqueda exhaustiva (recursiva) del mejor reparto; guarda la combinación con la menor puntuación de desvío.
         busqueda.recorrer(0, 0, 0, 0, 0);
         if (busqueda.mejor == null) {
             throw new ReglaNegocioException("No se encontró una combinación que cumpla la meta y los macros con el catálogo SMAE inicial "
@@ -38,15 +54,22 @@ final class GeneradorPlanes {
         List<PorcionPlan> porciones = distribuir(busqueda.mejor, permitidos);
         PlanAlimenticio plan = new PlanAlimenticio(tratamiento, porciones, busqueda.kcal, busqueda.proteinas,
                 busqueda.lipidos, busqueda.carbohidratos);
+        // Defensa extra: el plan recién generado pasa por el mismo validador que se usa al aprobar.
         validar(plan, permitidos);
         return plan;
     }
 
+    /**
+     * Revalida un plan completo desde cero: recalcula kcal y macros sumando equivalentes por el aporte de su grupo SMAE y los compara con
+     * lo guardado y con la meta (dentro del margen). Se llama al generar, al aprobar y al entregar: nunca se confía en lo que viene guardado
+     * ni en lo que dijo la IA. Si algo no cuadra lanza ReglaNegocioException y la aprobación queda bloqueada.
+     */
     static void validar(PlanAlimenticio plan, Set<Alimento> permitidos) {
         double kcal = 0;
         double proteinas = 0;
         double lipidos = 0;
         double carbohidratos = 0;
+        // Acumuladores en Java: totales reales y tiempos de comida cubiertos (los cinco deben tener algo).
         Set<TiempoComida> tiempos = EnumSet.noneOf(TiempoComida.class);
         for (PorcionPlan porcion : plan.getPorciones()) {
             Grupo grupo;
@@ -65,6 +88,7 @@ final class GeneradorPlanes {
                             + "vigentes. Genera otra dieta.");
                 }
             } else {
+                // Porción del catálogo fijo: debe existir en el enum, estar permitida (sin alergias) y coincidir exactamente con la medida, grupo y nombre que el catálogo calcula.
                 Alimento alimento;
                 try {
                     alimento = Alimento.valueOf(porcion.getCodigoAlimento());
@@ -82,6 +106,7 @@ final class GeneradorPlanes {
                 }
                 grupo = alimento.grupo;
             }
+            // Aporte = equivalentes x valores del GRUPO (no del alimento ni de lo que diga la IA): así el cálculo es determinista.
             tiempos.add(porcion.getTiempo());
             double equivalentes = porcion.getEquivalentes();
             kcal += equivalentes * grupo.kcal;
@@ -89,6 +114,7 @@ final class GeneradorPlanes {
             lipidos += equivalentes * grupo.lipidos;
             carbohidratos += equivalentes * grupo.carbohidratos;
         }
+        // Tres comprobaciones: cubre todos los tiempos; los totales guardados son iguales a los recalculados; y cada total está dentro del margen de la meta.
         if (tiempos.size() != TIEMPOS.length || kcal != plan.getKcal() || proteinas != plan.getProteinas()
                 || lipidos != plan.getLipidos() || carbohidratos != plan.getCarbohidratos()
                 || !enTolerancia(kcal, plan.getMetaKcal(), plan.getMargenKcal())
@@ -97,9 +123,15 @@ final class GeneradorPlanes {
                 || !enTolerancia(carbohidratos, plan.getMetaCarbohidratos(), plan.getMargenCarbohidratos())) {
             throw new ReglaNegocioException("Las porciones no cumplen la meta guardada. Genera otro borrador.");
         }
+        // Por último se valida la estructura de los platillos (uno por tiempo, sin alimentos prohibidos, etc.).
         Platillos.validarEstructura(plan);
     }
 
+    /**
+     * Reparte las cantidades por grupo en los tiempos de comida: cada grupo coloca porciones de hasta 1 equivalente (2 medios) en sus tiempos
+     * preferidos, rotando; luego asegura que ningún tiempo quede vacío moviendo medios desde el más cargado; por último elige alimentos concretos
+     * del grupo (rotando entre los permitidos) para dar variedad.
+     */
     private static List<PorcionPlan> distribuir(int[] cantidades, Set<Alimento> permitidos) {
         int[][] distribucion = new int[TIEMPOS.length][GRUPOS.length];
         int[] totales = new int[TIEMPOS.length];
@@ -112,6 +144,7 @@ final class GeneradorPlanes {
                 totales[tiempo] += cantidad;
             }
         }
+        // Garantiza que los cinco tiempos tengan al menos medio equivalente: el tiempo vacío toma uno del tiempo con más porciones.
         for (int tiempo = 0; tiempo < TIEMPOS.length; tiempo++) {
             if (totales[tiempo] > 0) {
                 continue;
@@ -160,10 +193,15 @@ final class GeneradorPlanes {
 
     private static boolean valido(Double valor) { return valor != null && Double.isFinite(valor) && valor >= 0; }
 
+    // Un valor cuadra si está a no más de la tolerancia (margen) de la meta.
     private static boolean enTolerancia(double valor, double meta, double tolerancia) {
         return Math.abs(valor - meta) <= tolerancia;
     }
 
+    /**
+     * Búsqueda recursiva del mejor reparto. Primero recorre los grupos base; luego, para cereal, animal magro y grasa, calcula un rango
+     * acotado de cantidades que puede caer dentro del margen (así se evita probar combinaciones imposibles) y evalúa cada candidata.
+     */
     private static final class Busqueda {
         private final double metaKcal, metaProteinas, metaLipidos, metaCarbohidratos;
         private final double margenKcal, margenProteinas, margenLipidos, margenCarbohidratos;
@@ -178,6 +216,7 @@ final class GeneradorPlanes {
             metaProteinas = tratamiento.getGramosProteinas();
             metaLipidos = tratamiento.getGramosLipidos();
             metaCarbohidratos = tratamiento.getGramosCarbohidratos();
+            // Márgenes permitidos de desvío para energía y cada macro (definidos en PlanAlimenticio).
             margenKcal = PlanAlimenticio.margenEnergia(metaKcal);
             margenProteinas = PlanAlimenticio.margenMacro(metaProteinas);
             margenLipidos = PlanAlimenticio.margenMacro(metaLipidos);
@@ -191,9 +230,11 @@ final class GeneradorPlanes {
                 return;
             }
             Grupo grupo = BASE[indice];
+            // Si el grupo no tiene ningún alimento permitido (por alergias), solo se prueba 0.
             int maximo = disponibles.contains(grupo) ? grupo.limiteBase : 0;
             for (int medios = 0; medios <= maximo; medios++) {
                 cantidades[grupo.ordinal()] = medios;
+                // medios -> equivalentes (cada 2 medios es 1 equivalente).
                 double eq = medios / 2.0;
                 recorrer(indice + 1, energia + eq * grupo.kcal, p + eq * grupo.proteinas,
                         l + eq * grupo.lipidos, hc + eq * grupo.carbohidratos);
@@ -201,6 +242,7 @@ final class GeneradorPlanes {
         }
 
         // Los tres grupos restantes completan carbohidratos, proteína y grasa, en ese orden.
+        // Cada grupo restante se acota con el aporte que aún falta +/- el margen: cereal por carbohidratos, animal magro por proteína y grasa por lípidos y kcal.
         private void completar(double energia, double p, double l, double hc) {
             Grupo cereal = Grupo.CEREAL;
             Grupo animal = Grupo.ANIMAL_MAGRO;
@@ -233,19 +275,23 @@ final class GeneradorPlanes {
             }
         }
 
+        // Cantidad mínima de medios para alcanzar el aporte mínimo (ceil); 2 * aporte / aporte-por-equivalente convierte a medios.
         private int minimo(Grupo grupo, double aporteMinimo, int porEquivalente) {
             return disponibles.contains(grupo) ? Math.max(0, (int) Math.ceil(2 * aporteMinimo / porEquivalente)) : 0;
         }
 
+        // Cantidad máxima de medios sin pasarse del aporte máximo (floor).
         private int maximo(Grupo grupo, double aporteMaximo, int porEquivalente) {
             return disponibles.contains(grupo) ? (int) Math.floor(2 * aporteMaximo / porEquivalente) : 0;
         }
 
+        // Candidata completa: se descarta si algún total queda fuera del margen; si no, se puntúa y se conserva la mejor.
         private void evaluar(double energia, double p, double l, double hc) {
             if (!enTolerancia(energia, metaKcal, margenKcal) || !enTolerancia(p, metaProteinas, margenProteinas)
                     || !enTolerancia(l, metaLipidos, margenLipidos) || !enTolerancia(hc, metaCarbohidratos, margenCarbohidratos)) {
                 return;
             }
+            // Puntuación = suma de desvíos relativos a la meta (menor es mejor) más una penalización pequeña por alejarse de la cantidad preferida de cada grupo base.
             double puntuacion = Math.abs(energia - metaKcal) / metaKcal
                     + Math.abs(p - metaProteinas) / Math.max(1, metaProteinas)
                     + Math.abs(l - metaLipidos) / Math.max(1, metaLipidos)
@@ -258,6 +304,7 @@ final class GeneradorPlanes {
                     puntuacion += 0.015 * Math.abs(cantidad - grupo.preferenciaBase);
                 }
             }
+            // Se exige al menos un medio por tiempo de comida (para poder repartir) y que supere a la mejor puntuación previa.
             if (medios >= TIEMPOS.length && puntuacion < mejorPuntuacion) {
                 mejorPuntuacion = puntuacion;
                 mejor = Arrays.copyOf(cantidades, cantidades.length);

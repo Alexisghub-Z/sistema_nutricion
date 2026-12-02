@@ -6,10 +6,13 @@ import javax.persistence.*;
 
 /** Hilo de WhatsApp entre una persona y el consultorio. Hay uno por teléfono y consultorio. */
 @Entity
+// La restricción única garantiza un solo hilo por consultorio y teléfono; el índice acelera la bandeja
+// de conversaciones que esperan a una persona, ordenadas por antigüedad.
 @Table(name = "conversaciones_whatsapp",
         uniqueConstraints = @UniqueConstraint(name = "uq_conv_wa_consultorio_tel", columnNames = {"consultorio_id", "telefono"}),
         indexes = @Index(name = "idx_conv_wa_estado_espera", columnList = "consultorio_id, estado, fecha_ultimo_entrante"))
 @NamedQueries({
+    // Consultas con nombre (JPQL): se validan al arrancar y los servicios las invocan por su nombre.
     @NamedQuery(name = "ConversacionWhatsapp.porTelefono",
             query = "SELECT c FROM ConversacionWhatsapp c WHERE c.consultorio = :consultorio AND c.telefono = :telefono"),
     @NamedQuery(name = "ConversacionWhatsapp.pendientes",
@@ -24,10 +27,12 @@ public class ConversacionWhatsapp implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    // Llave primaria autoincremental: la genera MySQL al insertar (estrategia IDENTITY).
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Consultorio que recibe los mensajes (obligatorio).
     @ManyToOne(optional = false)
     @JoinColumn(name = "consultorio_id", nullable = false)
     private Consultorio consultorio;
@@ -41,13 +46,16 @@ public class ConversacionWhatsapp implements Serializable {
     @Column(nullable = false, length = 20)
     private String telefono;
 
+    // Nombre del perfil de WhatsApp de la persona, si lo envió.
     @Column(name = "nombre_contacto", length = 120)
     private String nombreContacto;
 
+    // Quién atiende ahora: empieza con el asistente automático (BOT).
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoConversacion estado = EstadoConversacion.BOT;
 
+    // Por qué el asistente pasó la conversación a una persona, y cuándo (derivadaEn).
     @Enumerated(EnumType.STRING)
     @Column(name = "motivo_derivacion", length = 20)
     private MotivoDerivacion motivoDerivacion;
@@ -56,10 +64,12 @@ public class ConversacionWhatsapp implements Serializable {
     @Column(name = "derivada_en")
     private Date derivadaEn;
 
+    // Último mensaje recibido del paciente; sirve para ordenar la bandeja por tiempo de espera.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_ultimo_entrante", nullable = false)
     private Date fechaUltimoEntrante;
 
+    // Último mensaje enviado por el consultorio.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_ultimo_saliente")
     private Date fechaUltimoSaliente;
@@ -68,6 +78,8 @@ public class ConversacionWhatsapp implements Serializable {
     @Column(name = "fecha_creacion", nullable = false)
     private Date fechaCreacion;
 
+    // @PrePersist: antes del primer INSERT pone la fecha de creación y, si falta, la del último mensaje
+    // entrante.
     @PrePersist
     void alCrear() {
         Date ahora = new Date();
@@ -87,6 +99,7 @@ public class ConversacionWhatsapp implements Serializable {
         return nombreContacto != null && !nombreContacto.trim().isEmpty() ? nombreContacto : "+" + telefono;
     }
 
+    // Getters y setters simples: solo leen o asignan el campo correspondiente.
     public Long getId() { return id; }
     public Consultorio getConsultorio() { return consultorio; }
     public void setConsultorio(Consultorio consultorio) { this.consultorio = consultorio; }
@@ -108,6 +121,8 @@ public class ConversacionWhatsapp implements Serializable {
     public void setFechaUltimoSaliente(Date fechaUltimoSaliente) { this.fechaUltimoSaliente = fechaUltimoSaliente; }
     public Date getFechaCreacion() { return fechaCreacion; }
 
+    // Igualdad por identidad de base de datos: dos objetos son el mismo registro si tienen el mismo id. Un
+    // objeto todavía no guardado (id nulo) nunca es igual a otro.
     @Override
     public int hashCode() { return id == null ? 0 : id.hashCode(); }
 

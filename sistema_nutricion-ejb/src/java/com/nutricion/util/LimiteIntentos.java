@@ -9,9 +9,12 @@ import java.util.Deque;
  */
 public final class LimiteIntentos {
 
+    // Máximo 3 rechazos dentro de una ventana de 10 minutos.
     public static final int MAXIMO = 3;
     public static final long VENTANA_MS = 10L * 60 * 1000;
 
+    // Clase de utilidad: no se instancia. La cola de rechazos la guarda quien llama (por ejemplo la sesión
+    // web).
     private LimiteIntentos() {
     }
 
@@ -23,6 +26,8 @@ public final class LimiteIntentos {
         return rechazos.size() < MAXIMO;
     }
 
+    // Anota la hora de un nuevo rechazo al final de la cola (la cola queda ordenada del más antiguo al más
+    // reciente).
     public static void registrarRechazo(Deque<Long> rechazos, long ahora) {
         rechazos.addLast(ahora);
     }
@@ -32,6 +37,8 @@ public final class LimiteIntentos {
         if (rechazos.isEmpty()) {
             return 0;
         }
+        // Tiempo que falta para que el rechazo más antiguo salga de la ventana; se redondea hacia arriba a
+        // minutos y nunca es menor de 1.
         long restante = VENTANA_MS - (ahora - rechazos.peekFirst());
         return Math.max(1, (restante + 59_999) / 60_000);
     }

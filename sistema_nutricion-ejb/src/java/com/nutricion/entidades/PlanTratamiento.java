@@ -7,23 +7,32 @@ import java.util.Date;
 import java.util.List;
 import javax.persistence.*;
 
+/**
+ * Plan de tratamiento nutricional de un paciente (HU-22 a HU-24): objetivo, fórmula de gasto
+ * energético, factor de actividad, meta calórica y reparto de macronutrientes en porcentaje y en
+ * gramos. Sirve de base para los planes alimenticios.
+ */
 @Entity
 @Table(name = "planes_tratamiento")
 @NamedQueries({
+    // Consultas con nombre (JPQL): se validan al arrancar y los servicios las invocan por su nombre.
     @NamedQuery(name = "PlanTratamiento.porPaciente", query = "SELECT p FROM PlanTratamiento p WHERE p.paciente = :paciente ORDER BY p.fecha DESC, p.id DESC")
 })
 public class PlanTratamiento implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    // Llave primaria autoincremental: la genera MySQL al insertar (estrategia IDENTITY).
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Paciente al que pertenece el plan (obligatorio).
     @ManyToOne(optional = false)
     @JoinColumn(name = "paciente_id", nullable = false)
     private Paciente paciente;
 
+    // Objetivo, fórmula y factor de actividad elegidos; se guardan como texto.
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private ObjetivoTratamiento objetivo = ObjetivoTratamiento.MANTENIMIENTO;
@@ -36,6 +45,8 @@ public class PlanTratamiento implements Serializable {
     @Column(name = "factor_actividad", nullable = false, length = 30)
     private FactorActividad factorActividad = FactorActividad.MODERADO;
 
+    // Datos del paciente usados en el cálculo, guardados para poder explicar el resultado aunque luego
+    // cambien las mediciones.
     @Column(name = "peso_usado")
     private Double pesoUsado;
 
@@ -45,17 +56,22 @@ public class PlanTratamiento implements Serializable {
     @Column(name = "grasa_usada")
     private Double grasaUsada;
 
+    // Gasto energético basal calculado con la fórmula elegida (kcal/día).
     private Double geb;
 
+    // Gasto total = GEB multiplicado por el factor de actividad.
     @Column(name = "gasto_total")
     private Double gastoTotal;
 
+    // Kcal que se suman o restan según el objetivo (por ejemplo -500 para pérdida).
     @Column(name = "ajuste_kcal")
     private Integer ajusteKcal = 0;
 
+    // Meta calórica diaria = gasto total + ajuste.
     @Column(name = "meta_kcal")
     private Double metaKcal;
 
+    // Reparto de la energía en porcentajes; por omisión 20/30/50.
     @Column(name = "pct_proteinas", nullable = false)
     private Integer pctProteinas = 20;
 
@@ -65,6 +81,7 @@ public class PlanTratamiento implements Serializable {
     @Column(name = "pct_carbohidratos", nullable = false)
     private Integer pctCarbohidratos = 50;
 
+    // Gramos diarios de cada macronutriente, derivados de la meta y los porcentajes.
     @Column(name = "gramos_proteinas")
     private Double gramosProteinas;
 
@@ -74,6 +91,7 @@ public class PlanTratamiento implements Serializable {
     @Column(name = "gramos_carbohidratos")
     private Double gramosCarbohidratos;
 
+    // @Lob: notas libres del nutriólogo, sin límite práctico de longitud.
     @Lob
     private String observaciones;
 
@@ -81,9 +99,11 @@ public class PlanTratamiento implements Serializable {
     @Column(nullable = false)
     private Date fecha;
 
+    // Al borrar el tratamiento se borran también sus planes alimenticios (cascade REMOVE).
     @OneToMany(mappedBy = "tratamiento", cascade = CascadeType.REMOVE)
     private List<PlanAlimenticio> planesAlimenticios = new ArrayList<>();
 
+    // @PrePersist: antes del INSERT asigna la fecha y recalcula los gramos de macronutrientes.
     @PrePersist
     void alCrear() {
         if (fecha == null) {
@@ -92,12 +112,17 @@ public class PlanTratamiento implements Serializable {
         recalcularMacros();
     }
 
+    /**
+     * Convierte los porcentajes en gramos: proteínas y carbohidratos aportan 4 kcal por gramo y los
+     * lípidos 9 kcal por gramo.
+     */
     public void recalcularMacros() {
         gramosProteinas = CalculosNutricion.gramosMacro(metaKcal, pctProteinas, 4);
         gramosLipidos = CalculosNutricion.gramosMacro(metaKcal, pctLipidos, 9);
         gramosCarbohidratos = CalculosNutricion.gramosMacro(metaKcal, pctCarbohidratos, 4);
     }
 
+    // Getters y setters simples: solo leen o asignan el campo correspondiente.
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Paciente getPaciente() { return paciente; }
@@ -139,6 +164,8 @@ public class PlanTratamiento implements Serializable {
     public Date getFecha() { return fecha; }
     public void setFecha(Date fecha) { this.fecha = fecha; }
 
+    // Igualdad por identidad de base de datos: dos objetos son el mismo registro si tienen el mismo id. Un
+    // objeto todavía no guardado (id nulo) nunca es igual a otro.
     @Override
     public int hashCode() { return id == null ? 0 : id.hashCode(); }
 

@@ -3,6 +3,10 @@
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core">
+    <ui:remove>
+        Fragmento reutilizable para mostrar un plan alimenticio. Recibe por ui:param: plan, tiempos (lista de tiempos de comida) y mostrarMeta. El expediente lo usa con mostrarMeta verdadero y el portal del paciente con falso, para ocultar los datos técnicos.
+        Primer bloque (solo nutriólogo): meta guardada, ajustes pedidos, aporte estimado y margen del generador.
+    </ui:remove>
     <h:panelGroup rendered="#{mostrarMeta}" layout="block" styleClass="plan-smae-meta">
         <dl>
             <dt>Meta guardada</dt>
@@ -22,6 +26,9 @@
             ±<h:outputText value="#{plan.margenCarbohidratos}"><f:convertNumber maxFractionDigits="2" locale="es_MX" /></h:outputText> g de carbohidratos
         </p>
     </h:panelGroup>
+    <ui:remove>
+        Una tarjeta por tiempo de comida con sus porciones (alimento y medida) y los platillos propuestos por IA.
+    </ui:remove>
     <div class="plan-smae-tiempos">
         <ui:repeat value="#{tiempos}" var="tiempo">
             <section class="comparativo-card">

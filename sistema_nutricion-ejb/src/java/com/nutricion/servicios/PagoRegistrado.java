@@ -6,6 +6,11 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /** Datos de un pago registrado que puede consultar recepción, sin información clínica. */
+/*
+ * DTO inmutable que PagoFacade.registrados arma a partir de una consulta JPQL. Si el paciente fue eliminado,
+ * el nombre llega como "Paciente eliminado" y la fecha de consulta sale de la copia guardada en el pago.
+ * Es Serializable para poder vivir en beans JSF con alcance de vista o sesión.
+ */
 public final class PagoRegistrado implements Serializable {
 
     private static final long serialVersionUID = 1L;

@@ -29,6 +29,9 @@ import javax.faces.view.ViewScoped;
 import javax.inject.Named;
 
 /** Flujo público de disponibilidad, reserva y confirmación (HU-19 a HU-21). */
+// Portal público de reservas (sin login). Pasos de la pantalla: 1) elegir consultorio, 2) elegir fecha,
+// 3) elegir un horario libre (slot), 4) capturar datos del paciente y 5) confirmar. ViewScoped mantiene la
+// selección mientras el usuario interactúa con AJAX en la misma página.
 @Named
 @ViewScoped
 public class ReservaPublicaBean implements Serializable {
@@ -46,23 +49,31 @@ public class ReservaPublicaBean implements Serializable {
     @EJB
     private NotificacionService notificacionService;
     @EJB
+    // Sincroniza con Google Calendar del consultorio (nombre completo de la clase en lugar de import).
     private com.nutricion.servicios.SincronizadorCalendario sincronizador;
 
+    // Estado del asistente de reserva: consultorios disponibles, consultorio y fecha elegidos, horarios libres
+    // del día y el horario seleccionado (en milisegundos, para enviarlo fácilmente desde la vista).
     private List<Consultorio> consultorios = new ArrayList<>();
     private Long consultorioId;
     private Date fecha;
     private List<Date> slots = new ArrayList<>();
     private Long slotSeleccionadoMs;
 
+    // Datos capturados del paciente y de la cita; citaConfirmada se llena al terminar y cambia la vista a la confirmación.
     private Paciente paciente = new Paciente();
     private Cita cita = new Cita();
     private Cita citaConfirmada;
     private boolean confirmacionWhatsapp;
     private boolean confirmacionEnviada;
 
+    /**
+     * Inicializa la reserva al abrir la página. Acepta ?c=slug para llegar directo al consultorio desde un enlace compartido.
+     */
     @PostConstruct
     public void iniciar() {
         consultorios = consultorioFacade.activos();
+        // El slug es el identificador legible del consultorio en la URL; solo se acepta si existe y está activo.
         String slug = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap().get("c");
         if (slug != null) {
             Consultorio elegido = consultorioFacade.porSlug(slug);
@@ -75,23 +86,34 @@ public class ReservaPublicaBean implements Serializable {
             // Sin enlace de consultorio solo se preselecciona cuando hay uno; con varios, el paciente elige.
             consultorioId = consultorios.get(0).getId();
         }
+        // Por defecto se propone el día de mañana y una cita presencial.
         fecha = Fechas.sumarDias(new Date(), 1);
         cita.setTipo(TipoCita.PRESENCIAL);
         cargarHorarios();
     }
 
+    /**
+     * Recalcula los horarios libres del día elegido (se llama al cambiar consultorio o fecha) y borra la selección anterior.
+     */
     public void cargarHorarios() {
         Consultorio c = consultorioSeleccionado();
+        // El EJB calcula los slots con los horarios laborales del consultorio, menos las citas ya ocupadas.
         slots = disponibilidadService.slotsDisponibles(fecha, c);
         slotSeleccionadoMs = null;
     }
 
+    /**
+     * Guarda el horario que el paciente pulsó.
+     */
     public void seleccionarSlot(Date slot) {
         if (slot != null) {
             this.slotSeleccionadoMs = slot.getTime();
         }
     }
 
+    /**
+     * Hora de un slot en formato 24 h para los botones de horario.
+     */
     public String horaSlot(Date slot) {
         return new SimpleDateFormat("HH:mm", new Locale("es", "MX")).format(slot);
     }
@@ -123,7 +145,13 @@ public class ReservaPublicaBean implements Serializable {
         return "";
     }
 
+    /**
+     * Crea la cita. Antes valida el teléfono si eligió WhatsApp y un límite de intentos fallidos por sesión
+     * (evita que alguien pruebe muchos datos de contacto para averiguar quién es paciente). Luego el EJB guarda paciente y cita validando que el
+     * horario siga libre, se sincroniza el calendario y se envía la confirmación.
+     */
     public void reservar() {
+        // Evita doble reserva si el botón se pulsa de nuevo cuando ya se mostró la confirmación.
         if (citaConfirmada != null) {
             return;
         }
@@ -132,6 +160,7 @@ public class ReservaPublicaBean implements Serializable {
             return;
         }
         Deque<Long> rechazos = rechazosDeContacto();
+        // synchronized: la cola de rechazos vive en la sesión y podría usarse desde dos peticiones a la vez.
         synchronized (rechazos) {
             if (!LimiteIntentos.permitido(rechazos, System.currentTimeMillis())) {
                 Mensajes.error("Hiciste varios intentos que no se pudieron completar. Vuelve a intentarlo en "
@@ -147,24 +176,32 @@ public class ReservaPublicaBean implements Serializable {
             }
             Consultorio c = consultorioSeleccionado();
             cita.setFechaHora(new Date(slotSeleccionadoMs));
+            // agendarPublica valida datos y disponibilidad en el servidor; aunque el slot se viera libre, si otra persona
+            // lo tomó un instante antes, el EJB lo rechaza y se muestra el mensaje.
             citaConfirmada = citaFacade.agendarPublica(paciente, cita, c);
             // La cita ya está guardada: se publica en el Google Calendar del consultorio sin esperar los 5 min.
             sincronizador.sincronizarAhora(c);
+            // Si falla el envío de confirmación la cita sigue siendo válida: solo se avisa que no se envió.
             try {
                 confirmacionEnviada = notificacionService.enviarConfirmacion(citaConfirmada, confirmacionWhatsapp);
             } catch (EJBException e) {
                 confirmacionEnviada = false;
             }
             Mensajes.info("Tu cita quedó agendada con código " + citaConfirmada.getCodigo() + ".");
+            // Se limpia el formulario para que no queden los datos personales del paciente en la vista.
             paciente = new Paciente();
             cita = new Cita();
             cita.setTipo(TipoCita.PRESENCIAL);
             cargarHorarios();
         } catch (ContactoReservaException e) {
+            // Rechazo por datos de contacto (correo y teléfono que no corresponden al mismo paciente, o paciente que ya
+            // tiene una cita próxima): siempre el mismo mensaje, sin revelar
+            // de quién es el correo o teléfono, y cuenta como intento fallido para el límite.
             synchronized (rechazos) {
                 LimiteIntentos.registrarRechazo(rechazos, System.currentTimeMillis());
             }
             Mensajes.error(e);
+            // En cualquier error se recargan los horarios, por si el slot elegido ya no está libre.
             cargarHorarios();
         } catch (Exception e) {
             Mensajes.error(e);
@@ -179,6 +216,9 @@ public class ReservaPublicaBean implements Serializable {
         return (Deque<Long>) sesion.computeIfAbsent("reserva.rechazosContacto", k -> new ArrayDeque<Long>());
     }
 
+    /**
+     * Vuelve al paso inicial para hacer otra reserva.
+     */
     public void nuevaReserva() {
         citaConfirmada = null;
         confirmacionWhatsapp = false;
@@ -186,6 +226,7 @@ public class ReservaPublicaBean implements Serializable {
         cargarHorarios();
     }
 
+    // Opciones de confirmación por WhatsApp (solo si el servicio está configurado en el servidor).
     public boolean isWhatsappDisponible() {
         return notificacionService.whatsappDisponible();
     }
@@ -198,6 +239,9 @@ public class ReservaPublicaBean implements Serializable {
         this.confirmacionWhatsapp = confirmacionWhatsapp;
     }
 
+    /**
+     * Texto que se muestra en la confirmación según si se pudo enviar el aviso y por qué medio.
+     */
     public String getMensajeConfirmacion() {
         if (!confirmacionEnviada) {
             return "El envío de la confirmación no está disponible. Usa tu código para consultar la cita.";
@@ -205,6 +249,10 @@ public class ReservaPublicaBean implements Serializable {
         return confirmacionWhatsapp ? "Confirmación enviada por WhatsApp." : "Confirmación enviada por correo.";
     }
 
+    /**
+     * Busca el consultorio elegido dentro de la lista de activos cargada; si el id no está ahí, devuelve null
+     * (un id manipulado no da acceso a consultorios inactivos).
+     */
     private Consultorio consultorioSeleccionado() {
         if (consultorioId == null) {
             return null;
@@ -212,6 +260,7 @@ public class ReservaPublicaBean implements Serializable {
         return consultorios.stream().filter(c -> consultorioId.equals(c.getId())).findFirst().orElse(null);
     }
 
+    // Getters y setters; getFechaMinima impide elegir fechas pasadas en el calendario de la vista.
     public Date getFechaMinima() { return new Date(); }
     public List<Consultorio> getConsultorios() { return consultorios; }
     public Long getConsultorioId() { return consultorioId; }

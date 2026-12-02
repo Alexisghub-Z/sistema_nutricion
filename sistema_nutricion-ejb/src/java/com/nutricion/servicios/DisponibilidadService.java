@@ -16,12 +16,21 @@ import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
+/**
+ * Servicio de disponibilidad de la agenda: configuración del consultorio (duración, anticipación, plazos),
+ * horario laboral por día en bloques, validación de que una cita caiga en horario y cálculo de los
+ * horarios libres que ve el portal público.
+ * <p>
+ * EJB {@code @Stateless} sin estado propio: cada llamada corre en la transacción del contenedor
+ * (o se une a la del llamador, por ejemplo cuando lo usa {@link CitaFacade}).
+ */
 @Stateless
 public class DisponibilidadService {
 
     @PersistenceContext(unitName = "NutricionPU")
     private EntityManager em;
 
+    /** Configuración de agenda del consultorio; si aún no existe devuelve una nueva con valores por defecto (sin guardarla). */
     public ConfiguracionAgenda obtenerConfiguracion(Consultorio consultorio) {
         return em.createQuery("SELECT c FROM ConfiguracionAgenda c WHERE c.consultorio = :consultorio ORDER BY c.id",
                 ConfiguracionAgenda.class)
@@ -29,6 +38,11 @@ public class DisponibilidadService {
                 .getResultStream().findFirst().orElseGet(ConfiguracionAgenda::new);
     }
 
+    /**
+     * Guarda la configuración de agenda y el horario semanal del consultorio (HU-15).
+     * Primero valida todos los rangos permitidos; después bloquea el consultorio para que no se agenden citas
+     * mientras cambia el horario. Si cualquier día es inválido, la transacción completa se revierte.
+     */
     public void guardar(Consultorio consultorio, ConfiguracionAgenda cfg, List<HorarioLaboral> horarios) {
         if (cfg == null) {
             throw new ReglaNegocioException("Configuración inválida.");
@@ -51,9 +65,11 @@ public class DisponibilidadService {
         if (cfg.getMinutosExpiracionApartado() < 1 || cfg.getMinutosExpiracionApartado() > 1440) {
             throw new ReglaNegocioException("La expiración debe estar entre 1 y 1440 minutos.");
         }
+        // Bloqueo pesimista del consultorio: es el mismo candado que usa CitaFacade al agendar.
         if (consultorio == null || em.find(Consultorio.class, consultorio.getId(), LockModeType.PESSIMISTIC_WRITE) == null) {
             throw new ReglaNegocioException("Selecciona un consultorio.");
         }
+        // Se copian los valores validados sobre el registro existente (o uno nuevo, que se inserta).
         ConfiguracionAgenda actual = obtenerConfiguracion(consultorio);
         actual.setDuracionConsultaMin(cfg.getDuracionConsultaMin());
         actual.setAnticipacionMinimaHoras(cfg.getAnticipacionMinimaHoras());
@@ -64,6 +80,7 @@ public class DisponibilidadService {
         if (actual.getId() == null) {
             em.persist(actual);
         }
+        // Por cada día de la semana (1 = lunes ... 7 = domingo) se normalizan y reemplazan sus bloques.
         for (HorarioLaboral h : horarios) {
             if (h.getDiaSemana() < 1 || h.getDiaSemana() > 7) {
                 throw new ReglaNegocioException("Día de la semana inválido.");
@@ -96,6 +113,7 @@ public class DisponibilidadService {
             }
             minutos.add(new int[]{ini, fin});
         }
+        // Se ordenan por hora de inicio para detectar encimados y unir bloques contiguos (p. ej. 09-12 y 12-14 = 09-14).
         minutos.sort((a, b) -> Integer.compare(a[0], b[0]));
         List<int[]> unidos = new ArrayList<>();
         for (int[] actual : minutos) {
@@ -123,6 +141,7 @@ public class DisponibilidadService {
     }
 
     /** Bloques vigentes del día en minutos desde medianoche: {inicio, fin}. */
+    // Se ignoran en silencio los bloques mal formados para no romper el cálculo de disponibilidad.
     static List<int[]> bloques(HorarioLaboral h) {
         List<int[]> lista = new ArrayList<>();
         for (BloqueHorario b : h.getBloquesVigentes()) {
@@ -135,10 +154,12 @@ public class DisponibilidadService {
         return lista;
     }
 
+    /** Convierte minutos desde medianoche al texto HH:mm. */
     private static String aTexto(int minutos) {
         return String.format("%02d:%02d", minutos / 60, minutos % 60);
     }
 
+    /** Devuelve siempre los 7 días: los guardados en la base y, para los que falten, el horario predeterminado. */
     public List<HorarioLaboral> listarHorarios(Consultorio consultorio) {
         List<HorarioLaboral> guardados = em.createNamedQuery("HorarioLaboral.todos", HorarioLaboral.class)
                 .setParameter("consultorio", consultorio).getResultList();
@@ -152,16 +173,19 @@ public class DisponibilidadService {
         return semana;
     }
 
+    /** Horario de un día del consultorio, o el predeterminado si no se ha configurado. */
     private HorarioLaboral horarioDelDia(int dia, Consultorio consultorio) {
         return em.createNamedQuery("HorarioLaboral.porDia", HorarioLaboral.class)
                 .setParameter("dia", dia).setParameter("consultorio", consultorio).setMaxResults(1)
                 .getResultStream().findFirst().orElseGet(() -> horarioPredeterminado(dia));
     }
 
+    /** Horario por defecto: 09:00 a 19:00 de lunes a sábado; el domingo (7) no se labora. */
     private HorarioLaboral horarioPredeterminado(int dia) {
         return new HorarioLaboral(dia, "09:00", "19:00", dia != 7);
     }
 
+    /** Lanza una regla de negocio si la cita no cabe completa dentro de algún bloque laboral de ese día. */
     public void validarDentroDeHorario(Date inicio, int duracionMin, Consultorio consultorio) {
         HorarioLaboral h = horarioDelDia(diaSemanaIso(inicio), consultorio);
         if (bloques(h).isEmpty()) {
@@ -169,6 +193,7 @@ public class DisponibilidadService {
         }
         Calendar cal = Calendar.getInstance();
         cal.setTime(inicio);
+        // Se trabaja en minutos desde medianoche para comparar fácilmente con los bloques.
         int iniCita = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
         if (!citaDentroDeBloques(h, iniCita, duracionMin)) {
             throw new ReglaNegocioException("El horario de atención para " + h.getNombreDia()
@@ -190,11 +215,13 @@ public class DisponibilidadService {
     /** Calcula los horarios libres reales de un día para reservación en línea (HU-15, HU-19). */
     // Las lecturas de disponibilidad y las escrituras usan las mismas citas activas.
     public List<Cita> citasQueOcupan(Date desde, Date hasta, Consultorio consultorio) {
+        // Se adelanta 180 min (duración máxima de una cita) el inicio de la búsqueda, para incluir citas que empezaron antes pero siguen en curso.
         return em.createNamedQuery("Cita.choques", Cita.class)
                 .setParameter("desde", Fechas.sumarMinutos(desde, -180)).setParameter("hasta", hasta)
                 .setParameter("consultorio", consultorio).getResultList();
     }
 
+    /** Eventos ocupados importados de Google Calendar que se traslapan con el intervalo [desde, hasta). */
     public List<BloqueoCalendario> bloqueos(Date desde, Date hasta, Consultorio consultorio) {
         return em.createQuery("SELECT b FROM BloqueoCalendario b WHERE b.consultorio = :consultorio "
                 + "AND b.inicio < :hasta AND b.fin > :desde ORDER BY b.inicio", BloqueoCalendario.class)
@@ -202,6 +229,11 @@ public class DisponibilidadService {
                 .setParameter("hasta", hasta).getResultList();
     }
 
+    /**
+     * Horarios libres de un día para reservar en línea: turnos del tamaño de la duración de consulta dentro de
+     * los bloques laborales, quitando los que no cumplen la anticipación mínima, los que chocan con una cita
+     * activa y los ocupados en Google Calendar. Un consultorio inactivo no ofrece horarios.
+     */
     public List<Date> slotsDisponibles(Date dia, Consultorio consultorio) {
         List<Date> libres = new ArrayList<>();
         if (dia == null || consultorio == null || !consultorio.isActivo()) {
@@ -219,6 +251,7 @@ public class DisponibilidadService {
         List<Cita> ocupadas = citasQueOcupan(inicioDia, finDia, consultorio);
         List<BloqueoCalendario> bloqueos = bloqueos(inicioDia, finDia, consultorio);
 
+        // Regla de anticipación: no se ofrecen turnos que empiecen antes de ahora + N horas configuradas.
         Date limiteMinimo = Fechas.sumarMinutos(new Date(), cfg.getAnticipacionMinimaHoras() * 60);
 
         for (int min : inicioDeTurnos(h, duracion)) {
@@ -231,6 +264,7 @@ public class DisponibilidadService {
             for (Cita c : ocupadas) {
                 Date cInicio = c.getFechaHora();
                 Date cFin = Fechas.sumarMinutos(cInicio, c.getDuracionMinutos());
+                // Dos intervalos se traslapan si cada uno empieza antes de que el otro termine.
                 if (slotInicio.before(cFin) && slotFin.after(cInicio)) {
                     choca = true;
                     break;
@@ -254,6 +288,7 @@ public class DisponibilidadService {
         return inicios;
     }
 
+    /** Convierte el día de la semana de Calendar (domingo = 1) a formato ISO (lunes = 1 ... domingo = 7). */
     private static int diaSemanaIso(Date fecha) {
         Calendar c = Calendar.getInstance();
         c.setTime(fecha);
@@ -261,6 +296,7 @@ public class DisponibilidadService {
         return dow == Calendar.SUNDAY ? 7 : dow - 1;
     }
 
+    /** Convierte HH:mm a minutos desde medianoche; devuelve -1 si el texto no es una hora válida. */
     private static int aMinutos(String hhmm) {
         if (hhmm == null || !hhmm.matches("\\d{2}:\\d{2}")) {
             return -1;

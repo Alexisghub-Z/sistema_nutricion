@@ -26,6 +26,9 @@ public class DietaIaService {
     @EJB
     private PlanAlimenticioFacade planes;
 
+    /**
+     * Indica si hay un proveedor de IA configurado (clave y modelo); la pantalla lo usa para habilitar o no los botones de IA.
+     */
     public boolean iaConfigurada() {
         return IaClient.configurado() != null;
     }
@@ -45,6 +48,9 @@ public class DietaIaService {
         return ajustar(pacienteId, usuarioId, instruccion, actual, ajustes, PlatillosIa.proveedorConfigurado());
     }
 
+    /**
+     * Versión con el proveedor de IA inyectado como parámetro (visibilidad de paquete) para poder probar el flujo con una IA simulada sin llamar al servicio real.
+     */
     PlanAlimenticio ajustar(Long pacienteId, Long usuarioId, String instruccion, PlanAlimenticio actual,
             AjustesPlan ajustes, ProveedorJson ia) {
         // Ajuste en lenguaje natural ("sin lácteos", "más variedad"): 1) la IA lo convierte a un JSON
@@ -52,6 +58,7 @@ public class DietaIaService {
         // 3) se regenera TODA la dieta con los ajustes acumulados. Si algo falla no se pierde el borrador anterior.
         String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
         Ajuste ajuste = PlatillosIa.interpretarAjuste(ia, texto);
+        // Si el ajuste intenta tocar la meta calórica o los macros, Java lo rechaza: eso solo se cambia en Cálculo dietético.
         if (ajuste.rechazo != null) {
             throw new com.nutricion.util.ReglaNegocioException("No se aplicó el ajuste: " + ajuste.rechazo
                     + " Para cambiar la meta o los macros usa Cálculo dietético.");
@@ -63,6 +70,10 @@ public class DietaIaService {
         return plan;
     }
 
+    /**
+     * Flujo central de generación: Java calcula la base, la IA elige alimentos, Java valida y arma el borrador.
+     * Es el corazón de "la IA propone, Java valida".
+     */
     PlanAlimenticio construir(Long pacienteId, Long usuarioId, AjustesPlan ajustes, ProveedorJson ia) {
         // 1) Java: meta y equivalentes por tiempo, ya sin los alimentos que el nutriólogo pidió excluir.
         PlanAlimenticio base = planes.generar(pacienteId, usuarioId, ajustes.getExcluidos());
@@ -71,6 +82,7 @@ public class DietaIaService {
         // 3) IA elige alimentos y Java valida (con un reintento). 4) Se arma el borrador con totales reales.
         DietaIa.Resultado resultado = DietaIa.generar(ia, base, bloqueados, ajustes.getEstilos());
         PlanAlimenticio plan = DietaIa.armar(base, resultado);
+        // Se dejan los platillos vacíos (se proponen en otro paso) y solo se guarda el resumen de los ajustes pedidos para registrarlo con el plan.
         plan.asignarPlatillos(Collections.<com.nutricion.entidades.PlatilloPlan>emptyList(), ajustes.getResumen());
         return plan;
     }

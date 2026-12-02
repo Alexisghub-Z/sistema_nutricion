@@ -22,6 +22,7 @@ import javax.inject.Named;
 public class SimuladorBean implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    // Límite de longitud del mensaje y número de mensajes previos que se envían como contexto.
     private static final int MAXIMO_CARACTERES = 1000;
     private static final int MENSAJES_DE_CONTEXTO = 8;
 
@@ -31,6 +32,7 @@ public class SimuladorBean implements Serializable {
     @Inject
     private LoginBean login;
 
+    // Conversación simulada (solo en memoria de la vista), texto escrito y si ya fue derivada a una persona.
     private final List<Linea> lineas = new ArrayList<>();
     private String texto;
     private boolean derivada;
@@ -58,21 +60,34 @@ public class SimuladorBean implements Serializable {
         public boolean isNota() { return nota; }
     }
 
+    /**
+     * Envía el texto escrito en la caja y la vacía.
+     */
     public void enviar() {
         procesar(texto);
         texto = null;
     }
 
+    /**
+     * Envía uno de los mensajes de ejemplo de los botones de la vista.
+     */
     public void enviarEjemplo(String ejemplo) {
         procesar(ejemplo);
     }
 
+    /**
+     * Empieza una conversación de prueba nueva.
+     */
     public void reiniciar() {
         lineas.clear();
         derivada = false;
         texto = null;
     }
 
+    /**
+     * Procesa un mensaje simulado: valida, lo agrega como mensaje del paciente y pide al asistente su decisión
+     * (responder o derivar a una persona), igual que en el servicio real pero sin enviar nada por WhatsApp.
+     */
     private void procesar(String entrada) {
         String mensaje = entrada == null ? "" : entrada.trim();
         if (mensaje.isEmpty()) {
@@ -84,12 +99,14 @@ public class SimuladorBean implements Serializable {
             return;
         }
         lineas.add(new Linea(true, mensaje, "", false));
+        // Igual que en producción: tras derivar, el asistente deja de contestar para no interferir con la persona.
         if (derivada) {
             lineas.add(new Linea(false, "Conversación derivada: el asistente guarda silencio y no responde. "
                     + "En el servicio real seguiría así 24 horas o hasta marcarla como atendida.", "", true));
             return;
         }
         try {
+            // Llama al mismo EJB del asistente en modo simulación, con el consultorio activo y los últimos mensajes.
             Decision decision = asistente.simular(login.getConsultorioActivo(), contexto(), mensaje);
             boolean deriva = decision.getAccion() == Accion.DERIVAR;
             lineas.add(new Linea(false, decision.getTexto(), detalle(decision, deriva), false));
@@ -115,6 +132,9 @@ public class SimuladorBean implements Serializable {
         return new ArrayList<>(turnos.subList(desde, turnos.size()));
     }
 
+    /**
+     * Traduce el origen técnico de la decisión a un texto legible que se muestra debajo de cada respuesta.
+     */
     private static String detalle(Decision d, boolean deriva) {
         String origen;
         switch (d.getOrigen()) {
@@ -127,6 +147,7 @@ public class SimuladorBean implements Serializable {
         return origen;
     }
 
+    // Getters y setters para la vista.
     public List<Linea> getLineas() { return lineas; }
     public String getTexto() { return texto; }
     public void setTexto(String texto) { this.texto = texto; }

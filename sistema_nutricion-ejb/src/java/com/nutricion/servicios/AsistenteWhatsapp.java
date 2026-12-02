@@ -47,6 +47,7 @@ import javax.ejb.TransactionAttributeType;
 public class AsistenteWhatsapp {
 
     private static final Logger LOG = Logger.getLogger(AsistenteWhatsapp.class.getName());
+    // Cuántos mensajes previos se dan a la IA como contexto: suficientes para entender la plática, sin gastar tokens de más.
     private static final int MENSAJES_DE_CONTEXTO = 8;
 
     @EJB
@@ -58,7 +59,12 @@ public class AsistenteWhatsapp {
     @EJB
     private DisponibilidadService disponibilidad;
 
-    /** Punto de entrada del webhook. Se ejecuta en otro hilo; ningún error sale de aquí. */
+    /**
+     * Punto de entrada del webhook. Se ejecuta en otro hilo; ningún error sale de aquí.
+     * Con @Asynchronous el contenedor regresa el control al webhook de inmediato (método void) y ejecuta
+     * este método en un hilo de su propio pool, así el webhook puede responder 200 a Meta sin esperar.
+     * En el log solo se escribe el tipo de excepción, nunca el texto del mensaje (puede tener datos de salud).
+     */
     @Asynchronous
     public void procesar(MensajeEntrante mensaje) {
         try {
@@ -69,6 +75,7 @@ public class AsistenteWhatsapp {
         }
     }
 
+    /** Los seis pasos de atención de un mensaje (visibilidad de paquete para poder probarlo directamente). */
     void atender(MensajeEntrante mensaje) {
         // 1) ¿De qué consultorio es este número? Sin consultorio activo no hay a quién atribuir el chat.
         Consultorio consultorio = consultorioDelNumero();
@@ -79,6 +86,7 @@ public class AsistenteWhatsapp {
         // 2) Guardar el mensaje. Si la conversación ya está derivada a una persona, 'isResponder' es false
         //    y el asistente guarda silencio (no le contesta al paciente encima del nutriólogo).
         ConversacionFacade.Entrada entrada = registrar(consultorio, mensaje);
+        // entrada == null: el mensaje es un reenvío duplicado de Meta y ya se atendió antes.
         if (entrada == null || !entrada.isResponder()) {
             return;
         }
@@ -114,6 +122,7 @@ public class AsistenteWhatsapp {
                 IaClient.configurado(), ConfiguracionAsistente.umbral());
     }
 
+    /** Indica a la interfaz si hay proveedor de IA configurado (para avisar que solo funcionan reglas y FAQ). */
     public boolean iaConfigurada() {
         return ConfiguracionAsistente.iaConfigurada();
     }
@@ -123,6 +132,8 @@ public class AsistenteWhatsapp {
         try {
             return conversaciones.registrarEntrante(consultorio, mensaje);
         } catch (EJBException e) {
+            // Si dos hilos crean la misma conversación a la vez, uno falla por la restricción única y su
+            // transacción se revierte. Al reintentar, la conversación ya existe y el mensaje se registra en ella.
             return conversaciones.registrarEntrante(consultorio, mensaje);
         }
     }
@@ -138,6 +149,10 @@ public class AsistenteWhatsapp {
         return activos.isEmpty() ? null : activos.get(0);
     }
 
+    /**
+     * Arma los datos públicos del consultorio que el asistente puede decir (nombre, dirección, teléfono,
+     * correo, horario activo y enlace de reservación en línea). Solo datos del negocio, nunca de pacientes.
+     */
     DatosConsultorio datosDe(Consultorio c) {
         List<String> horario = new ArrayList<>();
         for (HorarioLaboral h : disponibilidad.listarHorarios(c)) {

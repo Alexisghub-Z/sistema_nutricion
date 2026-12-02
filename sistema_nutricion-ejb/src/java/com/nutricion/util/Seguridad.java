@@ -15,14 +15,23 @@ import javax.crypto.spec.PBEKeySpec;
  */
 public final class Seguridad {
 
+    // 65536 iteraciones hacen lento el cálculo a propósito, lo que encarece los ataques de fuerza bruta;
+    // el hash resultante mide 256 bits.
     private static final int ITERACIONES = 65536;
     private static final int LONGITUD = 256;
+    // SecureRandom: generador aleatorio criptográficamente seguro (no predecible como Random).
     private static final SecureRandom RANDOM = new SecureRandom();
+    // Alfabeto de los códigos: sin 0, O, 1 ni I para que no se confundan al dictarlos o escribirlos.
     private static final String CARACTERES_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private Seguridad() {
     }
 
+    /**
+     * Genera el hash de una contraseña con una sal aleatoria de 16 bytes. Guardar las iteraciones y la sal
+     * junto al hash permite verificarlo después y cambiar las iteraciones en el futuro sin romper
+     * contraseñas existentes.
+     */
     public static String hash(String password) {
         byte[] sal = new byte[16];
         RANDOM.nextBytes(sal);
@@ -30,6 +39,7 @@ public final class Seguridad {
         return ITERACIONES + ":" + Base64.getEncoder().encodeToString(sal) + ":" + Base64.getEncoder().encodeToString(h);
     }
 
+    /** Comprueba una contraseña: recalcula el hash con la misma sal e iteraciones guardadas y lo compara. */
     public static boolean verificar(String password, String guardado) {
         if (password == null || guardado == null) {
             return false;
@@ -42,6 +52,7 @@ public final class Seguridad {
         byte[] sal = Base64.getDecoder().decode(partes[1]);
         byte[] esperado = Base64.getDecoder().decode(partes[2]);
         byte[] actual = pbkdf2(password.toCharArray(), sal, it);
+        // isEqual compara en tiempo constante: no revela por el tiempo de respuesta cuántos bytes coinciden.
         return java.security.MessageDigest.isEqual(esperado, actual);
     }
 
@@ -50,16 +61,25 @@ public final class Seguridad {
         return codigo(8);
     }
 
+    // Código más largo (12 caracteres) para el acceso del paciente al portal.
     public static String codigoPortal() {
         return codigo(12);
     }
 
+    /**
+     * Token aleatorio de 32 bytes para el enlace de recuperación de contraseña, en Base64 apto para URL
+     * (43 caracteres). Este token se envía al usuario; en la base solo se guarda su huella.
+     */
     public static String generarTokenRecuperacion() {
         byte[] aleatorio = new byte[32];
         RANDOM.nextBytes(aleatorio);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio);
     }
 
+    /**
+     * Calcula la huella SHA-256 del token. Si alguien lee la base, no puede usar las huellas para
+     * recuperar cuentas. Rechaza tokens con formato inválido devolviendo null.
+     */
     public static String huellaTokenRecuperacion(String token) {
         if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) return null;
         try {
@@ -70,6 +90,7 @@ public final class Seguridad {
         }
     }
 
+    // Arma un código eligiendo caracteres al azar del alfabeto seguro.
     private static String codigo(int longitud) {
         StringBuilder sb = new StringBuilder(longitud);
         for (int i = 0; i < longitud; i++) {
@@ -78,6 +99,7 @@ public final class Seguridad {
         return sb.toString();
     }
 
+    // Calcula PBKDF2 con HMAC-SHA256, incluido en el JDK.
     private static byte[] pbkdf2(char[] password, byte[] sal, int iteraciones) {
         try {
             KeySpec spec = new PBEKeySpec(password, sal, iteraciones, LONGITUD);

@@ -25,6 +25,7 @@ public final class WhatsappClient {
 
     private static final Logger LOG = Logger.getLogger(WhatsappClient.class.getName());
 
+    // Solo métodos estáticos: no se instancia.
     private WhatsappClient() {
     }
 
@@ -63,9 +64,11 @@ public final class WhatsappClient {
                 return id.isEmpty() ? null : id;
             }
         } catch (RuntimeException e) {
+            // Errores de red o tiempo agotado: se registra solo el tipo (ni número ni texto) y se devuelve null.
             LOG.log(Level.WARNING, "Falló el envío por WhatsApp ({0}).", e.getClass().getSimpleName());
             return null;
         } finally {
+            // El cliente HTTP se cierra siempre, haya éxito o error, para no fugar conexiones.
             cliente.close();
         }
     }

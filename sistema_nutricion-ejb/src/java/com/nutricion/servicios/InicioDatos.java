@@ -16,6 +16,9 @@ import javax.persistence.PersistenceContext;
  */
 @Singleton
 @Startup
+// @Singleton + @Startup: el contenedor crea una sola instancia al desplegar y ejecuta iniciar() (@PostConstruct).
+// Las migraciones (MigracionPagos, MigracionContactosPacientes) dependen de este bean con @DependsOn.
+// Los datos de ejemplo son ficticios y solo se crean si la base no tiene usuarios.
 public class InicioDatos {
 
     private static final Logger LOG = Logger.getLogger(InicioDatos.class.getName());
@@ -37,9 +40,11 @@ public class InicioDatos {
 
     @PostConstruct
     public void iniciar() {
+        // Siempre: asegura el consultorio principal, el catálogo de alergias y migra datos de versiones anteriores.
         Consultorio principal = consultorioFacade.asegurarPrincipal();
         asegurarCatalogoAlergias();
         migrarAgenda(principal);
+        // Si ya hay usuarios, la base no está vacía: solo se migran datos y no se crean ejemplos.
         if (usuarioFacade.contar() > 0) {
             migrarDatosExistentes(principal);
             return;
@@ -66,6 +71,7 @@ public class InicioDatos {
         LOG.info("Datos iniciales del entorno de demostración creados.");
     }
 
+    /** Asigna al consultorio principal la configuración y los horarios creados antes de que existiera el multiconsultorio. */
     private void migrarAgenda(Consultorio principal) {
         em.createQuery("UPDATE ConfiguracionAgenda c SET c.consultorio = :principal WHERE c.consultorio IS NULL")
                 .setParameter("principal", principal).executeUpdate();
@@ -75,6 +81,7 @@ public class InicioDatos {
         em.createNativeQuery("UPDATE citas SET VERSION = 1 WHERE VERSION IS NULL").executeUpdate();
     }
 
+    /** Asigna consultorio a usuarios/pacientes antiguos y genera el código de portal a pacientes que no lo tienen. */
     private void migrarDatosExistentes(Consultorio principal) {
         for (Usuario u : em.createQuery("SELECT u FROM Usuario u WHERE u.consultorio IS NULL", Usuario.class).getResultList()) {
             u.setConsultorio(principal);
@@ -90,6 +97,7 @@ public class InicioDatos {
         }
     }
 
+    /** Crea un paciente ficticio de demostración. */
     private Paciente paciente(String nombre, String email, String tel, int anio, int mes, int dia, Sexo sexo,
             String alergias, String intolerancias, String preferencias, String disgustos, Consultorio consultorio) {
         Paciente p = new Paciente();
@@ -111,6 +119,7 @@ public class InicioDatos {
         return p;
     }
 
+    /** Crea una cita de ejemplo a {@code dias} días de hoy (negativo = pasado) a la hora indicada. */
     private Cita cita(Paciente p, int dias, int hora, EstadoCita estado, String motivo) {
         // Evita domingos en los datos de ejemplo.
         java.util.Date f = Fechas.en(dias, hora, 0);
@@ -129,6 +138,7 @@ public class InicioDatos {
         return c;
     }
 
+    /** Crea una consulta pagada de ejemplo ligada a su cita, con medidas para la gráfica de evolución. */
     private void consulta(Paciente p, Cita cita, double peso, double talla, double grasa, double cintura, double cadera, String monto) {
         Consulta c = new Consulta();
         c.setPaciente(p);
@@ -149,6 +159,7 @@ public class InicioDatos {
         cita.setConsulta(c);
     }
 
+    /** Carga el catálogo base de alergias e intolerancias solo si está vacío. */
     private void asegurarCatalogoAlergias() {
         if (alergiaFacade.contar() > 0) {
             return;

@@ -28,6 +28,12 @@ import org.primefaces.model.LazyScheduleModel;
 import org.primefaces.model.ScheduleEvent;
 import org.primefaces.model.ScheduleModel;
 
+/**
+ * Pantalla de agenda del consultorio: calendario (p:schedule de PrimeFaces), lista de citas del día con
+ * filtro por estado y diálogo para crear, editar, reprogramar y cambiar el estado de las citas.
+ * ViewScoped: conserva el día elegido y la cita en edición mientras se trabaja en la misma vista.
+ * Todas las consultas al EJB pasan el consultorio activo, así cada consultorio ve solo su agenda.
+ */
 @Named
 @ViewScoped
 public class AgendaBean implements Serializable {
@@ -46,31 +52,42 @@ public class AgendaBean implements Serializable {
     @Inject
     private LoginBean loginBean;
 
+    // Modelo del calendario, día seleccionado, filtro y lista de citas del día, y pacientes para el selector del diálogo.
     private ScheduleModel scheduleModel;
     private Date fechaSeleccionada = new Date();
     private EstadoCita filtroEstado;
     private List<Cita> citasDelDia = new ArrayList<>();
     private List<Paciente> pacientes = new ArrayList<>();
 
+    // Cita que se edita en el diálogo y id del paciente elegido en el selector.
     private Cita citaActual = new Cita();
     private Long pacienteIdSeleccionado;
 
+    /**
+     * Al abrir la vista crea un modelo "perezoso" (LazyScheduleModel): PrimeFaces pide solo los eventos del rango
+     * visible (semana o mes) cada vez que el usuario navega, en lugar de cargar toda la agenda de golpe.
+     */
     @PostConstruct
     public void iniciar() {
         scheduleModel = new LazyScheduleModel() {
             private static final long serialVersionUID = 1L;
 
             @Override
+            // PrimeFaces llama a loadEvents con el rango que muestra el calendario.
             public void loadEvents(Date start, Date end) {
                 List<Cita> citas = citaFacade.entreFechas(start, end, loginBean.getConsultorioActivo());
                 for (Cita c : citas) {
+                    // La hora de fin se calcula con la duración de la cita.
                     Date fin = Fechas.sumarMinutos(c.getFechaHora(), c.getDuracionMinutos());
                     String titulo = c.getPaciente().getNombre() + " · " + c.getEstado().getEtiqueta();
+                    // El id de la cita se guarda como "data" del evento para identificarla al hacer clic o arrastrarla.
                     DefaultScheduleEvent ev = new DefaultScheduleEvent(titulo, c.getFechaHora(), fin, c.getId());
                     ev.setStyleClass(estiloEvento(c.getEstado()));
+                    // Las citas completadas o canceladas no se pueden arrastrar a otra hora.
                     ev.setEditable(c.getEstado() != EstadoCita.COMPLETADA && c.getEstado() != EstadoCita.CANCELADA);
                     addEvent(ev);
                 }
+                // Los horarios ocupados en el Google Calendar del consultorio se pintan como bloqueos no editables.
                 for (BloqueoCalendario bloqueo : disponibilidadService.bloqueos(start, end, loginBean.getConsultorioActivo())) {
                     DefaultScheduleEvent ocupado = new DefaultScheduleEvent(
                             "Ocupado · Google Calendar", bloqueo.getInicio(), bloqueo.getFin());
@@ -83,6 +100,9 @@ public class AgendaBean implements Serializable {
         cargarDia();
     }
 
+    /**
+     * Carga las citas del día seleccionado y, si hay filtro de estado, deja solo las de ese estado.
+     */
     public void cargarDia() {
         List<Cita> delDia = citaFacade.delDia(fechaSeleccionada == null ? new Date() : fechaSeleccionada,
                 loginBean.getConsultorioActivo());
@@ -98,15 +118,23 @@ public class AgendaBean implements Serializable {
         }
     }
 
+    /**
+     * Botón "Nueva cita": prepara el diálogo para el día seleccionado.
+     */
     public void nuevaCita() {
         prepararCita(Fechas.inicioDelDia(fechaSeleccionada == null ? new Date() : fechaSeleccionada));
     }
 
+    /**
+     * Inicializa una cita nueva para la fecha dada, con la duración por defecto del consultorio y origen PANEL
+     * (para distinguirla de las reservadas en el portal público).
+     */
     private void prepararCita(Date fecha) {
         pacientes = pacienteFacade.todos(loginBean.getConsultorioActivo());
         citaActual = new Cita();
         Calendar cal = Calendar.getInstance();
         cal.setTime(fecha);
+        // Si se eligió un día completo (sin hora), se propone las 10:00.
         if (cal.get(Calendar.HOUR_OF_DAY) == 0 && cal.get(Calendar.MINUTE) == 0) {
             cal.set(Calendar.HOUR_OF_DAY, 10);
         }
@@ -118,6 +146,10 @@ public class AgendaBean implements Serializable {
         pacienteIdSeleccionado = null;
     }
 
+    /**
+     * Abre una cita existente para editarla. Se vuelve a leer del EJB con el consultorio activo, para que no
+     * pueda editarse una cita de otro consultorio aunque se manipule el id.
+     */
     public void editarCita(Cita c) {
         if (c == null || c.getId() == null) return;
         citaActual = citaFacade.delConsultorio(c.getId(), loginBean.getConsultorioActivo());
@@ -128,12 +160,19 @@ public class AgendaBean implements Serializable {
         pacienteIdSeleccionado = citaActual.getPaciente() != null ? citaActual.getPaciente().getId() : null;
     }
 
+    /**
+     * Clic en un día vacío del calendario: prepara una cita nueva en esa fecha y actualiza la lista del día.
+     */
     public void onDateSelect(SelectEvent event) {
         fechaSeleccionada = (Date) event.getObject();
         prepararCita(fechaSeleccionada);
         cargarDia();
     }
 
+    /**
+     * Clic en un evento del calendario: carga esa cita y le indica al JavaScript de la vista (parámetro
+     * de callback abrirCita) si debe abrir el diálogo. Los bloqueos de Google no tienen id y no abren nada.
+     */
     public void onEventSelect(SelectEvent event) {
         boolean abrir = false;
         ScheduleEvent ev = (ScheduleEvent) event.getObject();
@@ -150,6 +189,10 @@ public class AgendaBean implements Serializable {
         RequestContext.getCurrentInstance().addCallbackParam("abrirCita", abrir);
     }
 
+    /**
+     * Arrastrar y soltar una cita en el calendario: la reprograma sumando los días y minutos desplazados.
+     * El EJB valida que el nuevo horario esté libre y dentro del horario laboral; si no, se muestra el error.
+     */
     public void onEventMove(ScheduleEntryMoveEvent event) {
         try {
             ScheduleEvent ev = event.getScheduleEvent();
@@ -171,6 +214,9 @@ public class AgendaBean implements Serializable {
         }
     }
 
+    /**
+     * Guarda la cita del diálogo (alta o edición). El paciente se busca por id dentro del consultorio activo.
+     */
     public void guardarCita() {
         try {
             if (pacienteIdSeleccionado != null) {
@@ -181,12 +227,16 @@ public class AgendaBean implements Serializable {
             fechaSeleccionada = citaActual.getFechaHora();
             cargarDia();
             Mensajes.info(nueva ? "Cita agendada." : "Cita actualizada.");
+            // El diálogo se cierra desde el servidor solo si se guardó sin errores.
             RequestContext.getCurrentInstance().execute("PF('dlgCita').hide()");
         } catch (Exception e) {
             Mensajes.error(e);
         }
     }
 
+    /**
+     * Cambia el estado de una cita (confirmada, completada, cancelada, no asistió...). Las transiciones válidas las controla el EJB.
+     */
     public void cambiarEstado(Cita c, EstadoCita nuevoEstado) {
         try {
             citaFacade.cambiarEstado(c.getId(), nuevoEstado, loginBean.getConsultorioActivo());
@@ -197,6 +247,9 @@ public class AgendaBean implements Serializable {
         }
     }
 
+    /**
+     * Clase CSS del evento según su estado, para colorear el calendario.
+     */
     private String estiloEvento(EstadoCita estado) {
         if (estado == null) return "cita-pendiente";
         switch (estado) {
@@ -208,6 +261,7 @@ public class AgendaBean implements Serializable {
         }
     }
 
+    // Getters y setters para el binding de la vista.
     public ScheduleModel getScheduleModel() { return scheduleModel; }
     public Date getFechaSeleccionada() { return fechaSeleccionada; }
     public void setFechaSeleccionada(Date fechaSeleccionada) { this.fechaSeleccionada = fechaSeleccionada; }
@@ -246,6 +300,9 @@ public class AgendaBean implements Serializable {
         citaActual.setFechaHora(dia.getTime());
     }
 
+    /**
+     * Hora de la cita en texto HH:mm para el selector de hora del diálogo.
+     */
     public String getHoraCita() {
         if (citaActual == null || citaActual.getFechaHora() == null) {
             return null;
@@ -257,6 +314,7 @@ public class AgendaBean implements Serializable {
 
     /** Cambia solo la hora de la cita (HH:mm) y conserva el día elegido. */
     public void setHoraCita(String hora) {
+        // Si el texto no tiene formato HH:mm se ignora (protege contra valores manipulados).
         if (citaActual == null || hora == null || !hora.matches("\\d{2}:\\d{2}")) {
             return;
         }
@@ -278,12 +336,14 @@ public class AgendaBean implements Serializable {
             horas.add(String.format("%02d:%02d", minuto / 60, minuto % 60));
         }
         String actual = getHoraCita();
+        // Si la cita tiene una hora que no está en la lista (por ejemplo 10:10), se agrega para que el selector la muestre.
         if (actual != null && !horas.contains(actual)) {
             horas.add(actual);
             java.util.Collections.sort(horas);
         }
         return horas;
     }
+    // Setters restantes del diálogo.
     public void setCitaActual(Cita citaActual) { this.citaActual = citaActual; }
     public Long getPacienteIdSeleccionado() { return pacienteIdSeleccionado; }
     public void setPacienteIdSeleccionado(Long pacienteIdSeleccionado) { this.pacienteIdSeleccionado = pacienteIdSeleccionado; }

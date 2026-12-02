@@ -22,6 +22,7 @@ public final class ParserWebhook {
     /** Tope de caracteres que aceptamos de un mensaje (evita textos enormes hacia la IA). */
     public static final int LONGITUD_MAXIMA_TEXTO = 1000;
 
+    // Solo métodos estáticos: no se instancia.
     private ParserWebhook() {
     }
 
@@ -82,6 +83,7 @@ public final class ParserWebhook {
             String waId = c.getString("wa_id", "");
             String nombre = perfil == null ? "" : perfil.getString("name", "").trim();
             if (!waId.isEmpty() && !nombre.isEmpty()) {
+                // El nombre del perfil también es entrada externa: se limita a 120 caracteres.
                 nombres.put(waId, nombre.length() > 120 ? nombre.substring(0, 120) : nombre);
             }
         }

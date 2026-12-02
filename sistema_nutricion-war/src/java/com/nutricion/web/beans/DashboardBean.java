@@ -19,6 +19,10 @@ import javax.enterprise.context.RequestScoped;
 import javax.inject.Inject;
 import javax.inject.Named;
 
+/**
+ * Datos del panel principal (dashboard): indicadores de pacientes, consultas e ingresos del mes,
+ * agenda de hoy y próximas citas. RequestScoped: se calcula nuevo cada vez que se entra al panel.
+ */
 @Named
 @RequestScoped
 public class DashboardBean {
@@ -46,19 +50,28 @@ public class DashboardBean {
     private List<Cita> proximas;
     private List<ResumenAsistencia> asistencia;
 
+    /**
+     * Calcula todos los indicadores del consultorio activo al abrir el panel.
+     */
     @PostConstruct
     public void cargar() {
         Consultorio c = loginBean.getConsultorioActivo();
         Date ahora = new Date();
+        // Fechas.inicioDelMes da el primer instante del mes actual, límite para sumar ingresos.
         Date mes = Fechas.inicioDelMes(ahora);
+        // Los días que definen a un "paciente activo" son configurables por consultorio.
         diasPacienteActivo = disponibilidadService.obtenerConfiguracion(c).getDiasPacienteActivo();
         totalPacientes = pacienteFacade.contar(c);
         pacientesActivos = consultaFacade.contarPacientesActivos(c, ahora, diasPacienteActivo);
         consultasMes = consultaFacade.consultasDelMes(c);
+        // Ingresos del mes actual: desde el inicio de este mes hasta el inicio del siguiente.
         ingresosMes = consultaFacade.ingresosEntre(c, mes, Fechas.inicioMesSiguiente(ahora));
         ingresosMesAnterior = consultaFacade.ingresosEntre(c, Fechas.inicioMesAnterior(ahora), mes);
+        // Variación porcentual de ingresos respecto al mes anterior con un decimal; si el mes anterior fue 0
+        // queda en null para evitar dividir entre cero (la vista muestra un guion).
         variacionIngresos = ingresosMesAnterior.signum() == 0 ? null : ingresosMes.subtract(ingresosMesAnterior)
                 .movePointRight(2).divide(ingresosMesAnterior, 1, RoundingMode.HALF_UP);
+        // Citas de hoy y las 6 siguientes más próximas.
         citasHoy = citaFacade.delDia(ahora, c);
         proximas = citaFacade.proximas(6, c);
     }
@@ -71,6 +84,7 @@ public class DashboardBean {
     public BigDecimal getIngresosMesAnterior() { return ingresosMesAnterior; }
     public BigDecimal getVariacionIngresos() { return variacionIngresos; }
     public List<Cita> getCitasHoy() { return citasHoy; }
+    // Citas de hoy que todavía no se atienden (pendiente, confirmada o apartada).
     public long getCitasPorAtenderHoy() {
         return citasHoy.stream().filter(cita -> cita.getEstado() == EstadoCita.PENDIENTE
                 || cita.getEstado() == EstadoCita.CONFIRMADA || cita.getEstado() == EstadoCita.APARTADA).count();
@@ -79,6 +93,7 @@ public class DashboardBean {
         return citasHoy.stream().filter(cita -> cita.getEstado() == EstadoCita.COMPLETADA).count();
     }
     public List<Cita> getProximas() { return proximas; }
+    // Carga perezosa: la asistencia solo se consulta si la vista la usa; cubre los últimos N días del paciente activo.
     public List<ResumenAsistencia> getAsistencia() {
         if (asistencia == null) {
             Date ahora = new Date();

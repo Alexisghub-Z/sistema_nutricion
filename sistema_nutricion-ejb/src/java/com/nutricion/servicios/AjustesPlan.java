@@ -15,9 +15,11 @@ import java.util.Set;
 public final class AjustesPlan implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    // Límites para que el nutriólogo no acumule ajustes sin fin ni mande textos enormes a la IA (se validan en PlatillosIa.prepararAjuste).
     public static final int MAXIMO_AJUSTES = 10;
     public static final int MAXIMO_CARACTERES = 200;
 
+    // LinkedHashSet conserva el orden de inserción y evita códigos repetidos; las tres colecciones son privadas y se exponen solo de lectura.
     private final Set<String> excluidos = new LinkedHashSet<>();
     private final List<String> instrucciones = new ArrayList<>();
     private final List<String> estilos = new ArrayList<>();
@@ -38,6 +40,10 @@ public final class AjustesPlan implements Serializable {
     /** Texto para guardar con el plan aprobado. */
     public String getResumen() { return String.join("; ", instrucciones); }
 
+    /**
+     * Copia independiente. Los servicios aplican el ajuste sobre la copia y solo si todo sale bien
+     * la confirman con {@link #reemplazarCon}; así un fallo no daña los ajustes anteriores.
+     */
     AjustesPlan copia() {
         AjustesPlan c = new AjustesPlan();
         c.excluidos.addAll(excluidos);
@@ -46,6 +52,9 @@ public final class AjustesPlan implements Serializable {
         return c;
     }
 
+    /**
+     * Registra un ajuste ya interpretado: el texto original, los códigos SMAE a excluir y, si hay, la indicación de estilo.
+     */
     void agregar(String instruccion, Set<String> nuevosExcluidos, String estilo) {
         instrucciones.add(instruccion);
         excluidos.addAll(nuevosExcluidos);

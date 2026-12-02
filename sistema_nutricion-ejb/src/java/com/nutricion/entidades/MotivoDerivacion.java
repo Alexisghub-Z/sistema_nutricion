@@ -8,6 +8,8 @@ public enum MotivoDerivacion {
     FALLO_TECNICO("El asistente no pudo responder"),
     OTRO("El asistente no supo resolverlo");
 
+    // Texto legible que se muestra en las pantallas; el nombre del enum es el valor técnico que se guarda
+    // en la base.
     private final String etiqueta;
 
     MotivoDerivacion(String etiqueta) {

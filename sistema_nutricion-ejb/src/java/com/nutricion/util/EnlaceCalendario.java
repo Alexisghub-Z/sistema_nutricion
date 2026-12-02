@@ -21,6 +21,7 @@ import java.util.TimeZone;
  */
 public final class EnlaceCalendario {
 
+    // Clase de utilidad: no se instancia.
     private EnlaceCalendario() {
     }
 
@@ -30,12 +31,15 @@ public final class EnlaceCalendario {
             return "";
         }
         Date inicio = cita.getFechaHora();
+        // La hora de fin es el inicio más la duración de la cita, en milisegundos.
         Date fin = new Date(inicio.getTime() + cita.getDuracionMinutos() * 60_000L);
+        // Se usan el nombre y la dirección del consultorio si existen; si no, valores genéricos.
         String consultorio = cita.getPaciente() != null && cita.getPaciente().getConsultorio() != null
                 ? cita.getPaciente().getConsultorio().getNombre() : "NutriVida";
         String lugar = cita.getPaciente() != null && cita.getPaciente().getConsultorio() != null
                 && cita.getPaciente().getConsultorio().getDireccion() != null
                 ? cita.getPaciente().getConsultorio().getDireccion() : "";
+        // Cada valor se codifica para URL (espacios, acentos, símbolos) antes de añadirlo.
         return "https://calendar.google.com/calendar/render?action=TEMPLATE"
                 + "&text=" + codificar("Consulta nutricional · " + consultorio)
                 + "&dates=" + utc(inicio) + "/" + utc(fin)
@@ -43,12 +47,15 @@ public final class EnlaceCalendario {
                 + "&location=" + codificar(lugar);
     }
 
+    // Da formato a la fecha en UTC como exige Google Calendar.
     private static String utc(Date fecha) {
         SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'");
         f.setTimeZone(TimeZone.getTimeZone("UTC"));
         return f.format(fecha);
     }
 
+    // Codifica texto para usarlo en una URL; UTF-8 siempre existe, así que la excepción no debería
+    // ocurrir.
     private static String codificar(String texto) {
         try {
             return URLEncoder.encode(texto, "UTF-8");

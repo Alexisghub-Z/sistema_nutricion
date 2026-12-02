@@ -8,11 +8,20 @@
       xmlns:p="http://primefaces.org/ui"
       xmlns:pt="http://xmlns.jcp.org/jsf/passthrough">
 
+    <ui:remove>
+        Plantilla del panel del nutriólogo. Estructura: #cuerpo contiene #menu (lateral verde fijo) y #principal (cabecera #top y zona #content). Las vistas rellenan los huecos titulo y content con ui:define; menu y metadata son opcionales.
+    </ui:remove>
     <f:view locale="es_MX">
+    <ui:remove>
+        Hueco para metadatos de la vista (f:metadata con parámetros GET).
+    </ui:remove>
     <ui:insert name="metadata" />
     <h:head>
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ui:remove>
+            Recursos globales: estilos del sistema, js/graficas.js (ajuste de gráficas) y js/utilidades.js.
+        </ui:remove>
         <h:outputStylesheet name="css/estilos.css" />
         <h:outputScript name="js/graficas.js" target="head" />
         <h:outputScript name="js/utilidades.js" target="head" />
@@ -20,14 +29,23 @@
         <title><ui:insert name="titulo">Panel</ui:insert> · NutriVida</title>
     </h:head>
 
+    <ui:remove>
+        La clase panel en el cuerpo activa en el CSS el diseño de panel (menú lateral y cabecera).
+    </ui:remove>
     <h:body styleClass="panel">
 
         <div id="cuerpo">
+            <ui:remove>
+                Zona 1: menú lateral fijo. Logo arriba, navegación en medio y versión abajo.
+            </ui:remove>
             <div id="menu">
                 <div class="menu-logo">
                     <span class="menu-logo-pastilla"><h:graphicImage name="img/logo.svg" alt="" /></span>
                     <span class="menu-logo-texto">NUTRIVIDA</span>
                 </div>
+                <ui:remove>
+                    Menú por defecto (reemplazable). Cada enlace usa h:link con outcome, se oculta con rendered según el rol del usuario (loginBean) y marca la clase activo si el viewId coincide con la vista actual.
+                </ui:remove>
                 <ui:insert name="menu">
                     <nav class="menu-lateral" aria-label="Menú principal">
                         <h:link outcome="/vistas/dashboard" rendered="#{loginBean.puedeVerExpedientes}" styleClass="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'page' : 'false'}">
@@ -39,6 +57,9 @@
                         <h:link outcome="/vistas/agenda/agenda" styleClass="#{view.viewId eq '/vistas/agenda/agenda.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/agenda/agenda.xhtml' ? 'page' : 'false'}">
                             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg> <span class="txt">Citas</span>
                         </h:link>
+                        <ui:remove>
+                            Mensajes, Probar asistente, Pagos, Horarios y Administración; este último solo se muestra a administradores (loginBean.admin).
+                        </ui:remove>
                         <h:link outcome="/vistas/conversaciones/lista" rendered="#{loginBean.puedeVerExpedientes}"
                                 styleClass="#{view.viewId eq '/vistas/conversaciones/lista.xhtml' ? 'activo' : ''}">
                             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5c0 4.1-4 7.5-9 7.5-1.3 0-2.6-.2-3.7-.7L3 20l1.4-3.9C3.5 14.9 3 13.3 3 11.5 3 7.4 7 4 12 4s9 3.4 9 7.5Z"/></svg> <span class="txt">Mensajes</span>
@@ -64,7 +85,13 @@
                 <div class="menu-pie">NutriVida v1.0</div>
             </div>
 
+            <ui:remove>
+                Zona 2: columna derecha con cabecera y contenido.
+            </ui:remove>
             <div id="principal">
+                <ui:remove>
+                    Cabecera blanca: título de la página, consultorio activo, avatar, nombre y rol del usuario, y botón Salir (loginBean.salir, sin ajax).
+                </ui:remove>
                 <header id="top">
                     <h2 class="titulo-pagina"><ui:insert name="titulo">Panel</ui:insert></h2>
                     <h:form id="frmSesion" styleClass="sesion">
@@ -75,20 +102,35 @@
                     </h:form>
                 </header>
 
+            <ui:remove>
+                Zona 3: contenido. Incluye growl global, diálogo de confirmación global, recordatorios y el hueco content de cada vista.
+            </ui:remove>
             <div id="content" class="center_content">
+                <ui:remove>
+                    Growl con id growl, al que las vistas apuntan con update=":growl" para mostrar mensajes globales.
+                </ui:remove>
                 <p:growl id="growl" showDetail="false" life="5000" globalOnly="true" />
+                <ui:remove>
+                    Diálogo de confirmación global: lo usan los botones con p:confirm (por ejemplo para eliminar). Sí y No son botones de cliente.
+                </ui:remove>
                 <h:form id="frmConfirmacion">
                     <p:confirmDialog global="true" showEffect="fade" hideEffect="fade">
                         <p:commandButton value="Sí" type="button" styleClass="ui-confirmdialog-yes btn-primario" icon="ui-icon-check" />
                         <p:commandButton value="No" type="button" styleClass="ui-confirmdialog-no btn-secundario" icon="ui-icon-close" />
                     </p:confirmDialog>
                 </h:form>
+                <ui:remove>
+                    Fragmento con el aviso de recordatorios del panel.
+                </ui:remove>
                 <ui:include src="/WEB-INF/fragmentos/recordatorios.xhtml" />
                 <ui:insert name="content">Content</ui:insert>
             </div>
             </div>
         </div>
 
+        <ui:remove>
+            Traducción al español del calendario de PrimeFaces; se carga al final.
+        </ui:remove>
         <h:outputScript name="js/locale-es.js" />
     </h:body>
     </f:view>

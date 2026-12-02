@@ -73,7 +73,7 @@ vista .xhtml  ──►  managed bean (WAR)  ──@EJB──►  session bean @
 
 ### Plantillas
 
-Las dos plantillas usan las mismas zonas `ui:insert` que en clase: `top`, `content` y `bottom`
+Las dos plantillas usan zonas `ui:insert` como en clase: `titulo`, `content` y `top`/`bottom` (pública); el panel (`plantillamenu.xhtml`) tiene `menu` lateral verde, cabecera con `titulo` y `content`, igual que paulnutriologo
 (`plantillamenu.xhtml` también tiene `menu`). Cada página usa `ui:composition template="..."` y llena
 las zonas con `ui:define`.
 

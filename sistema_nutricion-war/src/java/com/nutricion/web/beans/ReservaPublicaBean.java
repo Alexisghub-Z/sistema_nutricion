@@ -40,6 +40,8 @@ public class ReservaPublicaBean implements Serializable {
     private CitaFacade citaFacade;
     @EJB
     private NotificacionService notificacionService;
+    @EJB
+    private com.nutricion.servicios.SincronizadorCalendario sincronizador;
 
     private List<Consultorio> consultorios = new ArrayList<>();
     private Long consultorioId;
@@ -132,6 +134,8 @@ public class ReservaPublicaBean implements Serializable {
             Consultorio c = consultorioSeleccionado();
             cita.setFechaHora(new Date(slotSeleccionadoMs));
             citaConfirmada = citaFacade.agendarPublica(paciente, cita, c);
+            // La cita ya está guardada: se publica en el Google Calendar del consultorio sin esperar los 5 min.
+            sincronizador.sincronizarAhora(c);
             try {
                 confirmacionEnviada = notificacionService.enviarConfirmacion(citaConfirmada, confirmacionWhatsapp);
             } catch (EJBException e) {
@@ -193,4 +197,9 @@ public class ReservaPublicaBean implements Serializable {
     public Paciente getPaciente() { return paciente; }
     public Cita getCita() { return cita; }
     public Cita getCitaConfirmada() { return citaConfirmada; }
+
+    /** Enlace "Agregar a mi Google Calendar" para el paciente (no requiere iniciar sesión ni OAuth). */
+    public String getEnlaceGoogleCalendar() {
+        return com.nutricion.util.EnlaceCalendario.google(citaConfirmada);
+    }
 }

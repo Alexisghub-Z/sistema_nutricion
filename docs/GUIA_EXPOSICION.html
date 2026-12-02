@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>NutriVida · Guía para exponer</title>
+<style>
+@page{size:Letter;margin:18mm 16mm}
+body{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:11pt;line-height:1.45;color:#1f2933}
+h1{color:#22543d;font-size:26pt;margin:0 0 4pt}h2{color:#fff;background:#268a51;padding:6pt 10pt;border-radius:6pt;font-size:14pt;margin:22pt 0 8pt;break-after:avoid}
+h3{color:#22543d;font-size:12pt;margin:14pt 0 4pt;break-after:avoid}
+.sub{color:#616e7c;margin-bottom:14pt}
+pre{background:#f2f5f3;border:1px solid #d0d6d2;border-left:4px solid #2d9f5d;border-radius:4pt;padding:8pt 10pt;font-size:8.6pt;line-height:1.4;white-space:pre-wrap;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:6pt 0;break-inside:auto}td,th{border:1px solid #d0d6d2;padding:4pt 7pt;vertical-align:top;font-size:9.8pt}th{background:#e3f4ea;text-align:left}
+tr{break-inside:avoid}code{background:#f2f5f3;padding:0 3pt;border-radius:3pt;font-size:9pt}
+.caja{background:#f0fff4;border:1px solid #b7e4c7;border-radius:6pt;padding:8pt 12pt;margin:8pt 0;break-inside:avoid}
+.n{display:inline-block;background:#2d9f5d;color:#fff;border-radius:50%;width:15pt;height:15pt;text-align:center;font-size:9pt;line-height:15pt;font-weight:700}
+</style></head><body>
+<h1>NutriVida · Guía para exponer</h1>
+<div class="sub">Java EE 8 · EAR + EJB + WAR · JSF 2.3 / PrimeFaces 5 · Payara 5 · MySQL 8 — Estructura del proyecto y explicación línea por línea de lo nuevo</div>
+
+<h2>1. Estructura del proyecto</h2>
+<pre>sistema_nutricion (EAR)                ← la aplicación empresarial; une los dos módulos
+├── sistema_nutricion-ejb              ← CAPA DE NEGOCIO (no sabe nada de pantallas)
+│   └── src/java/com/nutricion/
+│       ├── entidades/    Paciente, Cita, PlanAlimenticio, ConversacionWhatsapp, VinculoGoogleCalendar…  (JPA)
+│       ├── servicios/    Facades (CRUD) + servicios: DietaIa, PlatillosIa, AsistenteWhatsapp,
+│       │                 SincronizadorCalendario, GoogleCalendarClient, ConversacionFacade…
+│       ├── asistente/    DecisionAsistente, IaClient, WhatsappClient, BaseConocimiento, FirmaWebhook…
+│       └── util/         ConfiguracionGoogle (cifrado), EnlaceCalendario, Seguridad…
+└── sistema_nutricion-war              ← CAPA WEB
+    ├── src/java/com/nutricion/web/
+    │   ├── beans/        ExpedienteBean, ReservaPublicaBean, MiCitaBean, ConversacionesBean…
+    │   ├── servlets/     GoogleCalendarServlet (callback OAuth)
+    │   └── api/          WebhookWhatsapp (recibe a Meta)
+    └── web/
+        ├── plantillas/   plantilla.xhtml (público) · plantillamenu.xhtml (panel con menú lateral)
+        ├── vistas/       dashboard, pacientes, agenda, conversaciones, pagos, admin
+        ├── WEB-INF/fragmentos/  plan-alimenticio.xhtml (los 4 pasos)
+        └── resources/css/estilos.css</pre>
+<table><tr><th>Capa</th><th>Qué hace</th><th>Regla para explicarlo</th></tr>
+<tr><td>Entidades (JPA)</td><td>Tablas de MySQL como clases Java</td><td>Una clase = una tabla</td></tr>
+<tr><td>EJB (<code>@Stateless</code>, <code>@Singleton</code>)</td><td>Reglas de negocio y transacciones</td><td>Aquí vive la lógica; las pantallas no deciden nada</td></tr>
+<tr><td>Managed Beans (WAR)</td><td>Conectan la pantalla con los EJB</td><td>Reciben el clic, llaman al EJB, muestran el resultado</td></tr>
+<tr><td>XHTML + PrimeFaces</td><td>Lo que ve el usuario</td><td>Solo presentación y ajax</td></tr></table>
+<div class="caja"><b>Idea central: «la IA propone, Java valida».</b> Java calcula calorías, macros y equivalentes SMAE. La IA solo elige alimentos concretos y medidas. Java vuelve a comprobar todo (sumas, alergias, medidas). Si no cuadra, el plan no se puede aprobar.</div>
+
+<h2>2. Interfaz igual a la de Paul (armazón del panel)</h2>
+<p>Archivos: <code>plantillas/plantillamenu.xhtml</code> y <code>resources/css/estilos.css</code>.</p>
+<table><tr><th>Elemento</th><th>Qué es</th></tr>
+<tr><td><code>#menu</code></td><td>Menú lateral fijo de 260&nbsp;px con degradado verde, logo en círculo blanco, opción activa con pastilla clara y barrita blanca</td></tr>
+<tr><td><code>#top</code> (<code>&lt;header&gt;</code>)</td><td>Cabecera blanca de 70&nbsp;px: título de la página (<code>ui:insert name="titulo"</code>) + avatar, nombre, rol y botón Salir</td></tr>
+<tr><td><code>#principal</code></td><td>Zona de contenido con <code>margin-left: 260px</code> para no quedar debajo del menú fijo</td></tr>
+<tr><td>Etiquetas</td><td>Dashboard · Pacientes · Citas · Mensajes · Pagos · Horarios · Administración (como en Paul)</td></tr></table>
+<pre>body.panel #menu { position: fixed; left:0; top:0; bottom:0; width: var(--ancho-menu); }   /* menú pegado a la izquierda */
+#principal { margin-left: var(--ancho-menu); }                                              /* el contenido se corre 260px */
+body.panel #top { height:70px; position: sticky; top:0; }                                  /* cabecera que no se va al hacer scroll */</pre>
+
+<h2>3. Plan alimenticio en 4 pasos (como la pantalla Dietas de Paul)</h2>
+<p><b>Dónde se usa:</b> Pacientes → abrir un paciente → pestaña <i>Plan alimenticio</i>. Archivos: <code>fragmentos/plan-alimenticio.xhtml</code> y <code>ExpedienteBean.java</code>.</p>
+<table><tr><th>Paso</th><th>Color</th><th>Qué muestra</th></tr>
+<tr><td>1 Cuadro</td><td>azul</td><td>Datos del cálculo dietético; botón «Generar borrador SMAE»</td></tr>
+<tr><td>2 Grupos</td><td>morado</td><td>Equivalentes por grupo de alimentos</td></tr>
+<tr><td>3 Tiempos</td><td>ámbar</td><td>Qué grupos toca en cada tiempo de comida</td></tr>
+<tr><td>4 Dieta</td><td>verde</td><td>Borrador con alimentos, ajustes con IA y aprobación</td></tr></table>
+<h3>Código clave: cambiar de paso</h3>
+<pre>public void irAPaso(String paso) {                                        // se llama al pulsar un paso del indicador
+    if (!"cuadro".equals(paso) &amp;&amp; !"grupos".equals(paso)
+        &amp;&amp; !"tiempos".equals(paso) &amp;&amp; !"dieta".equals(paso)) { return; }    // 1) ignora ids inválidos
+    if (("grupos".equals(paso) || "tiempos".equals(paso))
+        &amp;&amp; borradorAlimenticio == null) {                                    // 2) sin borrador no hay nada que mostrar
+        Mensajes.error("Primero genera el borrador SMAE en el paso Cuadro.");
+        return;
+    }
+    pasoDieta = paso;                                                     // 3) el XHTML dibuja solo el panel de este paso
+}</pre>
+<p>En el XHTML cada panel lleva <code>rendered="#{expedienteBean.pasoDieta eq 'grupos'}"</code>: solo se pinta el paso activo. Al generar el borrador el bean pone <code>pasoDieta="grupos"</code>; al generar con IA, <code>"dieta"</code>.</p>
+
+<h2>4. Dieta elegida por la IA</h2>
+<p>Archivos: <code>DietaIa.java</code> (prompts y validación), <code>DietaIaService.java</code> (orquesta y guarda), <code>PlanAlimenticioFacade.java</code> (aprobar).</p>
+<table><tr><th>Paso</th><th>Quién</th><th>Dónde</th></tr>
+<tr><td><span class="n">1</span> Calcula meta kcal/macros y equivalentes por tiempo</td><td>Java</td><td><code>GeneradorPlanes</code></td></tr>
+<tr><td><span class="n">2</span> Pide a la IA alimentos y medidas concretas (prompt con restricciones)</td><td>IA</td><td><code>DietaIa.sistema / peticion</code></td></tr>
+<tr><td><span class="n">3</span> Valida formato, sumas por grupo y tiempo, alérgenos</td><td>Java</td><td><code>DietaIa.interpretar</code></td></tr>
+<tr><td><span class="n">4</span> Si no cuadra, 1 reintento diciendo qué falló</td><td>Java → IA</td><td><code>DietaIa.generar</code></td></tr>
+<tr><td><span class="n">5</span> Si sigue sin cuadrar: borrador con alertas, no aprobable</td><td>Java</td><td><code>PlanAlimenticioFacade.aprobar</code></td></tr></table>
+<pre>// DietaIa.generar — máximo 2 intentos (1 + 1 reintento) para acotar gasto de tokens
+for (intento = 0; intento &lt; 2; intento++) {
+    contenido = ia.consultar(sistema, peticion + retro);   // la IA responde JSON con los alimentos
+    r = interpretar(contenido, pedido, bloqueados);         // Java valida: formato, sumas, alimentos bloqueados
+    ...                                                     // formato inválido → excepción → se reintenta
+}                                                           // alimento restringido NUNCA se acepta (error duro)</pre>
+<pre>// PlanAlimenticioFacade.aprobar — candado de seguridad
+if (!borrador.cuadra())
+    throw new ReglaNegocioException("Los alimentos propuestos no cuadran con los equivalentes de cada tiempo...");</pre>
+<p><b>Por qué:</b> los modelos de lenguaje se equivocan con sumas y mezclan peso crudo/cocido. Por eso Java recalcula las medidas de alimentos conocidos y bloquea lo demás.</p>
+
+<h2>5. Asistente de WhatsApp (HU-35, 36, 40)</h2>
+<p>Flujo: <b>Meta → WebhookWhatsapp (verifica firma HMAC) → AsistenteWhatsapp.procesar (asíncrono) → ConversacionFacade.registrarEntrante → DecisionAsistente.decidir → WhatsappClient.enviarTexto → registrarSaliente</b></p>
+<pre>// DecisionAsistente.decidir — el ORDEN es la prioridad
+if (pidePersona(texto))      return derivar(PIDIO_PERSONA);   // 1) si pide una persona, se respeta siempre
+if (esClinico(texto))        return derivar(CLINICO);         // 2) NUNCA un modelo da consejo clínico
+if (pideGestionarCita(texto))return derivar(GESTION_CITA);    // 3) citas por WhatsApp aún pendientes (HU-30..34)
+if (esSaludo(texto))         return responder(saludo);        // 4) saludos y 5) FAQ: respuesta fija, 0 tokens
+String faq = respuestaFaq(texto, datos);  if (faq != null) return responder(faq);
+if (ia == null)              return derivar(OTRO);            // 6) sin API key → persona
+RespuestaIa r = ia.consultar(prompt, historial);              //    la IA es el ÚLTIMO recurso
+if (r.isDerivar() || r.getConfianza() &lt; umbral) return derivar(...);  // poca confianza → persona</pre>
+<table><tr><th>Decisión de diseño</th><th>Razón</th></tr>
+<tr><td><code>@Asynchronous</code> en <code>procesar</code></td><td>Meta exige responder rápido al webhook; la IA puede tardar segundos</td></tr>
+<tr><td><code>NOT_SUPPORTED</code> (sin transacción)</td><td>No mantener bloqueos en MySQL mientras se espera a la red</td></tr>
+<tr><td>Idempotencia por id de mensaje</td><td>Meta reenvía webhooks; evita responder dos veces</td></tr>
+<tr><td>Silencio 24 h tras derivar</td><td>El asistente no compite con el nutriólogo</td></tr>
+<tr><td>Firma HMAC-SHA256</td><td>Solo Meta puede llamar al webhook (si no, responde 403)</td></tr>
+<tr><td>Pantalla «Probar asistente»</td><td>Misma decisión que el real, sin guardar ni enviar</td></tr></table>
+
+<h2>6. Google Calendar (HU-16, HU-19)</h2>
+<h3>6.1 Conectar la cuenta del nutriólogo (OAuth)</h3>
+<pre>// GoogleCalendarServlet (callback /api/google/callback)
+state = parámetro "state" recibido          // 1) debe coincidir con el generado al iniciar (anti-CSRF, un solo uso)
+token = google.canjear(code)                // 2) se cambia el código por un token de actualización
+cifrado = config.cifrar(token, consultorioId) // 3) se guarda CIFRADO (AES-GCM), nunca en claro
+sincronizador.vincular(consultorio, cifrado) // 4) queda vinculado al consultorio</pre>
+<h3>6.2 Sincronización (cada 5 min o al instante)</h3>
+<pre>@Schedule(hour="*", minute="*/5", persistent=false)
+public void sincronizar() { for (vinculo : calendario.vinculados()) sincronizarVinculo(vinculo, config); }
+
+@Asynchronous                                   // NUEVO: lo llama el portal público al reservar/cancelar
+public void sincronizarAhora(Consultorio c) { ... sincronizarVinculo(vinculo, config); }
+
+// dentro de sincronizar(vinculo):
+for (evento : google.eventos(token, desde, hasta))      // 1) lee 90 días de eventos
+    if (es nuestro)  propios.add(evento);               //    los nuestros se separan por id con prefijo + marca privada
+    else if (ocupado) bloqueos.add(new BloqueoCalendario(...)); // 2) los ajenos «ocupados» bloquean horario
+calendario.guardarBloqueos(vinculo, bloqueos);          //    (la reserva pública ya no ofrece esas horas)
+for (cita : citas activas) google.publicar(... "Consulta NutriVida" ...);  // 3) citas → eventos SIN datos del paciente
+for (obsoleto : propios) google.cancelar(token, obsoleto.id);             // 4) citas canceladas → se borran de Google</pre>
+<p>Siempre se tocan solo nuestros eventos; los ajenos nunca se modifican. Si no hay credenciales, la integración queda apagada sin errores.</p>
+
+<h3>6.3 Portal público (nuevo)</h3>
+<p>Páginas: <code>reservar.xhtml</code> (agendar) y <code>mi-cita.xhtml</code> (consultar/cancelar con código). Sin cuenta.</p>
+<pre>// ReservaPublicaBean.reservar()
+citaConfirmada = citaFacade.agendarPublica(paciente, cita, c);   // 1) guarda la cita (transacción ya cerrada)
+sincronizador.sincronizarAhora(c);                                // 2) la publica en Google YA, sin esperar 5 min
+// MiCitaBean.cancelar(): igual, tras cancelar llama sincronizarAhora → el evento desaparece de Google</pre>
+<h3>Botón «Agregar a mi Google Calendar» (EnlaceCalendario.java)</h3>
+<pre>return "https://calendar.google.com/calendar/render?action=TEMPLATE"   // URL pública de Google para crear un evento
+     + "&amp;text="     + codificar("Consulta nutricional · " + consultorio) // título
+     + "&amp;dates="    + utc(inicio) + "/" + utc(fin)                     // fechas en UTC: Google las convierte a la zona del paciente
+     + "&amp;details="  + codificar("Código de tu cita: " + codigo)       // solo el código, jamás datos clínicos
+     + "&amp;location=" + codificar(direccion);                           // dirección del consultorio</pre>
+<p>Sin OAuth: el paciente abre el enlace, ve el evento prellenado en su calendario y pulsa Guardar. Aparece en la confirmación de la reserva y en «Mi cita».</p>
+
+<h2>7. Seguridad y configuración (para preguntas)</h2>
+<table><tr><th>Pregunta probable</th><th>Respuesta</th></tr>
+<tr><td>¿Dónde está la API key?</td><td>En propiedades de JVM (<code>nutricion.ia.*</code>, <code>nutricion.google.*</code>), fuera del repositorio, de <code>domain.xml</code> y de los logs</td></tr>
+<tr><td>¿Y si la IA inventa un alimento?</td><td>Se compara contra el catálogo; un código desconocido se rechaza o se marca discrepancia</td></tr>
+<tr><td>¿Y si falla la IA?</td><td>Asistente: se deriva a una persona. Dieta: error claro y se conserva el borrador anterior</td></tr>
+<tr><td>¿Se guardan datos del paciente en Google?</td><td>No: los eventos dicen «Consulta NutriVida» sin nombre ni motivo</td></tr>
+<tr><td>¿El token de Google cómo se guarda?</td><td>Cifrado con AES-GCM, ligado al consultorio</td></tr>
+<tr><td>Limitaciones</td><td>Familias de alérgenos manuales (revisar con el nutriólogo); citas por WhatsApp (HU-30 a 34) pendientes; la cuenta de Google falta registrar su URL de retorno</td></tr></table>
+
+<h2>8. Guion sugerido de demo (5 min)</h2>
+<table><tr><th>#</th><th>Mostrar</th><th>Decir</th></tr>
+<tr><td>1</td><td>Árbol del proyecto en NetBeans</td><td>EAR = EJB (negocio) + WAR (web)</td></tr>
+<tr><td>2</td><td><code>reservar.xhtml</code>: agendar y botón Google Calendar</td><td>Sin cuenta; se sincroniza al instante; botón sin OAuth</td></tr>
+<tr><td>3</td><td>Panel → Pacientes → Plan alimenticio (4 pasos)</td><td>Misma distribución que el sistema de referencia</td></tr>
+<tr><td>4</td><td>Paso 4: dieta con IA</td><td>La IA propone, Java valida; si no cuadra no se aprueba</td></tr>
+<tr><td>5</td><td>Mensajes y Probar asistente</td><td>Reglas primero, IA al final; lo clínico siempre a una persona</td></tr></table>
+<p style="color:#616e7c;font-size:9pt">Credenciales de prueba y claves no se incluyen en este documento. Más detalle en <code>docs/GUIA_DEL_CODIGO.md</code>.</p>
+</body></html>

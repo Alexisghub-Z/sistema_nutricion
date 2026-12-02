@@ -20,6 +20,9 @@ public class MiCitaBean implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @EJB
+    private com.nutricion.servicios.SincronizadorCalendario sincronizador;
+
+    @EJB
     private CitaFacade citaFacade;
 
     private String codigo;
@@ -54,10 +57,17 @@ public class MiCitaBean implements Serializable {
         }
         try {
             cita = citaFacade.cancelarPorCodigo(cita.getCodigo());
+            // Se retira el evento del Google Calendar del consultorio sin esperar al temporizador.
+            sincronizador.sincronizarAhora(cita.getPaciente().getConsultorio());
             Mensajes.info("Tu cita " + cita.getCodigo() + " fue cancelada.");
         } catch (Exception e) {
             Mensajes.error(e);
         }
+    }
+
+    /** Enlace "Agregar a mi Google Calendar" para la cita consultada. */
+    public String getEnlaceGoogleCalendar() {
+        return com.nutricion.util.EnlaceCalendario.google(cita);
     }
 
     public void otraCita() {

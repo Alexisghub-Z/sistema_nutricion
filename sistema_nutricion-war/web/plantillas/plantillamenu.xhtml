@@ -22,60 +22,58 @@
 
     <h:body styleClass="panel">
 
-        <div id="top">
-            <ui:insert name="top">
-                <div class="barra">
-                    <h:link outcome="#{loginBean.recepcion ? '/vistas/agenda/agenda' : '/vistas/dashboard'}" styleClass="marca">
-                        <h:graphicImage name="img/logo.svg" alt="" styleClass="marca-logo" />
-                        <span>Nutri<strong>Vida</strong></span>
-                    </h:link>
-                    <h:form id="frmSesion" styleClass="sesion">
-                        <span class="badge badge-neutro sesion-consultorio" title="#{loginBean.consultorioActivo.nombre}">#{loginBean.consultorioActivo.nombre}</span>
-                        <span class="badge badge-exito">#{loginBean.usuario.rol.etiqueta}</span>
-                        <span class="sesion-nombre">#{loginBean.usuario.nombre}</span>
-                        <p:commandButton value="Salir" action="#{loginBean.salir}" ajax="false"
-                                         icon="ui-icon-power" styleClass="btn-secundario" />
-                    </h:form>
-                </div>
-            </ui:insert>
-        </div>
-
         <div id="cuerpo">
             <div id="menu">
+                <div class="menu-logo">
+                    <span class="menu-logo-pastilla"><h:graphicImage name="img/logo.svg" alt="" /></span>
+                    <span class="menu-logo-texto">NUTRIVIDA</span>
+                </div>
                 <ui:insert name="menu">
                     <nav class="menu-lateral" aria-label="Menú principal">
                         <h:link outcome="/vistas/dashboard" rendered="#{loginBean.puedeVerExpedientes}" styleClass="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg> Inicio
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg> <span class="txt">Dashboard</span>
                         </h:link>
                         <h:link outcome="/vistas/pacientes/lista" rendered="#{loginBean.puedeVerExpedientes}" styleClass="#{view.viewId.startsWith('/vistas/pacientes') ? 'activo' : ''}" pt:aria-current="#{view.viewId.startsWith('/vistas/pacientes') ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg> Pacientes
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg> <span class="txt">Pacientes</span>
                         </h:link>
                         <h:link outcome="/vistas/agenda/agenda" styleClass="#{view.viewId eq '/vistas/agenda/agenda.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/agenda/agenda.xhtml' ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg> Agenda
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg> <span class="txt">Citas</span>
                         </h:link>
                         <h:link outcome="/vistas/conversaciones/lista" rendered="#{loginBean.puedeVerExpedientes}"
                                 styleClass="#{view.viewId eq '/vistas/conversaciones/lista.xhtml' ? 'activo' : ''}">
-                            <span class="ico" aria-hidden="true">💬</span> Conversaciones
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5c0 4.1-4 7.5-9 7.5-1.3 0-2.6-.2-3.7-.7L3 20l1.4-3.9C3.5 14.9 3 13.3 3 11.5 3 7.4 7 4 12 4s9 3.4 9 7.5Z"/></svg> <span class="txt">Mensajes</span>
                         </h:link>
                         <h:link outcome="/vistas/conversaciones/simulador" rendered="#{loginBean.puedeVerExpedientes}"
                                 styleClass="#{view.viewId eq '/vistas/conversaciones/simulador.xhtml' ? 'activo' : ''}">
-                            <span class="ico" aria-hidden="true">🧪</span> Probar asistente
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg> <span class="txt">Probar asistente</span>
                         </h:link>
                         <h:link outcome="/vistas/pagos/pendientes"
                                 styleClass="#{view.viewId eq '/vistas/pagos/pendientes.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/pagos/pendientes.xhtml' ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg> Pagos
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg> <span class="txt">Pagos</span>
                         </h:link>
                         <h:link outcome="/vistas/agenda/configuracion" rendered="#{loginBean.puedeVerExpedientes}"
                                 styleClass="#{view.viewId eq '/vistas/agenda/configuracion.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/agenda/configuracion.xhtml' ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> Horarios
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> <span class="txt">Horarios</span>
                         </h:link>
                         <h:link outcome="/vistas/admin/usuarios" rendered="#{loginBean.admin}"
                                 styleClass="#{view.viewId.startsWith('/vistas/admin') ? 'activo' : ''}" pt:aria-current="#{view.viewId.startsWith('/vistas/admin') ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg> Administración
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg> <span class="txt">Administración</span>
                         </h:link>
                     </nav>
                 </ui:insert>
+                <div class="menu-pie">NutriVida v1.0</div>
             </div>
+
+            <div id="principal">
+                <header id="top">
+                    <h2 class="titulo-pagina"><ui:insert name="titulo">Panel</ui:insert></h2>
+                    <h:form id="frmSesion" styleClass="sesion">
+                        <span class="sesion-consultorio" title="#{loginBean.consultorioActivo.nombre}">#{loginBean.consultorioActivo.nombre}</span>
+                        <span class="sesion-avatar" aria-hidden="true">#{loginBean.usuario.nombre.substring(0,1).toUpperCase()}</span>
+                        <span class="sesion-datos"><span class="sesion-nombre">#{loginBean.usuario.nombre}</span><span class="sesion-rol">#{loginBean.usuario.rol.etiqueta}</span></span>
+                        <p:commandButton value="Salir" action="#{loginBean.salir}" ajax="false" icon="ui-icon-power" styleClass="btn-secundario" />
+                    </h:form>
+                </header>
 
             <div id="content" class="center_content">
                 <p:growl id="growl" showDetail="false" life="5000" globalOnly="true" />
@@ -88,14 +86,7 @@
                 <ui:include src="/WEB-INF/fragmentos/recordatorios.xhtml" />
                 <ui:insert name="content">Content</ui:insert>
             </div>
-        </div>
-
-        <div id="bottom">
-            <ui:insert name="bottom">
-                <div class="pie">
-                    <span>NutriVida · Sistema de gestión nutricional</span>
-                </div>
-            </ui:insert>
+            </div>
         </div>
 
         <h:outputScript name="js/locale-es.js" />

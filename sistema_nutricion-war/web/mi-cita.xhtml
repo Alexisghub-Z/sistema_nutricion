@@ -70,6 +70,9 @@
                         </div>
                     </div>
                     <div class="acciones-form">
+                        <h:panelGroup rendered="#{miCitaBean.cancelable}">
+                            <a href="#{miCitaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-primario boton-google">📅 Agregar a mi Google Calendar</a>
+                        </h:panelGroup>
                         <p:commandButton value="Cancelar cita" action="#{miCitaBean.cancelar}"
                                          rendered="#{miCitaBean.cancelable}"
                                          process="@this" update="@form :growl" icon="ui-icon-close" styleClass="btn-peligro"

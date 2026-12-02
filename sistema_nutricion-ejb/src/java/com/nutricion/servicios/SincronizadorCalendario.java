@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.logging.Logger;
+import javax.ejb.Asynchronous;
 import javax.ejb.EJB;
 import javax.ejb.Schedule;
 import javax.ejb.Singleton;
@@ -65,16 +66,34 @@ public class SincronizadorCalendario {
             return;
         }
         for (VinculoGoogleCalendar vinculo : calendario.vinculados()) {
-            boolean correcto = false;
-            try (GoogleCalendarClient google = new GoogleCalendarClient()) {
-                sincronizar(vinculo, config, google, Instant.now().truncatedTo(ChronoUnit.SECONDS));
-                correcto = true;
-            } catch (RuntimeException e) {
-                LOG.warning("Calendar no pudo sincronizar el consultorio " + vinculo.getConsultorio().getId()
-                        + " (" + e.getClass().getSimpleName() + ").");
-            }
-            calendario.registrarResultado(vinculo, correcto);
+            sincronizarVinculo(vinculo, config);
         }
+    }
+
+    /**
+     * Sincroniza YA un consultorio, sin esperar al temporizador de 5 minutos. Lo llama el portal público
+     * justo después de reservar o cancelar, para que la cita aparezca en el Google Calendar del nutriólogo
+     * en segundos (igual que en paulnutriologo). Es asíncrono: el paciente no espera a Google.
+     */
+    @Asynchronous
+    public void sincronizarAhora(Consultorio consultorio) {
+        ConfiguracionGoogle config = ConfiguracionGoogle.cargar();
+        VinculoGoogleCalendar vinculo = config == null ? null : calendario.vinculo(consultorio);
+        if (vinculo != null) {
+            sincronizarVinculo(vinculo, config);
+        }
+    }
+
+    private void sincronizarVinculo(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config) {
+        boolean correcto = false;
+        try (GoogleCalendarClient google = new GoogleCalendarClient()) {
+            sincronizar(vinculo, config, google, Instant.now().truncatedTo(ChronoUnit.SECONDS));
+            correcto = true;
+        } catch (RuntimeException e) {
+            LOG.warning("Calendar no pudo sincronizar el consultorio " + vinculo.getConsultorio().getId()
+                    + " (" + e.getClass().getSimpleName() + ").");
+        }
+        calendario.registrarResultado(vinculo, correcto);
     }
 
     void sincronizar(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config,

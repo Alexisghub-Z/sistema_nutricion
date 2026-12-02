@@ -84,12 +84,13 @@ paciente y recordatorios de consulta. Se actualiza solo mientras está visible.
 
 Recepción entra directamente a la **Agenda** y solo ve Agenda y Pagos.
 
-- **Agenda.** Calendario mensual y tabla de citas con estados Pendiente, Confirmada, Cancelada, Completada y No asistió.
+- **Agenda.** Calendario mensual y tabla de citas con estados Pendiente, Confirmada, Cancelada, Completada y No asistió. Una cita guardada como **Apartada** reserva el turno solo 15 minutos; si no se confirma antes, se cancela sola y el turno vuelve a quedar libre.
   **Nueva cita** agenda a un paciente; al editar una cita puedes reprogramarla (el sistema rechaza horarios
   ocupados o fuera del horario de atención) o cancelarla, lo que libera el turno.
 - **Pagos.** **Cobros por liquidar** lista las consultas en curso con cobro pendiente. Filtra por
   paciente y fecha, elige el método y pulsa **Liquidar**. El cobro pasa a **Pagos registrados**, que muestra
-  la fecha de pago, la consulta, el monto y el método. Los ingresos del panel suman esos pagos.
+  la fecha de pago, la consulta, el monto y el método. Los ingresos del panel suman esos pagos. Si se
+  elimina el expediente, sus cobros se conservan como «Paciente eliminado» y los ingresos no cambian.
 
 Recepción no puede abrir expedientes, cálculos ni planes.
 
@@ -97,7 +98,9 @@ Recepción no puede abrir expedientes, cálculos ni planes.
 
 - **Agendar cita** (`reservar.xhtml?c=<consultorio>`): elige día y hora libres, escribe tus datos y confirma.
   Sin el enlace de un consultorio, primero lo eliges de la lista. Cada paciente puede tener una cita próxima
-  reservada en línea; para cambiarla, cancélala en **Mi cita** y reserva otra.
+  reservada en línea; para cambiarla, cancélala en **Mi cita** y reserva otra. Si los datos de contacto no
+  coinciden con los registrados o ya tienes una cita próxima, verás un aviso general; tras tres avisos
+  seguidos hay que esperar 10 minutos o comunicarse con el consultorio.
   Recibes un **código de cita**; si el consultorio configuró correo o WhatsApp, también un aviso.
 - **Mi cita**: con el código de cita consulta fecha, hora y ubicación, o cancela.
 - **Portal paciente**: con el **código de acceso** que te da el consultorio, consulta tu próxima cita

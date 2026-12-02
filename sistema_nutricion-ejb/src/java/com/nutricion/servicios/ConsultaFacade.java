@@ -127,8 +127,12 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         pagoFacade.sincronizar(guardada);
         if (guardada.getCita() != null) {
             Cita cita = em.find(Cita.class, guardada.getCita().getId());
-            cita.setEstado(EstadoCita.COMPLETADA);
             cita.setConsulta(guardada);
+            if (cerrar) {
+                // Solo la consulta concluida da por atendida la cita; un borrador la deja en su estado.
+                cita.setEstado(EstadoCita.COMPLETADA);
+                cita.setExpiraApartado(null);
+            }
         }
         return guardada;
     }
@@ -232,6 +236,13 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             if (cita == null || !paciente.equals(cita.getPaciente())) {
                 throw new ReglaNegocioException("La cita no pertenece a este paciente.");
             }
+            if (!citaAtendible(cita.getEstado())) {
+                throw new ReglaNegocioException("La cita está " + cita.getEstado().getEtiqueta().toLowerCase(Locale.ROOT)
+                        + " y no se puede registrar una consulta sobre ella.");
+            }
+            if (cita.getConsulta() != null && (c.getId() == null || !c.getId().equals(cita.getConsulta().getId()))) {
+                throw new ReglaNegocioException("La cita ya tiene otra consulta registrada.");
+            }
         }
         if (c.getFecha() != null && c.getFecha().after(new Date())) {
             throw new ReglaNegocioException("La fecha de la consulta no puede ser futura.");
@@ -271,6 +282,12 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             throw new ReglaNegocioException("Selecciona el estado de pago.");
         }
         return existente;
+    }
+
+    /** Una consulta solo se registra sobre una cita activa o ya atendida, nunca sobre una cancelada o una ausencia. */
+    static boolean citaAtendible(EstadoCita estado) {
+        return estado == EstadoCita.PENDIENTE || estado == EstadoCita.CONFIRMADA || estado == EstadoCita.APARTADA
+                || estado == EstadoCita.COMPLETADA;
     }
 
     private boolean fueraDeRango(Double valor, double minimo, double maximo) {

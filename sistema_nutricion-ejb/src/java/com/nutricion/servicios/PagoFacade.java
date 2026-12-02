@@ -3,10 +3,12 @@ package com.nutricion.servicios;
 import com.nutricion.entidades.Consulta;
 import com.nutricion.entidades.Consultorio;
 import com.nutricion.entidades.EstadoPago;
+import com.nutricion.entidades.MetodoPago;
 import com.nutricion.entidades.Pago;
 import com.nutricion.entidades.Paciente;
 import com.nutricion.util.ReglaNegocioException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -60,6 +62,7 @@ public class PagoFacade extends AbstractFacade<Pago> {
             pago.setConsulta(consulta);
         }
         pago.setPaciente(consulta.getPaciente());
+        pago.setFechaConsulta(consulta.getFecha());
         pago.setConsultorio(consulta.getPaciente().getConsultorio());
         pago.setMonto(consulta.getMontoConsulta());
         pago.setMetodo(consulta.getMetodoPago());
@@ -92,23 +95,46 @@ public class PagoFacade extends AbstractFacade<Pago> {
             throw new ReglaNegocioException("La fecha inicial debe ser anterior o igual a la final.");
         }
         String nombre = paciente == null ? "" : paciente.trim().toLowerCase(Locale.ROOT);
-        String jpql = "SELECT NEW com.nutricion.servicios.PagoRegistrado(p.id, p.paciente.nombre, p.consulta.fecha, "
-                + "p.fecha, p.monto, p.metodo) FROM Pago p WHERE p.consultorio = :consultorio";
-        if (!nombre.isEmpty()) jpql += " AND LOCATE(:nombre, LOWER(p.paciente.nombre)) > 0";
+        // LEFT JOIN: los cobros de pacientes eliminados siguen contando y se listan sin nombre.
+        String jpql = "SELECT p.id, pa.nombre, co.fecha, p.fechaConsulta, p.fecha, p.monto, p.metodo FROM Pago p "
+                + "LEFT JOIN p.paciente pa LEFT JOIN p.consulta co WHERE p.consultorio = :consultorio";
+        if (!nombre.isEmpty()) jpql += " AND LOCATE(:nombre, LOWER(pa.nombre)) > 0";
         if (inicio != null) jpql += " AND p.fecha >= :desde";
         if (fin != null) jpql += " AND p.fecha < :hasta";
-        TypedQuery<PagoRegistrado> consulta = em.createQuery(jpql + " ORDER BY p.fecha DESC, p.id DESC",
-                PagoRegistrado.class).setParameter("consultorio", consultorio).setMaxResults(maximo);
+        TypedQuery<Object[]> consulta = em.createQuery(jpql + " ORDER BY p.fecha DESC, p.id DESC",
+                Object[].class).setParameter("consultorio", consultorio).setMaxResults(maximo);
         if (!nombre.isEmpty()) consulta.setParameter("nombre", nombre);
         if (inicio != null) consulta.setParameter("desde", inicio);
         if (fin != null) consulta.setParameter("hasta", Fechas.sumarDias(fin, 1));
-        return consulta.getResultList();
+        List<PagoRegistrado> pagos = new ArrayList<>();
+        for (Object[] fila : consulta.getResultList()) {
+            String nombrePaciente = fila[1] == null ? PACIENTE_ELIMINADO : (String) fila[1];
+            Date fechaConsulta = fila[2] != null ? (Date) fila[2] : (Date) fila[3];
+            pagos.add(new PagoRegistrado((Long) fila[0], nombrePaciente, fechaConsulta, (Date) fila[4],
+                    (BigDecimal) fila[5], (MetodoPago) fila[6]));
+        }
+        return pagos;
     }
 
-    /** Retira los pagos de un paciente antes de eliminar su expediente. */
-    public void eliminarDelPaciente(Paciente paciente) {
-        em.createQuery("DELETE FROM Pago p WHERE p.paciente = :paciente")
-                .setParameter("paciente", paciente).executeUpdate();
+    /** Texto que sustituye al nombre en los cobros de un paciente eliminado. */
+    public static final String PACIENTE_ELIMINADO = "Paciente eliminado";
+
+    /**
+     * Antes de eliminar el expediente, desvincula sus cobros: se conservan con su monto, método y fechas para que
+     * los ingresos de meses anteriores no cambien, sin guardar datos personales del paciente.
+     */
+    public void desvincularDelPaciente(Paciente paciente) {
+        List<Pago> pagos = em.createQuery("SELECT p FROM Pago p WHERE p.paciente = :paciente", Pago.class)
+                .setParameter("paciente", paciente).getResultList();
+        for (Pago pago : pagos) {
+            if (pago.getFechaConsulta() == null && pago.getConsulta() != null) {
+                pago.setFechaConsulta(pago.getConsulta().getFecha());
+            }
+            pago.setPaciente(null);
+            pago.setConsulta(null);
+        }
+        // Se escribe antes de borrar las consultas para que ninguna llave foránea apunte a ellas.
+        em.flush();
     }
 
     /**

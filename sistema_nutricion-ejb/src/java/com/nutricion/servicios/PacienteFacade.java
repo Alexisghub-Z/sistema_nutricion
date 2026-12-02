@@ -172,7 +172,8 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         // Las conversaciones de WhatsApp se conservan para el consultorio, pero sin apuntar al paciente borrado.
         em.createQuery("UPDATE ConversacionWhatsapp c SET c.paciente = NULL WHERE c.paciente = :paciente")
                 .setParameter("paciente", p).executeUpdate();
-        pagoFacade.eliminarDelPaciente(p);
+        // Los cobros se conservan sin el paciente para no alterar los ingresos ya registrados.
+        pagoFacade.desvincularDelPaciente(p);
         em.remove(p);
     }
 

@@ -13,9 +13,17 @@
             <p:commandButton value="Generar borrador SMAE" action="#{expedienteBean.generarPlanAlimenticio}"
                              rendered="#{not empty expedienteBean.planesGuardados}"
                              process="@this" update="@form :growl" styleClass="btn-primario" />
+            <p:commandButton id="btnDietaIa" value="Generar dieta con IA" icon="ui-icon-lightbulb"
+                             action="#{expedienteBean.generarDietaIa}"
+                             rendered="#{not empty expedienteBean.planesGuardados}"
+                             disabled="#{not expedienteBean.iaConfigurada}"
+                             process="@this" update="@form :growl" styleClass="btn-primario" />
             <p:commandButton value="Revisar catálogo SMAE" action="#{expedienteBean.revisarCatalogoSmae}"
                              process="@this" update="revisionCatalogoSmae :growl" styleClass="btn-secundario" />
         </div>
+        <p:blockUI block="@form" trigger="btnDietaIa">
+            Generando la dieta con IA… puede tardar hasta un minuto.
+        </p:blockUI>
         <h:panelGroup id="revisionCatalogoSmae" layout="block">
             <ui:include src="/WEB-INF/fragmentos/revision-catalogo-smae.xhtml" />
         </h:panelGroup>
@@ -27,6 +35,56 @@
                 <ui:param name="tiempos" value="#{expedienteBean.tiemposComida}" />
                 <ui:param name="mostrarMeta" value="#{true}" />
             </ui:include>
+            <h:panelGroup rendered="#{expedienteBean.borradorAlimenticio.generadaConIa}" layout="block" styleClass="texto-ayuda">
+                Los alimentos y las medidas de este borrador los eligió la IA. Java calculó los equivalentes de cada grupo y
+                tiempo; revisa las porciones y los ingredientes antes de aprobar.
+            </h:panelGroup>
+            <h:panelGroup rendered="#{not expedienteBean.borradorAlimenticio.cuadra}" layout="block"
+                          styleClass="alerta-discrepancias" role="alert">
+                <strong>Los alimentos no cuadran con los equivalentes de cada tiempo, por eso no se puede aprobar.</strong>
+                <ul>
+                    <ui:repeat value="#{expedienteBean.borradorAlimenticio.discrepancias}" var="discrepancia">
+                        <li><h:outputText value="#{discrepancia}" /></li>
+                    </ui:repeat>
+                </ul>
+                Pide un ajuste o genera otra dieta.
+            </h:panelGroup>
+            <div class="ia-platillos">
+                <h3>Platillos y ajustes con IA</h3>
+                <h:panelGroup rendered="#{not expedienteBean.iaConfigurada}" layout="block">
+                    <span class="badge badge-alerta">IA sin configurar</span>
+                    <span class="texto-ayuda">Configura <code>nutricion.ia.endpoint</code>, <code>nutricion.ia.apiKey</code> y
+                        <code>nutricion.ia.modelo</code> en Payara para usar esta función (consulta el README).</span>
+                </h:panelGroup>
+                <p class="texto-ayuda">La IA no cambia calorías, macros ni equivalentes, y Java valida el resultado antes de mostrarlo.
+                    El ajuste se aplica sobre este mismo borrador y se acumula con los anteriores. No escribas datos personales
+                    del paciente en los ajustes.</p>
+                <div class="acciones-form">
+                    <p:commandButton id="btnPlatillos" rendered="#{not expedienteBean.borradorAlimenticio.generadaConIa}" value="Proponer platillos con IA" icon="ui-icon-lightbulb"
+                                     action="#{expedienteBean.proponerPlatillosIa}" process="@this" update="@form :growl"
+                                     disabled="#{not expedienteBean.iaConfigurada}" styleClass="btn-secundario" />
+                </div>
+                <div class="campo">
+                    <p:outputLabel for="instruccionAjuste" value="Pide un ajuste en lenguaje natural" />
+                    <div class="fila-mensaje">
+                        <p:inputText id="instruccionAjuste" value="#{expedienteBean.instruccionAjuste}" maxlength="200"
+                                     placeholder="Ej. sin lácteos, más variedad en la cena" styleClass="campo-mensaje"
+                                     disabled="#{not expedienteBean.iaConfigurada}" />
+                        <p:commandButton id="btnAjuste" value="Aplicar ajuste" icon="ui-icon-wrench"
+                                         action="#{expedienteBean.aplicarAjusteIa}" process="@form" update="@form :growl"
+                                         disabled="#{not expedienteBean.iaConfigurada}" styleClass="btn-secundario" />
+                    </div>
+                </div>
+                <h:panelGroup rendered="#{not empty expedienteBean.ajustesPlan.instrucciones}" layout="block" styleClass="ajustes-aplicados">
+                    <span class="texto-ayuda">Ajustes aplicados:</span>
+                    <ui:repeat value="#{expedienteBean.ajustesPlan.instrucciones}" var="ajuste">
+                        <span class="badge badge-neutro"><h:outputText value="#{ajuste}" /></span>
+                    </ui:repeat>
+                </h:panelGroup>
+                <p:blockUI block="borradorAlimenticio" trigger="btnPlatillos btnAjuste">
+                    Consultando a la IA… puede tardar hasta un minuto.
+                </p:blockUI>
+            </div>
             <div class="plan-smae-revision">
                 <h:selectBooleanCheckbox id="revisionAlimenticia" value="#{expedienteBean.revisionAlimenticiaConfirmada}" />
                 <h:outputLabel for="revisionAlimenticia"
@@ -34,6 +92,7 @@
             </div>
             <div class="acciones-form">
                 <p:commandButton value="Aprobar plan" action="#{expedienteBean.aprobarPlanAlimenticio}"
+                                 disabled="#{not expedienteBean.borradorAlimenticio.cuadra}"
                                  process="@form" update="@form :growl" styleClass="btn-primario" />
                 <p:commandButton value="Descartar borrador" action="#{expedienteBean.descartarBorradorAlimenticio}"
                                  process="@this" update="@form" styleClass="btn-secundario" />

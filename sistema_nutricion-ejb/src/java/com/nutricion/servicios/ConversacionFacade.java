@@ -1,0 +1,235 @@
+package com.nutricion.servicios;
+
+import com.nutricion.asistente.MensajeEntrante;
+import com.nutricion.asistente.TurnoConversacion;
+import com.nutricion.entidades.Consultorio;
+import com.nutricion.entidades.ConversacionWhatsapp;
+import com.nutricion.entidades.DireccionMensaje;
+import com.nutricion.entidades.EstadoConversacion;
+import com.nutricion.entidades.MensajeWhatsapp;
+import com.nutricion.entidades.MotivoDerivacion;
+import com.nutricion.entidades.Paciente;
+import com.nutricion.util.ReglaNegocioException;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+import javax.persistence.PersistenceContext;
+
+/**
+ * ACCESO A DATOS de las conversaciones de WhatsApp (patrón Facade: una clase por entidad con su lógica de base).
+ *
+ * Ciclo de vida de una conversación (EstadoConversacion):
+ *   BOT  --(el asistente deriva)-->  REQUIERE_HUMANO  --(alguien pulsa "Atendida")-->  ATENDIDA
+ *   Mientras está en REQUIERE_HUMANO (24 h) el asistente NO contesta; si el paciente escribe después de
+ *   atendida, o pasa el plazo, vuelve a BOT. Así nunca se pelea con el nutriólogo por el chat.
+ *
+ * Conversaciones de WhatsApp del consultorio: registro de mensajes, derivación a una persona y bandeja. */
+@Stateless
+public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
+
+    /** Tras derivar, el asistente guarda silencio este tiempo si nadie atiende la conversación. */
+    public static final int HORAS_DERIVACION = 24;
+
+    @PersistenceContext(unitName = "NutricionPU")
+    private EntityManager em;
+
+    public ConversacionFacade() {
+        super(ConversacionWhatsapp.class);
+    }
+
+    @Override
+    protected EntityManager getEntityManager() {
+        return em;
+    }
+
+    /** Resultado de registrar un mensaje entrante. */
+    public static final class Entrada implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final Long conversacionId;
+        private final boolean responder;
+
+        Entrada(Long conversacionId, boolean responder) {
+            this.conversacionId = conversacionId;
+            this.responder = responder;
+        }
+
+        public Long getConversacionId() { return conversacionId; }
+        /** false cuando la conversación espera a una persona y el asistente debe guardar silencio. */
+        public boolean isResponder() { return responder; }
+    }
+
+    /**
+     * Guarda el mensaje y devuelve si el asistente debe contestarlo. Devuelve null si ese mensaje
+     * ya se había registrado (Meta reenvía los webhooks que no recibe confirmados).
+     */
+    public Entrada registrarEntrante(Consultorio consultorio, MensajeEntrante m) {
+        // Idempotencia: Meta reenvía el webhook si no recibe 200 a tiempo. Si el id del mensaje ya existe, se ignora.
+        long repetidos = em.createNamedQuery("MensajeWhatsapp.porWaId", Long.class)
+                .setParameter("waId", m.getId()).getSingleResult();
+        if (repetidos > 0) {
+            return null;
+        }
+        Date ahora = new Date();
+        List<ConversacionWhatsapp> existentes = em.createNamedQuery("ConversacionWhatsapp.porTelefono", ConversacionWhatsapp.class)
+                .setParameter("consultorio", consultorio).setParameter("telefono", m.getDesde())
+                // Bloqueo pesimista: dos mensajes del mismo teléfono a la vez no deben crear dos conversaciones.
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
+        ConversacionWhatsapp conv;
+        if (existentes.isEmpty()) {
+            conv = new ConversacionWhatsapp();
+            conv.setConsultorio(consultorio);
+            conv.setTelefono(m.getDesde());
+            conv.setNombreContacto(m.getNombre());
+            conv.setPaciente(pacientePorTelefono(consultorio, m.getDesde()));
+            em.persist(conv);
+            // Con claves autogeneradas el id no existe hasta que se inserta la fila.
+            em.flush();
+        } else {
+            conv = existentes.get(0);
+            if (conv.getNombreContacto() == null && m.getNombre() != null) {
+                conv.setNombreContacto(m.getNombre());
+            }
+            if (conv.getPaciente() == null) {
+                conv.setPaciente(pacientePorTelefono(consultorio, m.getDesde()));
+            }
+        }
+        MensajeWhatsapp mensaje = new MensajeWhatsapp();
+        mensaje.setConversacion(conv);
+        mensaje.setDireccion(DireccionMensaje.ENTRANTE);
+        mensaje.setTexto(m.getTexto());
+        mensaje.setWaMessageId(m.getId());
+        mensaje.setFecha(ahora);
+        em.persist(mensaje);
+        conv.setFechaUltimoEntrante(ahora);
+
+        // ¿Contestamos? No si una persona tiene pendiente esta conversación (derivación vigente).
+        boolean responder = true;
+        if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO && derivacionVigente(conv.getDerivadaEn(), ahora)) {
+            responder = false;
+        } else if (conv.getEstado() != EstadoConversacion.BOT) {
+            // Ya la atendieron, o pasó el plazo sin que nadie lo hiciera: el asistente retoma.
+            conv.setEstado(EstadoConversacion.BOT);
+            conv.setMotivoDerivacion(null);
+            conv.setDerivadaEn(null);
+        }
+        return new Entrada(conv.getId(), responder);
+    }
+
+    /** Últimos mensajes de la conversación en orden cronológico, para dar contexto a la IA. */
+    public List<TurnoConversacion> historial(Long conversacionId, int maximo) {
+        ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);
+        if (conv == null) {
+            return new ArrayList<>();
+        }
+        List<MensajeWhatsapp> recientes = em.createNamedQuery("MensajeWhatsapp.ultimos", MensajeWhatsapp.class)
+                .setParameter("conversacion", conv).setMaxResults(maximo).getResultList();
+        Collections.reverse(recientes);
+        List<TurnoConversacion> turnos = new ArrayList<>(recientes.size());
+        for (MensajeWhatsapp m : recientes) {
+            turnos.add(new TurnoConversacion(m.getDireccion() == DireccionMensaje.ENTRANTE, m.getTexto()));
+        }
+        return turnos;
+    }
+
+    public void registrarSaliente(Long conversacionId, String texto, String waMessageId, boolean automatico) {
+        ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);
+        if (conv == null) {
+            return;
+        }
+        Date ahora = new Date();
+        MensajeWhatsapp mensaje = new MensajeWhatsapp();
+        mensaje.setConversacion(conv);
+        mensaje.setDireccion(DireccionMensaje.SALIENTE);
+        mensaje.setTexto(texto.length() > 4096 ? texto.substring(0, 4096) : texto);
+        mensaje.setWaMessageId(waMessageId);
+        mensaje.setAutomatico(automatico);
+        mensaje.setFecha(ahora);
+        em.persist(mensaje);
+        conv.setFechaUltimoSaliente(ahora);
+    }
+
+    /** Pasa la conversación a una persona. Si ya estaba derivada y vigente, conserva el primer motivo. */
+    public void derivar(Long conversacionId, MotivoDerivacion motivo) {
+        ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId, LockModeType.PESSIMISTIC_WRITE);
+        if (conv == null) {
+            return;
+        }
+        Date ahora = new Date();
+        if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO && derivacionVigente(conv.getDerivadaEn(), ahora)) {
+            return;
+        }
+        conv.setEstado(EstadoConversacion.REQUIERE_HUMANO);
+        conv.setMotivoDerivacion(motivo);
+        conv.setDerivadaEn(ahora);
+    }
+
+    /** Conversaciones que esperan a una persona, la que lleva más tiempo esperando primero (HU-40). */
+    public List<ConversacionWhatsapp> pendientes(Consultorio consultorio) {
+        if (consultorio == null) {
+            return new ArrayList<>();
+        }
+        return em.createNamedQuery("ConversacionWhatsapp.pendientes", ConversacionWhatsapp.class)
+                .setParameter("consultorio", consultorio).getResultList();
+    }
+
+    public long contarPendientes(Consultorio consultorio) {
+        if (consultorio == null) {
+            return 0;
+        }
+        return em.createNamedQuery("ConversacionWhatsapp.contarPendientes", Long.class)
+                .setParameter("consultorio", consultorio).getSingleResult();
+    }
+
+    /** Retira la conversación de la bandeja. */
+    public void marcarAtendida(Long conversacionId, Consultorio consultorio) {
+        ConversacionWhatsapp conv = delConsultorio(conversacionId, consultorio, true);
+        if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO) {
+            conv.setEstado(EstadoConversacion.ATENDIDA);
+        }
+    }
+
+    /** Mensajes de una conversación del consultorio, en orden cronológico. */
+    public List<MensajeWhatsapp> mensajes(Long conversacionId, Consultorio consultorio) {
+        ConversacionWhatsapp conv = delConsultorio(conversacionId, consultorio, false);
+        return em.createQuery("SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :c ORDER BY m.fecha, m.id",
+                MensajeWhatsapp.class).setParameter("c", conv).setMaxResults(200).getResultList();
+    }
+
+    /** Texto del último mensaje del paciente, para la vista previa de la bandeja. */
+    public String ultimoMensajeDelPaciente(ConversacionWhatsapp conv) {
+        List<MensajeWhatsapp> r = em.createQuery("SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :c "
+                + "AND m.direccion = com.nutricion.entidades.DireccionMensaje.ENTRANTE ORDER BY m.fecha DESC, m.id DESC",
+                MensajeWhatsapp.class).setParameter("c", conv).setMaxResults(1).getResultList();
+        return r.isEmpty() ? "" : r.get(0).getTexto();
+    }
+
+    static boolean derivacionVigente(Date derivadaEn, Date ahora) {
+        return derivadaEn != null && ahora.getTime() - derivadaEn.getTime() < HORAS_DERIVACION * 3_600_000L;
+    }
+
+    private ConversacionWhatsapp delConsultorio(Long id, Consultorio consultorio, boolean bloquear) {
+        ConversacionWhatsapp conv = id == null ? null
+                : (bloquear ? em.find(ConversacionWhatsapp.class, id, LockModeType.PESSIMISTIC_WRITE)
+                        : em.find(ConversacionWhatsapp.class, id));
+        if (conv == null || consultorio == null || !conv.getConsultorio().equals(consultorio)) {
+            throw new ReglaNegocioException("La conversación no pertenece a este consultorio.");
+        }
+        return conv;
+    }
+
+    /** Solo vincula si hay exactamente un paciente con esos últimos 10 dígitos; ante la duda, no vincula. */
+    private Paciente pacientePorTelefono(Consultorio consultorio, String telefono) {
+        if (telefono.length() < 10) {
+            return null;
+        }
+        List<Paciente> r = em.createQuery("SELECT p FROM Paciente p WHERE p.consultorio = :c AND p.telefono LIKE :sufijo",
+                Paciente.class).setParameter("c", consultorio)
+                .setParameter("sufijo", "%" + telefono.substring(telefono.length() - 10)).setMaxResults(2).getResultList();
+        return r.size() == 1 ? r.get(0) : null;
+    }
+}

@@ -142,7 +142,64 @@ Se completó lo que quedaba dentro del alcance acordado. Quedan fuera, por decis
 | Esquema y limpieza | `mysql-esquema.txt`, `mysql-limpieza.txt`, `eliminar.js` |
 | Pruebas Java | `java-validaciones.txt`, `java-calendario.txt`, `java-confirmaciones.txt` |
 
-La matriz sigue con **26 historias probadas en local, 8 parciales y 10 pendientes**. Las parciales dependen de la validación con el consultorio (HU-10, HU-22, HU-25 y HU-26) o de cuentas reales (HU-16, HU-19 y HU-21). HU-05 queda parcial solo por los módulos fuera de alcance. El informe de Word indicado arriba está en otro equipo. En este equipo se creó `C:\Users\Cristian Hernández\Downloads\NutriVida - Avance y resumen.docx` con este avance, para integrarlo al original.
+La matriz sigue con **26 historias probadas en local, 12 parciales y 6 pendientes**. Las parciales dependen de la validación con el consultorio (HU-10, HU-22, HU-25 y HU-26) o de cuentas reales (HU-16, HU-19 y HU-21). HU-05 queda parcial solo por los módulos fuera de alcance. El informe de Word indicado arriba está en otro equipo. En este equipo se creó `C:\Users\Cristian Hernández\Downloads\NutriVida - Avance y resumen.docx` con este avance, para integrarlo al original.
+
+## Continuación del 29 de noviembre de 2026
+
+### Asistente de WhatsApp con IA: base y derivación a una persona (HU-35, HU-36 y HU-40)
+
+- **HU-35.** `POST /api/whatsapp/webhook` recibe los mensajes de WhatsApp Cloud API. `GET` verifica el token y `POST` exige la firma HMAC-SHA256 de la app; sin `verifyToken` o `appSecret` configurados responde 403. `AsistenteWhatsapp` atiende cada mensaje en segundo plano: deriva a una persona las peticiones de hablar con alguien, los temas clínicos y los cambios o cancelaciones de cita; contesta saludos y preguntas frecuentes con los datos reales del consultorio (horario, dirección, contacto, enlace de reserva); y consulta a la IA solo si nada de lo anterior aplica. Una IA que falla, que no responde en el formato JSON esperado o cuya confianza queda bajo el umbral deriva la conversación, y su texto nunca se envía al paciente. Tras derivar, el asistente guarda silencio 24 h o hasta que se atienda la conversación.
+- **HU-36 y HU-40.** El aviso «WhatsApp por atender» usa el sondeo de 30 s de los recordatorios. La bandeja **Conversaciones** (`vistas/conversaciones/lista.xhtml`) ordena por tiempo de espera, muestra los mensajes y marca la conversación como atendida. Recepción no entra: el filtro solo le permite Agenda y Pagos.
+- **Modo prueba.** `vistas/conversaciones/simulador.xhtml` (`SimuladorBean`) simula una conversación con las mismas reglas y la misma IA del asistente real, sin enviar por WhatsApp ni guardar nada. Edge no se usó: se comprobó con una sesión real y peticiones ajax de JSF (14 comprobaciones, más el caso de Reiniciar dentro de la misma vista) y MySQL confirmó 0 conversaciones creadas.
+- **Modelo.** Dos tablas nuevas, `conversaciones_whatsapp` (única por consultorio y teléfono, con estado, motivo y fechas) y `mensajes_whatsapp` (con `wa_message_id` único para no procesar dos veces los reenvíos de Meta). Se vincula al paciente solo si hay exactamente uno con esos 10 últimos dígitos. Al eliminar un paciente sus conversaciones se conservan sin vínculo.
+- **Configuración.** Propiedades JVM `nutricion.whatsapp.*` y `nutricion.ia.*` en el dominio de Payara; no se versionan. A la IA no se le envía teléfono ni nombre del paciente. Detalle en el README.
+- **Referencia.** Se adaptó la lógica de derivación, el silencio de 24 h y los motivos de `paulnutriologo`, que usa OpenAI y Twilio. Aquí se usa un endpoint configurable tipo OpenAI y la Cloud API de Meta, como pide el README.
+
+Ant compiló el EAR raíz con JDK 17 y Payara 5.2022.3 sirvió una copia expandida de ambos módulos en `.cache/despliegues/`. MySQL 8.0.46 mostró 18 tablas. La ejecución fue en Linux con la base en Docker, no en el entorno Windows de las revisiones anteriores.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-asistente-whatsapp.ps1` o `.sh`) | 80 correctas |
+| Pruebas Java anteriores (pacientes, planes, macros, confirmaciones, calendario y sesión) | 22, 20, 5, 9, 15 y 6 correctas, sin cambios |
+| Webhook y asistente contra Payara y MySQL, con Meta e IA simulados por un servidor local | 41 correctas: verificación y firma, número ajeno, saludo y horario sin IA, IA con llave, derivación clínica, silencio, reenvío sin duplicar, formato inválido, confianza baja y cancelación |
+| Panel con sesión real por HTTP | Bandeja con tres filas ordenadas, aviso de 3 y luego 2, «Atendida» persistida y retomada del asistente tras un mensaje nuevo |
+
+La prueba de punta a punta encontró un error propio: con claves autogeneradas, la conversación recién creada no tenía `id` hasta insertarse y el primer mensaje de cada conversación quedaba sin respuesta. Se corrigió con un `flush` y las 41 comprobaciones se repitieron completas. Se retiraron los registros ficticios de las dos tablas nuevas; los pacientes y el usuario existentes no se tocaron.
+
+**No se verificó:** ninguna cuenta real de Meta ni del proveedor de IA, la lista de palabras clínicas con el nutriólogo, el recorrido en Edge, la verificación del webhook desde Meta con una URL pública, ni la actualización del informe de Word (la ruta de este documento es de Windows). HU-35, HU-36 y HU-40 quedan **parciales**. La matriz registra **26 probadas, 11 parciales y 7 pendientes**. Siguen pendientes agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
+
+### Dieta con alimentos elegidos por la IA, como en paulnutriologo (HU-25 y HU-27)
+
+- **Qué hace.** Segundo modo de generar el plan, junto al borrador SMAE (que no cambia y funciona sin IA): **Generar dieta con IA**. Java calcula meta, macros y los equivalentes por grupo y tiempo (`GeneradorPlanes`); la IA elige los alimentos concretos y las medidas caseras de todo el SMAE (`DietaIa`, `DietaIaService`) y Java valida. Se adaptó del módulo de dietas de `paulnutriologo` (prompt, tabla de porciones, reintento y validación de equivalentes por grupo y tiempo).
+- **Decisiones de diseño.** (1) Las kcal y los macros salen de los equivalentes, no de la IA. (2) La suma por grupo y tiempo debe cuadrar exacta; tras un reintento, lo que no cuadre se muestra pero **bloquea la aprobación**, en la pantalla y en `PlanAlimenticioFacade.aprobar`. (3) Un alimento que nombra algo restringido siempre se rechaza, a diferencia de Paul, que solo lo pone en el prompt. (4) Para los alimentos cuya medida Java conoce, **la medida la calcula Java**: la prueba con `gpt-4o-mini` real mostró medidas que no correspondían a los equivalentes. (5) El chat de ajustes regenera la dieta completa con los ajustes acumulados.
+- **Modelo.** Sin tablas nuevas: las porciones de la IA son `PorcionPlan` con código `LIBRE_<grupo>`, el alimento y la medida como texto. `GeneradorPlanes.validar` las comprueba contra la meta y contra la disponibilidad del grupo; aprobar, entregar y el portal revalidan el texto contra las alergias vigentes.
+- **Rama.** `feature/dieta-ia`, encima de `feature/platillos-ia`, que a su vez va encima de `feature/asistente-whatsapp-ia`.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-dieta-ia.ps1` o `.sh`) | 56 correctas; las de platillos (60), asistente (83) y las anteriores del equipo, sin cambios |
+| Contra Payara y MySQL con IA simulada, sesión real y paciente ficticio | 42 correctas, repetidas: dieta que cuadra, kcal en la meta, ajustes acumulados, rechazo de cambiar calorías, reintento, equivalentes que no cuadran (aviso, botón deshabilitado y nada aprobado), aprobar y guardar `LIBRE_*`, portal, alergia registrada después, alérgeno rechazado tras un reintento y eliminación del paciente |
+| `gpt-4o-mini` real con una llave de desarrollo | Java aceptó la dieta a la primera (1,810 kcal para una meta de 1,800); tardó de 9 a 21 s. Se detectaron y corrigieron medidas que no correspondían a los equivalentes |
+
+**No se verificó:** el estilo y la coherencia gastronómica con el nutriólogo (por ejemplo, el reparto de grasas del generador de equivalentes pone aguacate o aceite en varios tiempos), medidas de alimentos que Java no conoce, el recorrido en Edge ni la actualización del informe de Word (ruta de Windows). No se trajeron el recetario, las sustituciones, el perfil de estilo, el historial, la edición manual, las versiones ni el Word.
+
+### Platillos con IA y ajustes en lenguaje natural (HU-27)
+
+- **Qué hace.** Con un borrador SMAE generado, la IA redacta un platillo por tiempo de comida con los alimentos que Java ya asignó (`PlatillosIa`, `PlatillosService`), y el nutriólogo puede pedir ajustes («sin lácteos», «más variedad en la cena») sobre el mismo borrador. Regla de diseño del README: la IA solo propone y Java valida. Cada platillo debe usar exactamente los alimentos de su tiempo; se rechaza el formato inválido, los ingredientes de más o de menos, los alimentos restringidos (con sus equivalentes) y los del catálogo ajenos al tiempo. Se reintenta una vez. Un ajuste que quita alimentos hace que Java recalcule las porciones y conserve la meta; uno que pide cambiar calorías o macros se rechaza.
+- **Modelo.** `PlatilloPlan` (tabla `platillos_plan`) y `planes_alimenticios.ajustes_solicitados`. Aprobar, entregar y mostrar en el portal revalidan estructura y texto de los platillos contra las alergias vigentes.
+- **IA.** Reutiliza el cliente y las propiedades `nutricion.ia.*` del asistente de WhatsApp. Sin IA configurada los botones se deshabilitan. A la IA no se le envían datos del paciente, solo códigos y medidas y el texto del ajuste.
+- **Rama.** `feature/platillos-ia`, encima de `feature/asistente-whatsapp-ia` (reutiliza su cliente de IA): debe fusionarse después de ella.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-platillos-ia.ps1` o `.sh`) | 60 correctas, más 3 del cliente de IA ampliado (83 en total en las del asistente) |
+| Pruebas Java anteriores | 22, 20, 5, 9, 15 y 6 correctas, sin cambios |
+| Platillos y ajustes contra Payara y MySQL, con una IA simulada, sesión real y paciente ficticio | 45 correctas, repetidas dos veces: platillos, ajustes acumulados, meta de 1800 kcal ±5%, rechazos, reintento, aprobación, guardado en MySQL, portal con el código del paciente, alergia registrada después y eliminación del paciente con sus planes |
+| Sin IA configurada | 7 correctas: borrador SMAE disponible, aviso en pantalla, botones deshabilitados y ninguna llamada |
+
+La prueba de punta a punta usó un paciente ficticio propio (`QA Platillos`) que se eliminó desde la lista de la app; la base quedó con las 3 muestras originales. Edge no se usó: se comprobó con peticiones ajax reales de JSF.
+
+**No se verificó:** el proveedor de IA real (calidad y estilo de los platillos, y cuántas veces responde con un formato inválido), la validación de los ajustes y los platillos con el nutriólogo, el recorrido en Edge ni la actualización del informe de Word (su ruta es de Windows). HU-27 queda **parcial**. HU-29 (cocina regional oaxaqueña) sigue pendiente: el catálogo de 16 alimentos no se amplió.
 
 ## Continuación del 26 de noviembre de 2026
 
@@ -162,7 +219,7 @@ Pasaron 41 comprobaciones de Plan alimenticio, 28 de cálculo y 40 de agenda, ex
 | Persistencia y limpieza | `persistencia-5758852116.txt`, `limpieza-5758852116.txt` y `persistencia-tras-limpieza-5758852116.txt` |
 | Build, despliegue, JDBC y pruebas Java | `despliegue-final.txt`, `ear-activo-final.txt`, `ping-jdbc-final.txt`, `mysql.txt` y `java.txt` |
 
-El primer flujo SMAE se publicó en `main` como `875f856`. La matriz registra **26 historias probadas en local, 8 parciales y 10 pendientes**. Queda confirmar con el consultorio los subgrupos de alimentos, la cobertura de restricciones y las tolerancias de HU-25 y HU-26. HU-27 y HU-29 siguen pendientes. [Casos ficticios de revisión](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#revisión-con-el-consultorio).
+El primer flujo SMAE se publicó en `main` como `875f856`. La matriz registra **26 historias probadas en local, 12 parciales y 6 pendientes**. Queda confirmar con el consultorio los subgrupos de alimentos, la cobertura de restricciones y las tolerancias de HU-25 y HU-26. HU-27 y HU-29 siguen pendientes. [Casos ficticios de revisión](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#revisión-con-el-consultorio).
 
 ### Primer flujo de plan alimenticio SMAE
 
@@ -497,4 +554,4 @@ Ensayar el guion y el cuestionario, comprobar qué formato de entrega pide el pr
 >
 > Mantén el EAR raíz con Java EE 8 `javax.*`, NetBeans/Ant, JDK 17, Payara 5.2022.3, JSF 2.3 y PrimeFaces 5.0. Al cierre, el EAR de `.cache/despliegues/20261126-235250-067` devolvió HTTP 200. `NutricionMySQLPool` pasó el ping y MySQL 8.0.41 mostró 16 tablas. Pasaron 41 comprobaciones del plan, 28 de cálculo y 40 de agenda, expediente y portal en Edge, y 53 Java. Usa datos ficticios y limpia solo los registros de cada prueba.
 >
-> La matriz registra 26 historias probadas en local, 8 parciales y 10 pendientes. El corte del 29-11 añadió horario partido (HU-15), la tabla `pagos` (HU-38 y HU-39), el registro público `registro.xhtml`, `docs/ARQUITECTURA.md` y `docs/MANUAL_USUARIO.md`. Pasaron 89 comprobaciones Java y 24 en Edge. El asistente de WhatsApp con IA, HU-27 y HU-29 quedan fuera del alcance acordado. Lo siguiente es validar con el consultorio HU-10, HU-22, HU-25 y HU-26, y con cuentas reales HU-16, HU-19 y HU-21. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.
+> La matriz registra 26 historias probadas en local, 12 parciales y 6 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final. El corte de cobro obligatorio, el horario partido (HU-15), la tabla `pagos` (HU-38 y HU-39), el registro público `registro.xhtml`, `docs/ARQUITECTURA.md` y `docs/MANUAL_USUARIO.md` llegaron desde `main`.

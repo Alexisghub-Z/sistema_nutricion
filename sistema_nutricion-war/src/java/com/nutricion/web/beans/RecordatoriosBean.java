@@ -1,6 +1,8 @@
 package com.nutricion.web.beans;
 
 import com.nutricion.entidades.Cita;
+import com.nutricion.entidades.Rol;
+import com.nutricion.servicios.ConversacionFacade;
 import com.nutricion.servicios.RecordatorioFacade;
 import java.io.Serializable;
 import java.util.List;
@@ -20,22 +22,36 @@ public class RecordatoriosBean implements Serializable {
     @EJB
     private RecordatorioFacade recordatorios;
 
+    @EJB
+    private ConversacionFacade conversaciones;
+
     @Inject
     private LoginBean login;
 
     private List<Cita> avisos;
+    private long conversacionesPendientes;
 
     @PostConstruct
     public void cargar() {
         avisos = consultar();
+        conversacionesPendientes = contarConversaciones();
     }
 
     public void actualizar() {
         List<Cita> actuales = consultar();
-        if (!mismosAvisos(actuales)) {
+        long pendientes = contarConversaciones();
+        if (!mismosAvisos(actuales) || pendientes != conversacionesPendientes) {
             avisos = actuales;
+            conversacionesPendientes = pendientes;
             RequestContext.getCurrentInstance().update("frmRecordatorios:avisos");
         }
+    }
+
+    /** Conversaciones de WhatsApp que esperan a una persona (HU-36); solo las ve el equipo clínico. */
+    private long contarConversaciones() {
+        Rol rol = login.getUsuario().getRol();
+        return rol == Rol.ADMIN || rol == Rol.NUTRIOLOGO
+                ? conversaciones.contarPendientes(login.getConsultorioActivo()) : 0;
     }
 
     private List<Cita> consultar() {
@@ -59,4 +75,5 @@ public class RecordatoriosBean implements Serializable {
     }
 
     public List<Cita> getAvisos() { return avisos; }
+    public long getConversacionesPendientes() { return conversacionesPendientes; }
 }

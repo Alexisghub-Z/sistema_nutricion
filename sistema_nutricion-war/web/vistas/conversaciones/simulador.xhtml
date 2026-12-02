@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:p="http://primefaces.org/ui"
+                template="/plantillas/plantillamenu.xhtml">
+
+    <ui:define name="titulo">Probar asistente</ui:define>
+    <ui:define name="content">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Probar asistente</h1>
+                <p class="texto-ayuda">Escribe como si fueras un paciente y mira qué respondería el asistente de WhatsApp y por qué.</p>
+            </div>
+        </div>
+
+        <h:form id="frmSimulador">
+            <p:defaultCommand target="btnEnviar" />
+            <div class="tarjeta">
+                <div class="modo-prueba" role="note">
+                    <strong>Modo prueba.</strong> Nada se envía por WhatsApp ni se guarda, y no aparece en la bandeja.
+                    <h:panelGroup rendered="#{simuladorBean.iaConfigurada}">
+                        <span class="badge badge-exito">IA configurada</span>
+                    </h:panelGroup>
+                    <h:panelGroup rendered="#{not simuladorBean.iaConfigurada}">
+                        <span class="badge badge-alerta">IA sin configurar: lo que no sea saludo, pregunta frecuente o regla se derivará</span>
+                    </h:panelGroup>
+                </div>
+
+                <p:messages id="mensajes" closable="true" />
+
+                <div class="conversacion simulador" role="log" aria-live="polite">
+                    <h:panelGroup rendered="#{empty simuladorBean.lineas}">
+                        <p class="texto-ayuda">Aún no hay mensajes. Escribe uno abajo o elige un ejemplo.</p>
+                    </h:panelGroup>
+                    <ui:repeat value="#{simuladorBean.lineas}" var="l">
+                        <h:panelGroup rendered="#{l.nota}" layout="block" styleClass="nota-sistema">
+                            <h:outputText value="#{l.texto}" />
+                        </h:panelGroup>
+                        <h:panelGroup rendered="#{not l.nota}" layout="block"
+                                      styleClass="burbuja #{l.delPaciente ? 'burbuja-entrante' : 'burbuja-saliente'}">
+                            <div><h:outputText value="#{l.texto}" /></div>
+                            <small>
+                                <h:outputText value="#{l.delPaciente ? 'Paciente (tú)' : 'Asistente'}" />
+                                <h:outputText value=" · #{l.detalle}" rendered="#{not empty l.detalle}" />
+                            </small>
+                        </h:panelGroup>
+                    </ui:repeat>
+                </div>
+
+                <div class="fila-mensaje">
+                    <p:inputText id="mensaje" value="#{simuladorBean.texto}" maxlength="1000"
+                                 placeholder="Escribe un mensaje de paciente…" styleClass="campo-mensaje" />
+                    <p:commandButton id="btnEnviar" value="Enviar" icon="ui-icon-arrowthick-1-e"
+                                     action="#{simuladorBean.enviar}" process="@form" update="@form"
+                                     styleClass="btn-primario" />
+                    <p:commandButton value="Reiniciar" icon="ui-icon-refresh" action="#{simuladorBean.reiniciar}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                </div>
+
+                <h2 class="subtitulo-seccion">Ejemplos para probar</h2>
+                <div class="ejemplos">
+                    <p:commandButton value="Hola, buenas tardes" action="#{simuladorBean.enviarEjemplo('Hola, buenas tardes')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="¿Cuál es su horario?" action="#{simuladorBean.enviarEjemplo('¿Cuál es su horario?')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="¿Dónde están ubicados?" action="#{simuladorBean.enviarEjemplo('¿Dónde están ubicados?')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="¿Qué puedo cenar hoy?" action="#{simuladorBean.enviarEjemplo('¿Qué puedo cenar hoy?')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="Quiero cancelar mi cita" action="#{simuladorBean.enviarEjemplo('Quiero cancelar mi cita')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="Quiero hablar con una persona" action="#{simuladorBean.enviarEjemplo('Quiero hablar con una persona')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                    <p:commandButton value="¿Tienen estacionamiento?" action="#{simuladorBean.enviarEjemplo('¿Tienen estacionamiento?')}"
+                                     process="@this" update="@form" styleClass="btn-secundario" />
+                </div>
+            </div>
+        </h:form>
+    </ui:define>
+
+</ui:composition>

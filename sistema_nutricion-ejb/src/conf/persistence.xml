@@ -21,6 +21,8 @@
         <class>com.nutricion.entidades.ConfiguracionAgenda</class>
         <class>com.nutricion.entidades.VinculoGoogleCalendar</class>
         <class>com.nutricion.entidades.BloqueoCalendario</class>
+        <class>com.nutricion.entidades.ConversacionWhatsapp</class>
+        <class>com.nutricion.entidades.MensajeWhatsapp</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
         <properties>
             <property name="eclipselink.ddl-generation" value="create-or-extend-tables"/>

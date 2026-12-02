@@ -7,6 +7,10 @@
         <dl>
             <dt>Meta guardada</dt>
             <dd>#{plan.metaKcal} kcal · #{plan.metaProteinas} g de proteína · #{plan.metaLipidos} g de grasa · #{plan.metaCarbohidratos} g de carbohidratos</dd>
+            <h:panelGroup rendered="#{not empty plan.ajustesSolicitados}">
+                <dt>Ajustes pedidos</dt>
+                <dd><h:outputText value="#{plan.ajustesSolicitados}" /></dd>
+            </h:panelGroup>
             <dt>Aporte diario estimado</dt>
             <dd>#{plan.kcal} kcal · #{plan.proteinas} g de proteína · #{plan.lipidos} g de grasa · #{plan.carbohidratos} g de carbohidratos</dd>
         </dl>
@@ -35,6 +39,15 @@
                         </li>
                     </ui:repeat>
                 </ul>
+                <ui:repeat value="#{plan.platillosDe(tiempo)}" var="platillo">
+                    <div class="platillo-ia">
+                        <h4><h:outputText value="#{platillo.nombre}" /></h4>
+                        <p><h:outputText value="#{platillo.descripcion}" /></p>
+                        <h:panelGroup rendered="#{mostrarMeta}" layout="block" styleClass="texto-ayuda">
+                            Platillo propuesto por IA con estos alimentos.
+                        </h:panelGroup>
+                    </div>
+                </ui:repeat>
             </section>
         </ui:repeat>
     </div>

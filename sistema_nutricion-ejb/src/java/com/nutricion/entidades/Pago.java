@@ -25,13 +25,20 @@ public class Pago implements Serializable {
     @JoinColumn(name = "consultorio_id", nullable = false)
     private Consultorio consultorio;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "paciente_id", nullable = false)
+    /** Nulo cuando el paciente se eliminó: el cobro se conserva para no alterar los ingresos ya registrados. */
+    @ManyToOne
+    @JoinColumn(name = "paciente_id")
     private Paciente paciente;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "consulta_id", nullable = false)
+    /** Nula junto con el paciente; mientras exista identifica la consulta cobrada. */
+    @ManyToOne
+    @JoinColumn(name = "consulta_id")
     private Consulta consulta;
+
+    /** Fecha de la consulta cobrada, para seguir mostrándola cuando el expediente ya no existe. */
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "fecha_consulta")
+    private Date fechaConsulta;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal monto;
@@ -64,6 +71,8 @@ public class Pago implements Serializable {
     public EstadoPago getEstado() { return estado; }
     public void setEstado(EstadoPago estado) { this.estado = estado; }
     public Date getFecha() { return fecha; }
+    public Date getFechaConsulta() { return fechaConsulta; }
+    public void setFechaConsulta(Date fechaConsulta) { this.fechaConsulta = fechaConsulta; }
     public void setFecha(Date fecha) { this.fecha = fecha; }
 
     @Override

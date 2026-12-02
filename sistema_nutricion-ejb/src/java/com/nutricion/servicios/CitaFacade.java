@@ -5,6 +5,7 @@ import com.nutricion.entidades.Consultorio;
 import com.nutricion.entidades.EstadoCita;
 import com.nutricion.entidades.OrigenCita;
 import com.nutricion.entidades.Paciente;
+import com.nutricion.util.ContactoReservaException;
 import com.nutricion.util.ReglaNegocioException;
 import com.nutricion.util.Seguridad;
 import java.util.Date;
@@ -106,14 +107,20 @@ public class CitaFacade extends AbstractFacade<Cita> {
         if (c.getPaciente() == null || pacienteFacade.delConsultorio(c.getPaciente().getId(), consultorio) == null) {
             throw new ReglaNegocioException("Selecciona un paciente de este consultorio.");
         }
+        EstadoCita estadoAnterior = null;
+        Date expiraAnterior = null;
         if (c.getId() != null) {
             Cita anterior = delConsultorio(c.getId(), consultorio);
             if (anterior == null || anterior.getConsulta() != null) {
                 throw new ReglaNegocioException("No se puede modificar esta cita.");
             }
+            estadoAnterior = anterior.getEstado();
+            expiraAnterior = anterior.getExpiraApartado();
         }
         disponibilidadService.validarDentroDeHorario(c.getFechaHora(), c.getDuracionMinutos(), consultorio);
         validarEmpalmes(c, c.getEstado(), consultorio);
+        c.setExpiraApartado(expiracionApartado(estadoAnterior, expiraAnterior, c.getEstado(), new Date(),
+                minutosApartado(consultorio)));
         if (c.getId() == null) {
             return crearCita(c);
         }
@@ -141,15 +148,16 @@ public class CitaFacade extends AbstractFacade<Cita> {
 
         Paciente p = pacienteFacade.porEmail(datos.getEmail(), actual);
         Paciente porTelefono = pacienteFacade.porTelefono(datos.getTelefono(), actual);
+        // Los dos rechazos por contacto usan el mismo mensaje para no revelar si el correo o el teléfono
+        // pertenecen a un paciente; la capa web además limita los intentos rechazados.
         if ((p != null || porTelefono != null) && (p == null || !p.equals(porTelefono))) {
-            throw new ReglaNegocioException("No se pudo usar este contacto para reservar. Comunícate con el consultorio.");
+            throw new ContactoReservaException();
         }
         if (p == null) {
             p = pacienteFacade.guardar(datos, actual);
         } else if (tieneCitaProximaActiva(p)) {
             // La reserva pública admite una cita próxima por paciente; el consultorio puede agendar más desde la agenda.
-            throw new ReglaNegocioException("Ya tienes una cita próxima en este consultorio. Consúltala o cancélala "
-                    + "en «Mi cita» antes de reservar otra.");
+            throw new ContactoReservaException();
         }
         cita.setPaciente(p);
         return crearCita(cita);
@@ -171,7 +179,73 @@ public class CitaFacade extends AbstractFacade<Cita> {
             throw new ReglaNegocioException("No se puede cambiar el estado de esta cita.");
         }
         validarEmpalmes(c, estado, consultorio);
+        c.setExpiraApartado(expiracionApartado(c.getEstado(), c.getExpiraApartado(), estado, new Date(),
+                minutosApartado(consultorio)));
         c.setEstado(estado);
+    }
+
+    /**
+     * Cancela las citas apartadas del consultorio cuyo plazo venció, para liberar su horario (HU-31 y HU-32).
+     * Lo ejecuta {@link ProgramadorRecordatorios} cada minuto.
+     * @return número de citas liberadas
+     */
+    public int liberarApartadosVencidos(Consultorio consultorio) {
+        Date ahora = new Date();
+        int minutos = minutosApartado(consultorio);
+        List<Cita> apartadas = apartadasDe(consultorio);
+        if (apartadas.stream().noneMatch(c -> apartadoVencido(c, ahora, minutos))) {
+            return 0;
+        }
+        bloquearConsultorio(consultorio);
+        int liberadas = 0;
+        for (Cita c : apartadasDe(consultorio)) {
+            if (apartadoVencido(c, ahora, minutos)) {
+                c.setEstado(EstadoCita.CANCELADA);
+                c.setExpiraApartado(null);
+                liberadas++;
+            }
+        }
+        return liberadas;
+    }
+
+    private List<Cita> apartadasDe(Consultorio consultorio) {
+        return em.createQuery("SELECT c FROM Cita c WHERE c.paciente.consultorio = :consultorio "
+                + "AND c.estado = com.nutricion.entidades.EstadoCita.APARTADA", Cita.class)
+                // Lee el plazo de la base y no de la caché compartida, por si otra instancia o un ajuste
+                // directo lo cambió.
+                .setHint("eclipselink.refresh", "true")
+                .setParameter("consultorio", consultorio).getResultList();
+    }
+
+    private int minutosApartado(Consultorio consultorio) {
+        int minutos = disponibilidadService.obtenerConfiguracion(consultorio).getMinutosExpiracionApartado();
+        return minutos < 1 ? 15 : minutos;
+    }
+
+    /**
+     * Plazo de una cita apartada: empieza al apartarla y se conserva mientras siga apartada.
+     * Cualquier otro estado no tiene plazo.
+     */
+    static Date expiracionApartado(EstadoCita anterior, Date expiraAnterior, EstadoCita nuevo, Date ahora, int minutos) {
+        if (nuevo != EstadoCita.APARTADA) {
+            return null;
+        }
+        if (anterior == EstadoCita.APARTADA && expiraAnterior != null) {
+            return expiraAnterior;
+        }
+        return Fechas.sumarMinutos(ahora, minutos);
+    }
+
+    /** Una cita apartada vence en su plazo; las apartadas antes de existir el plazo vencen desde su registro. */
+    static boolean apartadoVencido(Cita c, Date ahora, int minutos) {
+        if (c.getEstado() != EstadoCita.APARTADA || c.getConsulta() != null) {
+            return false;
+        }
+        Date limite = c.getExpiraApartado();
+        if (limite == null) {
+            limite = c.getFechaRegistro() == null ? ahora : Fechas.sumarMinutos(c.getFechaRegistro(), minutos);
+        }
+        return !limite.after(ahora);
     }
 
     public void actualizarDesdePortal(Long id, Paciente paciente, EstadoCita estado) {

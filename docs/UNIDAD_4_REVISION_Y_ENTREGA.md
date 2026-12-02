@@ -126,7 +126,7 @@ Con el primer flujo SMAE se verificaron 16 tablas. `planes_alimenticios` referen
 
 ### Actualización del 29 de noviembre
 
-MySQL mostró 17 tablas. `pagos` tiene PK `id`, FK a `consultorios`, `pacientes` y `consultas`, clave única `uq_pagos_consulta` e índice `(consultorio_id, fecha)`. Registra el monto, el método, el estado y la fecha de liquidación de cada cobro liquidado; la consulta conserva su monto y su estado de cobro. Al desplegar, `MigracionPagos` registró los 4 cobros pagados existentes ($1450), igual que la suma de consultas pagadas. Al eliminar un expediente se retiran primero sus pagos.
+MySQL mostró 17 tablas. `pagos` tiene PK `id`, FK a `consultorios`, `pacientes` y `consultas`, clave única `uq_pagos_consulta` e índice `(consultorio_id, fecha)`. Registra el monto, el método, el estado y la fecha de liquidación de cada cobro liquidado; la consulta conserva su monto y su estado de cobro. Al desplegar, `MigracionPagos` registró los 4 cobros pagados existentes ($1450), igual que la suma de consultas pagadas. Desde el 2-12, al eliminar un expediente sus pagos se conservan sin paciente ni consulta (`paciente_id` y `consulta_id` nulables, `fecha_consulta` copiada) para no alterar los ingresos registrados.
 
 `horarios_laborales` ganó `hora_inicio2` y `hora_fin2`, nulas para el horario corrido, para un segundo bloque por día. La arquitectura y el modelo completo quedan en [ARQUITECTURA.md](ARQUITECTURA.md).
 
@@ -311,7 +311,7 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en local, 12 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 29-11-2026; el 2-12 se corrigieron los cinco defectos de QA pendientes sin cambiar el conteo. De las 44 historias, **26 están probadas en local, 12 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
@@ -344,7 +344,7 @@ Matriz actualizada el 29-11-2026. De las 44 historias, **26 están probadas en l
 | HU-27 | Parcial | El nutriólogo pide ajustes como «sin lácteos» o «más variedad en la cena» sobre el mismo borrador y se acumulan hasta 10. La IA solo interpreta la indicación: si pide quitar alimentos, Java recalcula las porciones sin ellos y la meta se mantiene (1800 kcal ±5% en la prueba); si es de estilo, solo cambian los platillos. Pedir cambiar calorías, macros o cantidades se rechaza y remite a Cálculo dietético. Un ajuste que falla deja el borrador como estaba. Probada en local con una IA simulada; falta validar con el proveedor real y con el nutriólogo qué otros ajustes debe entender (por ejemplo preferir un alimento). | En la dieta con alimentos de la IA, cada ajuste regenera la dieta completa con todos los ajustes acumulados.
 | HU-28 | Probada en local | Nutrición confirmó la revisión y aprobó un borrador que persistió al recargar. El portal mostró el plan tras la acción de entrega y para el código del paciente correspondiente. Descartar o recargar retiró los borradores de la vista. |
 | HU-29 | Pendiente | Repertorio de preparaciones oaxaqueñas y preferencia regional al generar. |
-| HU-30, HU-31, HU-32, HU-33, HU-34 | Pendientes | Agendar, reagendar y cancelar por WhatsApp, apartados con confirmación en dos pasos y recordatorios de 24 h y 1 h para pacientes. |
+| HU-30, HU-31, HU-32, HU-33, HU-34 | Pendientes | Agendar, reagendar y cancelar por WhatsApp, apartados con confirmación en dos pasos y recordatorios de 24 h y 1 h para pacientes. Desde el 2-12 una cita **Apartada** vence a los `minutosExpiracionApartado` (15 por omisión) y el temporizador libera su turno (Edge: liberado en menos de 90 s); falta crear los apartados desde WhatsApp. |
 | HU-35 | Parcial | El webhook recibe el mensaje firmado por Meta y el asistente deriva a una persona los temas clínicos (alimentación concreta, síntomas, medicamentos, estudios, suplementos), las peticiones de hablar con alguien y los cambios o cancelaciones de cita. Si la IA falla, devuelve un formato inválido o tiene confianza menor al umbral, también deriva. Tras derivar, el asistente guarda silencio 24 h o hasta que se atienda la conversación. Probada en local con WhatsApp e IA ficticios; falta validar con cuentas autorizadas y revisar con el nutriólogo la lista de palabras. |
 | HU-36 | Parcial | El panel muestra «WhatsApp por atender» con el número de conversaciones derivadas y se actualiza con el sondeo de 30 s (3 → 2 al atender una). La bandeja indica el paciente y el motivo. No hay notificación push. |
 | HU-37 | Probada en local | Panel de citas de hoy y pacientes distintos con consulta atendida en el periodo configurable. Edge comprobó el cambio de 60 a 7 días, la persistencia tras recargar y el sondeo de la vista visible. |

@@ -9,13 +9,18 @@ import com.nutricion.servicios.ConsultorioFacade;
 import com.nutricion.servicios.DisponibilidadService;
 import com.nutricion.servicios.Fechas;
 import com.nutricion.servicios.NotificacionService;
+import com.nutricion.util.ContactoReservaException;
+import com.nutricion.util.LimiteIntentos;
 import com.nutricion.web.util.Mensajes;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import javax.annotation.PostConstruct;
 import javax.ejb.EJB;
 import javax.ejb.EJBException;
@@ -124,6 +129,15 @@ public class ReservaPublicaBean implements Serializable {
             Mensajes.error("Para WhatsApp, escribe el teléfono con + y código de país.");
             return;
         }
+        Deque<Long> rechazos = rechazosDeContacto();
+        synchronized (rechazos) {
+            if (!LimiteIntentos.permitido(rechazos, System.currentTimeMillis())) {
+                Mensajes.error("Hiciste varios intentos que no se pudieron completar. Vuelve a intentarlo en "
+                        + LimiteIntentos.minutosDeEspera(rechazos, System.currentTimeMillis())
+                        + " minutos o comunícate con el consultorio.");
+                return;
+            }
+        }
         try {
             if (slotSeleccionadoMs == null) {
                 Mensajes.error("Selecciona un horario disponible.");
@@ -142,10 +156,23 @@ public class ReservaPublicaBean implements Serializable {
             cita = new Cita();
             cita.setTipo(TipoCita.PRESENCIAL);
             cargarHorarios();
+        } catch (ContactoReservaException e) {
+            synchronized (rechazos) {
+                LimiteIntentos.registrarRechazo(rechazos, System.currentTimeMillis());
+            }
+            Mensajes.error(e);
+            cargarHorarios();
         } catch (Exception e) {
             Mensajes.error(e);
             cargarHorarios();
         }
+    }
+
+    /** Rechazos por contacto de esta sesión: sobreviven a recargar la página de reserva. */
+    @SuppressWarnings("unchecked")
+    private Deque<Long> rechazosDeContacto() {
+        Map<String, Object> sesion = FacesContext.getCurrentInstance().getExternalContext().getSessionMap();
+        return (Deque<Long>) sesion.computeIfAbsent("reserva.rechazosContacto", k -> new ArrayDeque<Long>());
     }
 
     public void nuevaReserva() {

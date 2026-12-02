@@ -12,6 +12,7 @@ $fuentes += Join-Path $raizProyecto 'tests\java\com\nutricion\servicios\Paciente
 $fuentes += Join-Path $raizProyecto 'tests\java\com\nutricion\servicios\PlanTratamientoFacadeTest.java'
 $fuentes += Join-Path $raizProyecto 'tests\java\com\nutricion\servicios\GeneradorPlanesTest.java'
 $fuentes += Join-Path $raizProyecto 'tests\java\com\nutricion\servicios\DisponibilidadServiceTest.java'
+$fuentes += Join-Path $raizProyecto 'tests\java\com\nutricion\servicios\DefectosQaTest.java'
 $raizWar = Join-Path $raizProyecto 'sistema_nutricion-war\src\java\com\nutricion\web'
 $fuentes += Join-Path $raizWar 'util\Mensajes.java'
 $fuentes += Join-Path $raizWar 'beans\LoginBean.java'
@@ -27,6 +28,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de macronutrientes.' }
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas del plan alimenticio.' }
 & (Join-Path $Jdk 'bin\java.exe') -cp "$salida;$JavaEeApi" com.nutricion.servicios.DisponibilidadServiceTest
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de horarios por bloque.' }
+& (Join-Path $Jdk 'bin\java.exe') -cp "$salida;$JavaEeApi" com.nutricion.servicios.DefectosQaTest
+if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de los defectos de QA.' }
 if (!(Test-Path -LiteralPath $ServletApi)) { throw 'Indica con -ServletApi el JAR de Servlet 4 de Payara.' }
 & (Join-Path $Jdk 'bin\java.exe') -cp "$salida;$ServletApi;$JavaEeApi" com.nutricion.web.filtros.FiltroAccesoTest
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de actividad de sesion.' }

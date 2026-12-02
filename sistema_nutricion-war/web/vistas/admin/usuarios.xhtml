@@ -33,7 +33,7 @@
                     <p:dataTable id="tablaUsuarios" value="#{adminBean.usuarios}" var="u"
                                  emptyMessage="No hay usuarios registrados.">
                         <p:column headerText="Nombre" sortBy="#{u.nombre}">#{u.nombre}</p:column>
-                        <p:column headerText="Correo">#{u.email}</p:column>
+                        <p:column headerText="Correo" styleClass="col-sec">#{u.email}</p:column>
                         <p:column headerText="Rol" style="width:130px">
                             <span class="badge badge-neutro">#{u.rol.etiqueta}</span>
                         </p:column>

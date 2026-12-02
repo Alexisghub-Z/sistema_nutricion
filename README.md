@@ -8,6 +8,9 @@
 - [Material del profesor e instalaciones](docs/MATERIALES_PROFESOR.md): los seis archivos de `../ARCHIVOS`,
   páginas de consulta y dependencias opcionales.
 - [Guía de cuestionario](docs/GUIA_CUESTIONARIO.md): 35 preguntas con respuestas y un ejercicio.
+- [Manual de usuario](docs/MANUAL_USUARIO.md): guía rápida para administración, nutrición, recepción y paciente.
+- [Arquitectura e integraciones](docs/ARQUITECTURA.md): capas, aislamiento por consultorio, 17 tablas,
+  temporizadores y servicios externos.
 
 El punto de partida de esa revisión fue el sitio público, el login, el panel y el CRUD de pacientes en MySQL.
 La continuidad del proyecto registra el avance de expediente, agenda, reservación, consultorios,
@@ -168,7 +171,7 @@ SHOW TABLES;
 #### Avance de conexión con tablas
 
 La unidad `NutricionPU` registra los consultorios, usuarios y pacientes, el catálogo de alergias,
-las citas, consultas, planes de tratamiento y alimenticios, horarios, configuración de agenda, adjuntos,
+las citas, consultas, pagos, planes de tratamiento y alimenticios, horarios, configuración de agenda, adjuntos,
 vínculos y bloqueos de Calendar, y recordatorios de consulta.
 Las citas pertenecen a un paciente. Las consultas pertenecen a un paciente y pueden vincularse con una cita.
 Las pantallas acceden a los datos mediante las fachadas EJB.
@@ -204,7 +207,7 @@ del WAR. La carga y la descarga están disponibles a administración y nutrició
 
 1. Abre la agenda y en otra pestaña cambia el nombre o teléfono de un paciente ficticio desde **Pacientes**. Al regresar, **Nueva cita** muestra sus datos actuales. **Actualizar agenda** vuelve a consultar la tabla y el calendario.
 2. En **Agenda**, edita una cita de hoy y cambia su estado a **Completada**. Al volver al panel, o al pulsar **Actualizar panel**, baja el contador por atender y sube el de completadas. Las citas completadas salen de **Próximas citas**.
-3. Abre el expediente y cierra una consulta ficticia con peso y talla. La cabecera actualiza sus mediciones. Con el portal del mismo paciente abierto, pulsa **Actualizar portal** para consultar sus mediciones y cita vigente.
+3. Abre el expediente y cierra una consulta ficticia con peso, talla y su cobro en **Pagado**. La cabecera actualiza sus mediciones. Con el portal del mismo paciente abierto, pulsa **Actualizar portal** para consultar sus mediciones y cita vigente.
 
 El botón **Actualizar datos** del expediente vuelve a leer la ficha y recalcula los resultados dietéticos que dependen de ella. Los campos de los formularios clínicos conservan lo que estás capturando.
 
@@ -212,10 +215,27 @@ El botón **Actualizar datos** del expediente vuelve a leer la ficha y recalcula
 
 1. En **Horarios**, guarda **Periodo de pacientes activos** entre 7 y 365 días. El valor inicial es 60. **Inicio** cuenta una vez a cada paciente con una consulta cerrada o una cita ligada completada dentro de ese periodo. El panel visible actualiza los indicadores y citas cada 20 segundos.
 2. En **Inicio**, compara los ingresos del mes actual y anterior. La variación se muestra cuando el mes anterior tiene ingresos. La tabla de asistencia usa citas pasadas **Completada** y **No asistió**. Un porcentaje inferior a 80 se resalta para seguimiento.
-3. En **Pagos**, administración, nutrición y recepción pueden filtrar cobros de consultas cerradas por nombre y fecha. Selecciona el método, pulsa **Liquidar** y confirma. El cobro sale de la lista y aparece en los ingresos del mes de liquidación.
+3. En **Pagos**, administración, nutrición y recepción pueden filtrar cobros pendientes de consultas en curso por nombre y fecha. Selecciona el método, pulsa **Liquidar** y confirma. El cobro sale de la lista y aparece en los ingresos del mes de liquidación.
 4. En un expediente con dos consultas, abre **Evolución y gráficas**. El comparativo muestra los valores y cambios de los indicadores. El último objetivo guardado aplica el resaltado al peso para pérdida o mantenimiento y a la masa muscular para ganancia.
 
-El cobro se registra en la fila de la consulta con monto, método, estado y `fecha_pago`. El panel usa la fecha de la consulta para los cobros históricos que ya estaban pagados y carecen de fecha de liquidación. El total incluye cobros liquidados de la sede. Un cobro marcado **Parcial** aparece en el listado hasta liquidar el total de la consulta.
+La consulta guarda el monto, método, estado y `fecha_pago`. Cada cobro liquidado queda además en la tabla `pagos`, una fila por consulta, y aparece en **Pagos → Pagos registrados** con su fecha de liquidación. Los ingresos del panel suman esos pagos. Al desplegar, `MigracionPagos` registra los cobros pagados anteriores a la tabla con la fecha de la consulta cuando falta la de liquidación. El cobro solo tiene dos estados, **Pendiente** y **Pagado**. Una consulta nueva inicia en **Pendiente**, así que un borrador no suma ingresos. Para cerrar la consulta el cobro debe estar **Pagado** con un monto mayor a cero: una consulta concluida siempre tiene su pago. **Pagos** lista los cobros pendientes de consultas en curso y permite liquidarlos; si el expediente seguía abierto, al guardarlo se conserva el cobro liquidado. Al desplegar, `MigracionPagos` convierte en **Pendiente** los cobros que quedaron como «Parcial».
+
+#### Registrar un consultorio desde el sitio público (HU-01)
+
+En **Acceso**, pulsa **¿Tu consultorio aún no usa NutriVida? Regístralo**. La página `registro.xhtml` pide los datos del consultorio y la cuenta de administración, y crea ambos en una sola transacción. Al terminar muestra el enlace de reservación del consultorio nuevo. Un correo de administración ya registrado se rechaza sin crear el consultorio.
+
+La propiedad JVM `nutricion.registro.publico=false` desactiva el registro público; el alta sigue disponible en **Administración → Consultorio**. El formulario tiene un campo trampa oculto y admite un alta por minuto en cada sesión del navegador.
+
+#### Configurar los horarios de atención (HU-15)
+
+En **Horarios**, la cuadrícula semanal muestra los bloques de atención de cada día. Cada día admite varios bloques (hasta 12), por ejemplo de 09:00 a 11:00, de 13:00 a 14:00 y de 16:00 a 18:00. Un día sin bloques no recibe citas.
+
+- **Arrastra** sobre un día para crear un bloque; un clic crea un bloque de una consulta.
+- Arrastra un bloque para moverlo o sus bordes para cambiar el inicio o el fin. La × lo quita.
+- En el celular, mantén presionado un momento antes de arrastrar.
+- Con teclado: las flechas mueven el bloque enfocado, Mayúsculas y flechas cambian su fin y Suprimir lo quita.
+
+Los bloques se ajustan a franjas de 30 minutos. Cada bloque indica cuántos turnos de la duración configurada caben. Los bloques encimados o contiguos se unen. **Guardar configuración** aplica los cambios; mientras no se guarden aparece «Cambios sin guardar». La reservación pública ofrece turnos solo dentro de los bloques y la agenda rechaza citas que no quepan completas en uno de ellos.
 
 #### Recuperar contraseña (HU-04)
 
@@ -242,6 +262,34 @@ El borrador propone un día en cinco tiempos con medios equivalentes. Este prime
 [Casos ficticios para revisar el catálogo, las restricciones y los márgenes con el consultorio](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#revisión-con-el-consultorio).
 
 `scripts/probar-validaciones.ps1` comprueba el rechazo de porcentajes negativos, mayores de 100 u omitidos, y de una suma distinta de 100. También verifica que la fachada guarde los valores válidos de los extremos del rango.
+
+#### Platillos y ajustes en lenguaje natural con IA (HU-27)
+
+En **Pacientes → Expediente → Plan alimenticio**, con un borrador SMAE generado, el bloque **Platillos y ajustes con IA** permite:
+
+- **Proponer platillos.** La IA redacta un platillo por tiempo de comida (nombre, descripción corta) con los alimentos y las porciones que Java ya calculó. No cambia calorías, macros ni cantidades. Cada platillo debe usar **exactamente** los alimentos de su tiempo; Java rechaza cualquier respuesta que agregue o quite ingredientes, use un formato distinto, nombre un alimento restringido para el paciente (incluidos sus equivalentes: sin lácteos tampoco hay queso, yogur ni crema) o mencione un alimento del catálogo que no está en ese tiempo. Si la primera respuesta no sirve, se reintenta una vez diciéndole a la IA por qué.
+- **Pedir ajustes en lenguaje natural**, por ejemplo «sin lácteos» o «más variedad en la cena». La IA solo interpreta la indicación en una de dos cosas: alimentos a quitar (Java **recalcula las porciones sin ellos** y conserva la meta guardada) o una indicación de estilo para los platillos. Se acumulan hasta 10 ajustes sobre el mismo borrador. Si la indicación pide cambiar calorías, macros o cantidades, se rechaza y se remite a Cálculo dietético. Si algo falla, el borrador queda como estaba.
+- **Aprobar.** Los platillos y los ajustes pedidos se guardan con el plan aprobado (tablas `platillos_plan` y la columna `ajustes_solicitados`) y el paciente ve los platillos en el portal. Al aprobar, entregar y mostrar en el portal se vuelve a validar el texto contra las alergias vigentes: si se registra después una que un platillo nombra, el portal oculta el plan.
+
+Requiere las propiedades `nutricion.ia.endpoint`, `nutricion.ia.apiKey` y `nutricion.ia.modelo` de la sección **Asistente de WhatsApp con IA**. Sin ellas, los botones aparecen deshabilitados y el borrador SMAE sigue funcionando. A la IA solo se le envían los códigos y las medidas de las porciones y el texto de los ajustes: **no escribas datos personales del paciente en un ajuste**. Los platillos son propuestas: el nutriólogo debe revisarlos antes de aprobar (HU-28), porque Java no puede comprobar ingredientes que no estén en el catálogo, como una salsa o un aderezo.
+
+**Pruebas.** `scripts/probar-platillos-ia.ps1` (o `.sh` en Linux) ejecuta 60 comprobaciones con datos ficticios: validación estricta de la respuesta, alergias y equivalentes, reintento, ajustes y fallas de la IA. No usa cuentas reales. La cocina regional oaxaqueña (HU-29) no está incluida.
+
+#### Dieta con alimentos elegidos por la IA (HU-25 y HU-27)
+
+Es la forma de generar la dieta de `paulnutriologo`: en **Pacientes → Expediente → Plan alimenticio**, el botón **Generar dieta con IA** (junto a **Generar borrador SMAE**, que sigue funcionando sin IA) hace que la IA elija los **alimentos concretos y sus medidas caseras** de todo el SMAE, no solo de los 16 del catálogo.
+
+- **Qué hace Java.** Calcula la meta, los macros y cuántos equivalentes de cada grupo van en cada tiempo de comida, con las restricciones del paciente. De ahí salen las kcal y los macros, así que la IA no puede moverlos.
+- **Qué hace la IA.** Elige con qué alimentos y medidas se cumplen esos equivalentes. Recibe la tabla de porciones verificadas del equipo y los alimentos prohibidos para el paciente.
+- **Qué valida Java.** La suma de equivalentes por grupo y tiempo debe cuadrar **exacta**; si no, se reintenta una vez diciéndole a la IA qué grupo falló. Si aun así no cuadra, el borrador se muestra con el aviso y **no se puede aprobar** (el botón se deshabilita y el servidor también lo rechaza). Un alimento que nombra algo restringido para el paciente (con sus equivalentes: sin lácteos tampoco queso ni yogur) siempre se rechaza. Cuando la IA nombra un alimento cuya medida Java conoce (los 16 del catálogo y algunos más, como pasta o pan de caja), **la medida la calcula Java a partir de los equivalentes**, porque el modelo ligero se equivocó en la prueba real (por ejemplo 60 g de atún para 1.5 equivalentes en lugar de 45 g). Para el resto de los alimentos, la medida de la IA se respeta y debe revisarla el nutriólogo.
+- **Chat de ajustes.** El mismo cuadro **Pide un ajuste en lenguaje natural** (por ejemplo «sin lácteos» o «más variedad en la cena») regenera la dieta completa con todos los ajustes acumulados, hasta 10. Si pide quitar alimentos, Java recalcula los equivalentes sin ellos y conserva la meta; pedir cambiar calorías o macros se rechaza.
+- **Aprobar.** Las porciones que eligió la IA se guardan como cualquier plan (código `LIBRE_<grupo>`). Al aprobar, entregar y mostrar en el portal se vuelve a validar el texto contra las alergias vigentes.
+
+Requiere las propiedades `nutricion.ia.*` de la sección **Asistente de WhatsApp con IA**. A la IA se le envían la meta, los equivalentes, las indicaciones del ajuste y los **términos prohibidos** del paciente (por ejemplo «cacahuate»), nunca su nombre, teléfono ni correo. Con `gpt-4o-mini` cada llamada tardó entre 9 y 21 segundos.
+
+**No incluye** lo demás del módulo de Paul: recetario de varias opciones por tiempo, sustituciones por alimento, perfil de estilo del nutriólogo, historial y variedad entre dietas, edición manual de la dieta, versiones ni exportar a Word. El generador de equivalentes es el del equipo, con sus ocho grupos del SMAE.
+
+**Pruebas.** `scripts/probar-dieta-ia.ps1` (o `.sh` en Linux) ejecuta 56 comprobaciones con datos ficticios: lo que Java pide, validación de la respuesta, medidas, alergias, reintento y fallas de la IA.
 
 #### Ver consultorios con reservación pública
 
@@ -401,12 +449,12 @@ Entidades nuevas o modificadas. Las marcadas con 🏢 llevan `@ManyToOne Consult
 | `Consulta` 🏢 | + `grasaVisceral`, `cerrada` (boolean), relación 1:1 con `NotaClinica` | HU-08, HU-10 |
 | `NotaClinica` | los **7 apartados** como columnas `@Lob` independientes (confirmar nombres con el nutriólogo; propuesta: motivo, historia dietética, actividad física, signos y síntomas, diagnóstico nutricio, intervención, monitoreo). Solo lectura si `consulta.cerrada` | HU-10 |
 | `ArchivoAdjunto` 🏢 | paciente, categoría (`LABORATORIO`, `ESTUDIO`, `FOTO_PROGRESO`), nombreOriginal, rutaDisco, mimeType, tamaño, fechaCarga, fechaFoto para fotografías de progreso | HU-12 – HU-14 |
-| `HorarioLaboral` 🏢 | díaSemana, horaInicio, horaFin (varios bloques por día) | HU-15 |
+| `HorarioLaboral` 🏢 | díaSemana y lista de `BloqueHorario` (inicio, fin) en la tabla `bloques_horario`, varios bloques por día | HU-15 |
 | `ConfiguracionAgenda` 🏢 | duracionConsultaMin, anticipacionMinimaHoras, minutosRecordatorioNutriologo, minutosExpiracionApartado, diasPacienteActivo | HU-15, HU-18, HU-31, HU-37 |
 | `VinculoGoogleCalendar` 🏢 | vínculo por consultorio, marca de sus eventos, token cifrado, fecha y estado de sincronización | HU-16 |
 | `BloqueoCalendario` 🏢 | inicio y fin del evento ocupado importado | HU-16 |
 | `Cita` 🏢 | + `origen` (PANEL / PORTAL / WHATSAPP), `expiraApartado`; agregar `APARTADA` y `CONFIRMADA` a `EstadoCita` | HU-17, HU-20, HU-31, HU-32 |
-| `Pago` 🏢 | paciente, consulta, monto, método, estado, fecha (complementa los campos de pago de `Consulta`) | HU-38, HU-39 |
+| `Pago` 🏢 | paciente, consulta (una por pago), monto, método, estado, fecha de liquidación (complementa los campos de pago de `Consulta`; implementada en la tabla `pagos`) | HU-38, HU-39 |
 | `PlanTratamiento` | paciente, objetivo (`PERDIDA`, `MANTENIMIENTO`, `GANANCIA`), fórmula, factorActividad, GEB, GET, metaKcal, % y gramos de proteínas / lípidos / HC, fecha | HU-22 – HU-24 |
 | `GrupoEquivalente` / `AlimentoSmae` | catálogo **SMAE**: grupo (verduras, frutas, cereales sin/con grasa, leguminosas, AOA muy bajo/bajo/moderado/alto aporte de grasa, leche, aceites y grasas, azúcares…), kcal/prot/líp/HC por equivalente, alimento, porción, unidad, `regionalOaxaca`, alérgenos | HU-25, HU-26, HU-29 |
 | `PlanAlimenticio` | plan de tratamiento y consultorio por el paciente, metas y totales aprobados, responsable, fecha de aprobación y fecha de entrega al portal. El borrador vive en la vista del expediente. | HU-25 – HU-28 |
@@ -588,8 +636,10 @@ y portal del paciente.
 ## 10. Supuestos y riesgos
 
 - Depende de terceros (proveedor de IA, WhatsApp Business API, Google Calendar): demoras en cuentas o
-  aprobaciones pueden afectar los sprints 2–4. Cada cliente externo va detrás de una interfaz con una
-  implementación simulada (`*Simulado`) para desarrollar y probar sin credenciales.
+  aprobaciones pueden afectar los sprints 2–4. Cada cliente externo se debe poder desarrollar y probar sin
+  credenciales. En el código actual esto se resuelve con proveedores HTTP ficticios en `scripts/` y con un
+  modo degradado cuando falta la configuración, en lugar de clases `*Simulado`
+  ([arquitectura](docs/ARQUITECTURA.md#5-servicios-externos)).
 - **Todo plan generado por IA requiere aprobación del nutriólogo** antes de llegar al paciente.
 - El asistente de WhatsApp **no** responde temas clínicos: los deriva a un humano (HU-35).
 - Los sprints 3 y 4 concentran la mayor incertidumbre técnica (LLM y asistente conversacional).

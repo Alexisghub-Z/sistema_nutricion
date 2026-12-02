@@ -4,6 +4,146 @@
 
 El informe detallado y su resumen de exposición están en `C:\Users\yaxti_cm5rg3t\Downloads\NutriVida - Avance y resumen.docx`. Después de cada avance, actualizar ese mismo archivo con la fecha, el cambio y sus pruebas antes de «Resumen para exponer». Mantener el resumen al final con el estado vigente.
 
+## Cobro obligatorio al cerrar la consulta del 29 de noviembre de 2026
+
+El usuario decidió que el pago parcial no corresponde a la práctica del consultorio: el paciente puede no regresar. Regla nueva: el cobro solo es **Pendiente** mientras la consulta está en curso, y una consulta concluida siempre tiene su pago.
+
+- `EstadoPago` quedó con `PAGADO` y `PENDIENTE`. Al desplegar, `MigracionPagos` llama a `PagoFacade.retirarEstadoParcial`, que convierte cualquier `PARCIAL` en `PENDIENTE` con SQL nativo antes de leer entidades.
+- `ConsultaFacade.guardar` rechaza **Cerrar consulta** si el cobro no está **Pagado** con monto mayor a cero.
+- **Pagos → Cobros por liquidar** lista los cobros pendientes de consultas en curso (ya no exige `cerrada = true`), y `liquidarPago` los liquida.
+- Si el cobro se liquidó en Pagos mientras el expediente seguía abierto, guardar o cerrar desde ese expediente conserva el pago: la copia sin `fechaPago` toma los datos del cobro registrado.
+- El diálogo de cierre, la ayuda de Pagos, el README y el manual describen la regla.
+
+Verificación: Ant `BUILD SUCCESSFUL` y despliegue en `C:\Tools\sistema_nutricion-entorno\despliegues\20261129-134035`, con HTTP 200. Pasaron 74 validaciones Java y 10/10 comprobaciones en Edge (`cobro-al-cerrar-20261129/verificar.js`): solo dos estados, rechazo al cerrar pendiente o sin monto, cobro en curso liquidado desde Pagos con el expediente abierto, e ingresos de $400 y $900. Para la migración, un borrador ficticio se marcó `PARCIAL` en MySQL; al redesplegar, `server.log` registró «1 cobros parciales pasaron a pendientes» y la fila quedó `PENDIENTE`. Se limpiaron dos consultorios ficticios y la base volvió a 1 consultorio, 5 pacientes, 10 citas, 4 consultas y 4 pagos. Evidencia en `.cache/revision-continuacion/cobro-al-cerrar-20261129/`.
+
+## Corrección de los cinco defectos de QA del 29 de noviembre de 2026
+
+- **Cobro por omisión.** `Consulta.estadoPago` inicia en `PENDIENTE`. Un borrador con monto ya no crea un `Pago` ni suma ingresos. Al cerrarlo aparece en **Pagos** y suma al liquidarse.
+- **Pestaña del expediente.** Cada formulario de las pestañas registra `<f:event type="preValidate" listener="#{expedienteBean.recordarPestana}">`. El método localiza el `Tab` que contiene el formulario y fija `tabActivo` antes de validar, así que un error de validación se muestra en su pestaña (consulta, cálculo, archivos, etc.).
+- **Historial de planes de tratamiento.** `PlanTratamientoFacade.guardar` siempre agrega un registro (`id` y `fecha` en nulo antes de `persist`). Ya no reemplaza la meta de la que dependen los planes alimenticios aprobados.
+- **Una cita próxima por paciente en la reserva pública.** `CitaFacade.agendarPublica` rechaza otra reserva si el paciente identificado por correo y teléfono ya tiene una cita futura pendiente, confirmada o apartada. La agenda interna no tiene ese límite.
+- **Reserva sin `?c=`.** Solo preselecciona el consultorio cuando hay uno activo; con varios pide elegirlo y muestra «Elige un consultorio para ver sus horarios libres».
+
+Verificación: Ant `BUILD SUCCESSFUL` y despliegue en `C:\Tools\sistema_nutricion-entorno\despliegues\20261129-132721` (HTTP 200 en 8081). En Java pasaron 98 validaciones, 15 de Calendar y 9 de confirmaciones. En Edge pasaron 15/15 (`verificar.js`). MySQL guardó dos planes de tratamiento (2204 y 2004 kcal), la consulta cerrada con su pago de $333 y la cita cancelada junto a la nueva. Se limpió el consultorio ficticio y la base quedó con 1 consultorio, 5 pacientes, 10 citas y 4 pagos. El mensaje de rango del peso sigue siendo el genérico de JSF. Evidencia en `.cache/revision-continuacion/correcciones-qa-20261129/`.
+
+## Revisión integral de QA del 29 de noviembre de 2026 (sin cambios de código)
+
+Se probó el despliegue `20261129-122452`, igual al código local. En Java pasaron 98 validaciones, 15 de Calendar y 9 de confirmaciones; los dos últimos scripts requieren `-Payara C:\Tools\sistema_nutricion-entorno\payara5` en este equipo. En Edge pasaron rutas protegidas, roles de recepción, aislamiento entre consultorios (expediente y `/archivo`), validaciones de paciente, XSS en lista, expediente, agenda, panel y pagos, reserva simultánea del mismo turno y cancelación en Mi cita. El recorrido de `horario-semanal-20261129/recorrido.js` quedó desfasado: busca «Vaciar», que ya no existe en la cuadrícula.
+
+Defectos confirmados en vivo (corregidos en la sección anterior):
+
+- **Borrador cobrado.** Una consulta nueva toma por omisión `PAGADO`/`EFECTIVO`; al guardar el borrador con monto, `PagoFacade.sincronizar` crea el pago y los ingresos del panel suben (de $0 a $333 en la prueba).
+- **Error oculto en la consulta.** Con peso 500, «Guardar borrador» regresa a «Historial» y el mensaje queda en la pestaña oculta (`expediente.xhtml`, `activeIndex` sin listener).
+- **Plan de tratamiento sobrescrito.** Guardar dos veces en «Cálculo dietético» deja una sola fila: el segundo guardado hace `merge` sobre el primero.
+- **Reservas sin límite.** Un mismo correo reservó cuatro turnos del mismo día desde la reserva pública.
+- **Reserva sin `?c=`.** Preselecciona el primer consultorio activo por nombre; con el registro público abierto, cualquiera puede quedar como opción por defecto.
+
+Hallazgos por revisión de código, sin reproducir en navegador: las citas `APARTADA` nunca expiran (`minutosExpiracionApartado` no se usa), `PARCIAL` no registra el abono, guardar un borrador ya marca la cita `COMPLETADA` sin revisar su estado, eliminar un paciente borra sus pagos y cambia ingresos pasados, la reserva revela si un correo ya es paciente y `PROJECT_STAGE` sigue en `Development`. Se limpió el consultorio ficticio 29 con sus cuentas, pacientes, citas, consultas y pagos. Evidencia en `.cache/revision-continuacion/qa-integral-20261129/`.
+
+## Agenda y selector de fecha del 29 de noviembre de 2026
+
+- **Diálogo de cita.**
+  - La fecha y la hora se capturan por separado: un `p:calendar` de solo fecha (`showOn="both"`) y un `p:selectOneMenu` con horas de 06:00 a 21:45 cada 15 minutos.
+  - `AgendaBean` agrega `fechaCita`, `horaCita` y `horasCita`, que combinan ambas partes en `citaActual.fechaHora`.
+  - Se eligió así porque PrimeFaces 5.0 no admite otro control de hora que los deslizadores.
+- **Selector de fechas emergente.** Tiene panel con sombra, flechas como botones, días de 36 px, hoy marcado y el día elegido en verde. Los deslizadores de hora que aún pudieran aparecer en otras vistas también quedaron con estilo.
+- **Agenda (`p:schedule`, FullCalendar 1.6).**
+  - Un script en `agenda.xhtml` intercepta `PrimeFaces.cw` para definir `titleFormat`, `columnFormat` y `weekMode`, y un `aspectRatio` alto en pantallas angostas. El script evita `&&` y `<` para no depender del escape de Facelets.
+  - Atributos: `allDaySlot="false"`, `minTime="6"`, `maxTime="22"` y `firstHour="8"`.
+  - La clase `agenda-nutrivida` cambia la barra de botones, la cuadrícula, el día de hoy, las citas y la columna de horas.
+  - Se neutralizó el `.fc-icon-wrap` que bajaba las flechas.
+- **Horarios.** La etiqueta pasó a «Pacientes activos (días)» para que la fila de parámetros quede en una línea.
+
+Verificación: despliegue en `20261129-122452`. En Edge pasaron 13/13 del diálogo de cita (crear, mostrar a la hora elegida, conservar al editar y reprogramar sin perder el día, y en celular más de 8 horas visibles en la vista de día), 24/24 del recorrido y 14/14 de la cabecera. Se limpiaron 4 consultorios ficticios con sus pacientes y citas. Evidencia en `.cache/revision-continuacion/agenda-fecha-20261129/`.
+
+## Estilo uniforme de controles del 29 de noviembre de 2026
+
+A pedido del usuario se unificaron los componentes que seguían sin estilo, sin cambiar la identidad verde. Se agregaron dos bloques al final de `estilos.css`:
+
+- **Desplegables de PrimeFaces:** la etiqueta interna hereda la clase de campo; se le quitó el borde para eliminar el doble borde.
+- **Calendarios emergentes:** el contenedor no tiene clase en PrimeFaces 5 y se reconoce con `span:has(> .ui-datepicker-trigger)`. El botón queda al lado del campo.
+- **Casillas:** cuadradas de 18 px y verdes al marcarse. El catálogo de alergias muestra cada opción como una tarjeta.
+- **Controles nativos:** selectores con flecha SVG, casillas con `accent-color` y carga de archivos con el botón estilizado.
+- **Tablas y acordeones:** `details`/`summary` con su indicador, y la tabla `tabla-simple` del catálogo SMAE con el mismo estilo que las demás. Sus estados se muestran como insignias y el texto «Sin coincidencia registrada» se conservó.
+
+También se quitaron de los títulos visibles las referencias «(HU-08)», «(HU-10)», «(HU-22)», «(HU-23)» y «(HU-24)».
+
+Verificación: despliegue en `20261129-121157`. El detector de `impeccable` salió sin hallazgos y en Edge pasaron 24/24 del recorrido, 30/30 de la cuadrícula y 14/14 de la cabecera. Se limpiaron los datos ficticios. Evidencia en `.cache/revision-continuacion/componentes-20261129/` (`form-antes/` y `form-final/`).
+
+## Cabecera del expediente del 29 de noviembre de 2026
+
+El usuario pidió mejorar la cabecera del expediente «como con los usuarios». No había un rediseño previo de usuarios en el repositorio ni en GitHub, así que se le presentó una propuesta compacta y la aprobó.
+
+- **Fila superior:** avatar, nombre, edad y sexo, con «Actualizar datos» y «Nueva consulta» a la derecha.
+- **Contacto:** correo (`mailto:`) y teléfono (`tel:`) etiquetados, y el código del portal con botón **Copiar**. La copia la hace `resources/js/utilidades.js`, `NutriVida.copiar`, con una alternativa para HTTP sin contexto seguro.
+- **Alergias e intolerancias:** una franja de alerta. Si no hay ninguna, se muestra «Sin alergias ni intolerancias registradas».
+- **Métricas:** cuatro en una fila (último peso, IMC con su clasificación, última consulta y próxima cita con estado o el enlace «Agendar»). `ExpedienteBean` carga la próxima cita con `CitaFacade.siguienteDePaciente`.
+- **Defecto corregido:** un `h:panelGroup` sin `id` ni clase no genera contenedor, lo que desalineaba el código del portal.
+
+Verificación: despliegue en `20261129-120454`, 14 comprobaciones de la cabecera en Edge en escritorio y 390 px (incluido el portapapeles) y recorrido completo 24 de 24. Se limpiaron los datos ficticios. Evidencia en `.cache/revision-continuacion/cabecera-expediente-20261129/`.
+
+## Cuadrícula semanal de horarios del 29 de noviembre de 2026 (HU-15)
+
+**Ajuste posterior a pedido del usuario.** Se quitaron la lista por día bajo la cuadrícula, con «Copiar a lun–vie», «Vaciar» y la captura de horas exactas, y el párrafo explicativo de la sección. La cuadrícula es la única forma de editar bloques, con franjas de 30 minutos. Los cuatro parámetros de agenda quedaron en una sola fila (`rejilla-cuatro fila-configuracion`) y la etiqueta pasó a «Recordatorio (minutos antes)». Las pruebas se adaptaron a la cuadrícula: Edge pasó 30 de 30 en la cuadrícula y 24 de 24 en el recorrido completo. El despliegue quedó en `20261129-120018`, con el menú desplegable a 40 px como los campos, y se limpiaron los consultorios ficticios.
+
+El usuario pidió reemplazar la tabla de horarios por una cuadrícula con arrastre y admitir varios bloques por día, por ejemplo lunes de 13:00 a 14:00 y de 16:00 a 18:00.
+
+- **Modelo.** `HorarioLaboral` tiene una colección `@ElementCollection` de `BloqueHorario` (`@Embeddable`) en la tabla `bloques_horario`, con FK `horario_id`. MySQL quedó con 18 tablas.
+  - Las columnas anteriores (`hora_inicio`, `hora_fin`, `hora_inicio2`, `hora_fin2`) se leen cuando un día todavía no tiene bloques, sin migración manual.
+  - Al guardar, `hora_inicio` y `hora_fin` conservan el primer inicio y el último fin.
+  - Un día sin bloques es no laboral.
+- **Servidor.** `DisponibilidadService.normalizarBloques` ordena los bloques, une los contiguos y rechaza los encimados, los mal formados y más de 12 por día. `BloquesSemana` convierte el texto `1=09:00-11:00,13:00-14:00;2=;…` que intercambian la vista y el bean.
+- **Vista.** `resources/js/horario-semanal.js` dibuja la cuadrícula de 7 días en franjas de 30 minutos.
+  - Con ratón: arrastrar crea, mueve o redimensiona; un clic crea un bloque de una consulta y la × lo quita.
+  - En pantallas táctiles: presión larga de 320 ms antes de arrastrar, así no se pierde el desplazamiento de la página.
+  - Con teclado: flechas, Mayúsculas y flechas, y Suprimir.
+  - Debajo hay una lista por día con campos de hora exacta, «Copiar a lun–vie» y «Vaciar», y cada bloque muestra cuántos turnos caben.
+  - El aviso «Cambios sin guardar» se compara contra lo guardado en el servidor y la página advierte al salir sin guardar.
+- **Defecto encontrado y corregido.** En pantallas táctiles, el clic sintético que sigue a un toque caía sobre la × del bloque recién creado y lo borraba. Ahora la × solo actúa si la presión empezó sobre ella.
+
+**Verificación.** Ant `BUILD SUCCESSFUL` y despliegue en `C:\Tools\sistema_nutricion-entorno\despliegues\20261129-114209`. En Java pasaron 98 comprobaciones, 21 de ellas de bloques. En Edge pasaron 28 comprobaciones de la cuadrícula, incluidos el toque y la presión larga por CDP en 390 px, y la reserva ofreció solo 09:00, 10:00, 13:00, 16:00 y 17:00. El recorrido funcional, adaptado a la nueva vista, pasó 24 de 24. Se eliminaron 7 consultorios ficticios con sus bloques. `principal` no tenía filas de horario propias y no se modificó. Evidencia en `.cache/revision-continuacion/horario-semanal-20261129/`.
+
+## Pulido de UX del 29 de noviembre de 2026
+
+El usuario pidió una interfaz más intuitiva y eligió **pulir y conservar** la identidad visual (verde, logo y plantillas) en lugar de rediseñarla. Se usó la skill `impeccable` (auditoría y pulido). La revisión inicial con capturas de escritorio y 390 px encontró:
+
+- iconos de Aristo invisibles en botones verdes y rojos, que dejaban las acciones de las tablas sin significado;
+- en móvil, el menú cortado en «Pagos», el botón «Salir» fuera de pantalla y tablas recortadas (Pacientes ocultaba el nombre);
+- degradados de Aristo, el día de hoy en gris oscuro, horas como «5p» y gráficas en crema;
+- etiquetas decorativas sobre los títulos, un horario fijo en el pie que contradecía la configuración, y una reserva que no confirmaba la fecha y hora elegidas.
+
+**Cambios.** En `estilos.css` se agregó una capa sobre PrimeFaces 5 que cubre botones, iconos blancos en botones de color, campos con foco verde, tablas planas, pestañas, diálogos, mensajes, calendarios, agenda y un pie fijo abajo. Las columnas secundarias de las tablas se ocultan en pantallas angostas (`col-sec`, `col-sec-movil`). Las plantillas cambiaron los caracteres Unicode del menú por iconos SVG, agregaron `aria-current` y un menú móvil visible completo, y compactaron la cabecera de sesión. Además:
+
+- **Agenda:** horas en 24 h, leyenda de colores, instrucciones y vista del día en móvil.
+- **Reserva:** muestra la fecha de los horarios libres y un resumen «Tu cita: lunes 30 de noviembre a las 09:00» junto al botón de confirmar.
+- **Gráficas:** `js/graficas.js` las pasa a fondo blanco, sin leyenda redundante y con colores de la marca.
+- **Estados:** el mapeo de estado de cita a insignia de color pasó a `CatalogosBean.badgeEstado`. En el historial, los borradores usan insignia ámbar.
+- **Confirmaciones:** el «Sí» del diálogo dejó de ser rojo.
+
+**Verificación.** Ant `BUILD SUCCESSFUL` y despliegue en `C:\Tools\sistema_nutricion-entorno\despliegues\20261129-104924`. Hubo dos rondas de capturas en escritorio y móvil y el detector de `impeccable` salió sin hallazgos. El recorrido funcional pasó 24/24 en Edge, el resumen de reserva 3/3 y las pruebas Java 65/65. Se limpió el consultorio ficticio (id 6). Evidencia en `.cache/revision-continuacion/ux-20261129/` (`antes/`, `final/`, `recorrido-regresion.txt`, `reserva-resumen-390.png`, `limpieza-ux.txt`).
+
+## Continuación del 29 de noviembre de 2026 (equipo de Cristian, entorno portátil)
+
+Se completó lo que quedaba dentro del alcance acordado. Quedan fuera, por decisión del equipo, el asistente de WhatsApp con IA (HU-30 a HU-36, HU-40), los ajustes en lenguaje natural (HU-27) y el repertorio oaxaqueño (HU-29).
+
+- **HU-15, horario partido.** Cada día admite un segundo bloque opcional (`horarios_laborales.hora_inicio2` y `hora_fin2`). `DisponibilidadService` ofrece turnos solo dentro de los bloques y exige que la cita quepa completa en uno. El segundo bloque debe iniciar al terminar el primero o después. Se eligió un segundo bloque en la misma fila para conservar el índice único `(consultorio_id, dia_semana)`.
+- **Tabla `pagos` (HU-38 y HU-39).** La entidad `Pago` registra un pago por consulta liquidada, con consultorio, paciente, monto, método, estado y fecha de liquidación. `PagoFacade.sincronizar` se ejecuta al guardar la consulta y al liquidar el cobro. Los ingresos del panel suman `pagos`. `MigracionPagos` registró al desplegar los 4 cobros existentes ($1450), igual que la suma de consultas pagadas. **Pagos** muestra además el historial **Pagos registrados**. La eliminación del paciente retira primero sus pagos.
+- **Registro público (HU-01 y E1).** `registro.xhtml` crea el consultorio y su cuenta de administración en una transacción y muestra el enlace de reserva. Tiene campo trampa, una espera de un minuto por sesión y la propiedad `nutricion.registro.publico=false` para desactivarlo. Se enlaza desde **Acceso**.
+- **Documentación (HT-03 y HT-08).** Se agregaron `docs/ARQUITECTURA.md` y `docs/MANUAL_USUARIO.md`. Se decidió no reescribir los clientes de Calendar y correo como `*Simulado`: ya funcionan sin credenciales y sus protocolos se prueban con proveedores HTTP ficticios en `scripts/`. El README lo registra en riesgos.
+- **Cambios locales del 26-11** (Mi cita, aviso del portal, acceso sin cuenta de prueba): verificados por primera vez en Edge dentro del recorrido.
+
+**Entorno.** Al retomar, MySQL y Payara estaban detenidos. Se arrancaron `mysqld --defaults-file=my.ini` y `domain1` del entorno portátil (`C:\Tools\sistema_nutricion-entorno`, puerto 8081). Ant de NetBeans-25 compiló el EAR con JDK 17 (`BUILD SUCCESSFUL`). El EAR expandido se desplegó en `C:\Tools\sistema_nutricion-entorno\despliegues\20261127-194641` (ruta en `ultimo-despliegue.txt`). `NutricionMySQLPool` pasó el ping. Portada, acceso, registro, reserva, Mi cita, portal y recuperación respondieron HTTP 200, y una vista privada sin sesión respondió 302. MySQL 8.0.41 mostró 17 tablas, `pagos` con su clave única y 3 FK, y las columnas nuevas de horario. Los avisos `Duplicate foreign key constraint name` del log son de EclipseLink al ampliar tablas existentes y ya aparecían 82 veces en el log anterior.
+
+**Pruebas.** En Java pasaron 89 comprobaciones: 22 de pacientes, 5 de macros, 20 del plan, 12 nuevas de horario por bloques, 6 de sesión, 15 de Calendar y 9 de confirmaciones. En Edge pasaron 24 comprobaciones de registro, horario partido, reserva, Mi cita, portal, cobro, pagos registrados, ingresos y aislamiento. Un primer intento se detuvo en el diálogo de confirmación por un selector de la prueba. Los dos pacientes ficticios se eliminaron desde la interfaz sin error de FK. Después se retiraron por SQL solo los dos consultorios ficticios, sus cuentas, horarios y configuración. Quedó únicamente el consultorio `principal` y los 4 pagos históricos.
+
+| Comprobación | Evidencia en `.cache/revision-continuacion/alcance-20261129/` |
+|---|---|
+| Recorrido Edge y capturas | `evidencia-1795968596432/recorrido.txt`, `registro-390.png`, `registro-exito-390.png`, `horario-partido.png`, `pagos-registrados.png`; primer intento en `intento-1-1795968533244.txt` |
+| Esquema y limpieza | `mysql-esquema.txt`, `mysql-limpieza.txt`, `eliminar.js` |
+| Pruebas Java | `java-validaciones.txt`, `java-calendario.txt`, `java-confirmaciones.txt` |
+
+La matriz sigue con **26 historias probadas en local, 12 parciales y 6 pendientes**. Las parciales dependen de la validación con el consultorio (HU-10, HU-22, HU-25 y HU-26) o de cuentas reales (HU-16, HU-19 y HU-21). HU-05 queda parcial solo por los módulos fuera de alcance. El informe de Word indicado arriba está en otro equipo. En este equipo se creó `C:\Users\Cristian Hernández\Downloads\NutriVida - Avance y resumen.docx` con este avance, para integrarlo al original.
+
 ## Continuación del 29 de noviembre de 2026
 
 ### Asistente de WhatsApp con IA: base y derivación a una persona (HU-35, HU-36 y HU-40)
@@ -28,6 +168,39 @@ La prueba de punta a punta encontró un error propio: con claves autogeneradas, 
 
 **No se verificó:** ninguna cuenta real de Meta ni del proveedor de IA, la lista de palabras clínicas con el nutriólogo, el recorrido en Edge, la verificación del webhook desde Meta con una URL pública, ni la actualización del informe de Word (la ruta de este documento es de Windows). HU-35, HU-36 y HU-40 quedan **parciales**. La matriz registra **26 probadas, 11 parciales y 7 pendientes**. Siguen pendientes agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
 
+### Dieta con alimentos elegidos por la IA, como en paulnutriologo (HU-25 y HU-27)
+
+- **Qué hace.** Segundo modo de generar el plan, junto al borrador SMAE (que no cambia y funciona sin IA): **Generar dieta con IA**. Java calcula meta, macros y los equivalentes por grupo y tiempo (`GeneradorPlanes`); la IA elige los alimentos concretos y las medidas caseras de todo el SMAE (`DietaIa`, `DietaIaService`) y Java valida. Se adaptó del módulo de dietas de `paulnutriologo` (prompt, tabla de porciones, reintento y validación de equivalentes por grupo y tiempo).
+- **Decisiones de diseño.** (1) Las kcal y los macros salen de los equivalentes, no de la IA. (2) La suma por grupo y tiempo debe cuadrar exacta; tras un reintento, lo que no cuadre se muestra pero **bloquea la aprobación**, en la pantalla y en `PlanAlimenticioFacade.aprobar`. (3) Un alimento que nombra algo restringido siempre se rechaza, a diferencia de Paul, que solo lo pone en el prompt. (4) Para los alimentos cuya medida Java conoce, **la medida la calcula Java**: la prueba con `gpt-4o-mini` real mostró medidas que no correspondían a los equivalentes. (5) El chat de ajustes regenera la dieta completa con los ajustes acumulados.
+- **Modelo.** Sin tablas nuevas: las porciones de la IA son `PorcionPlan` con código `LIBRE_<grupo>`, el alimento y la medida como texto. `GeneradorPlanes.validar` las comprueba contra la meta y contra la disponibilidad del grupo; aprobar, entregar y el portal revalidan el texto contra las alergias vigentes.
+- **Rama.** `feature/dieta-ia`, encima de `feature/platillos-ia`, que a su vez va encima de `feature/asistente-whatsapp-ia`.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-dieta-ia.ps1` o `.sh`) | 56 correctas; las de platillos (60), asistente (83) y las anteriores del equipo, sin cambios |
+| Contra Payara y MySQL con IA simulada, sesión real y paciente ficticio | 42 correctas, repetidas: dieta que cuadra, kcal en la meta, ajustes acumulados, rechazo de cambiar calorías, reintento, equivalentes que no cuadran (aviso, botón deshabilitado y nada aprobado), aprobar y guardar `LIBRE_*`, portal, alergia registrada después, alérgeno rechazado tras un reintento y eliminación del paciente |
+| `gpt-4o-mini` real con una llave de desarrollo | Java aceptó la dieta a la primera (1,810 kcal para una meta de 1,800); tardó de 9 a 21 s. Se detectaron y corrigieron medidas que no correspondían a los equivalentes |
+
+**No se verificó:** el estilo y la coherencia gastronómica con el nutriólogo (por ejemplo, el reparto de grasas del generador de equivalentes pone aguacate o aceite en varios tiempos), medidas de alimentos que Java no conoce, el recorrido en Edge ni la actualización del informe de Word (ruta de Windows). No se trajeron el recetario, las sustituciones, el perfil de estilo, el historial, la edición manual, las versiones ni el Word.
+
+### Platillos con IA y ajustes en lenguaje natural (HU-27)
+
+- **Qué hace.** Con un borrador SMAE generado, la IA redacta un platillo por tiempo de comida con los alimentos que Java ya asignó (`PlatillosIa`, `PlatillosService`), y el nutriólogo puede pedir ajustes («sin lácteos», «más variedad en la cena») sobre el mismo borrador. Regla de diseño del README: la IA solo propone y Java valida. Cada platillo debe usar exactamente los alimentos de su tiempo; se rechaza el formato inválido, los ingredientes de más o de menos, los alimentos restringidos (con sus equivalentes) y los del catálogo ajenos al tiempo. Se reintenta una vez. Un ajuste que quita alimentos hace que Java recalcule las porciones y conserve la meta; uno que pide cambiar calorías o macros se rechaza.
+- **Modelo.** `PlatilloPlan` (tabla `platillos_plan`) y `planes_alimenticios.ajustes_solicitados`. Aprobar, entregar y mostrar en el portal revalidan estructura y texto de los platillos contra las alergias vigentes.
+- **IA.** Reutiliza el cliente y las propiedades `nutricion.ia.*` del asistente de WhatsApp. Sin IA configurada los botones se deshabilitan. A la IA no se le envían datos del paciente, solo códigos y medidas y el texto del ajuste.
+- **Rama.** `feature/platillos-ia`, encima de `feature/asistente-whatsapp-ia` (reutiliza su cliente de IA): debe fusionarse después de ella.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas Java nuevas (`scripts/probar-platillos-ia.ps1` o `.sh`) | 60 correctas, más 3 del cliente de IA ampliado (83 en total en las del asistente) |
+| Pruebas Java anteriores | 22, 20, 5, 9, 15 y 6 correctas, sin cambios |
+| Platillos y ajustes contra Payara y MySQL, con una IA simulada, sesión real y paciente ficticio | 45 correctas, repetidas dos veces: platillos, ajustes acumulados, meta de 1800 kcal ±5%, rechazos, reintento, aprobación, guardado en MySQL, portal con el código del paciente, alergia registrada después y eliminación del paciente con sus planes |
+| Sin IA configurada | 7 correctas: borrador SMAE disponible, aviso en pantalla, botones deshabilitados y ninguna llamada |
+
+La prueba de punta a punta usó un paciente ficticio propio (`QA Platillos`) que se eliminó desde la lista de la app; la base quedó con las 3 muestras originales. Edge no se usó: se comprobó con peticiones ajax reales de JSF.
+
+**No se verificó:** el proveedor de IA real (calidad y estilo de los platillos, y cuántas veces responde con un formato inválido), la validación de los ajustes y los platillos con el nutriólogo, el recorrido en Edge ni la actualización del informe de Word (su ruta es de Windows). HU-27 queda **parcial**. HU-29 (cocina regional oaxaqueña) sigue pendiente: el catálogo de 16 alimentos no se amplió.
+
 ## Continuación del 26 de noviembre de 2026
 
 ### Consulta del catálogo SMAE y los márgenes del borrador
@@ -46,7 +219,7 @@ Pasaron 41 comprobaciones de Plan alimenticio, 28 de cálculo y 40 de agenda, ex
 | Persistencia y limpieza | `persistencia-5758852116.txt`, `limpieza-5758852116.txt` y `persistencia-tras-limpieza-5758852116.txt` |
 | Build, despliegue, JDBC y pruebas Java | `despliegue-final.txt`, `ear-activo-final.txt`, `ping-jdbc-final.txt`, `mysql.txt` y `java.txt` |
 
-El primer flujo SMAE se publicó en `main` como `875f856`. La matriz registra **26 historias probadas en local, 8 parciales y 10 pendientes**. Queda confirmar con el consultorio los subgrupos de alimentos, la cobertura de restricciones y las tolerancias de HU-25 y HU-26. HU-27 y HU-29 siguen pendientes. [Casos ficticios de revisión](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#revisión-con-el-consultorio).
+El primer flujo SMAE se publicó en `main` como `875f856`. La matriz registra **26 historias probadas en local, 12 parciales y 6 pendientes**. Queda confirmar con el consultorio los subgrupos de alimentos, la cobertura de restricciones y las tolerancias de HU-25 y HU-26. HU-27 y HU-29 siguen pendientes. [Casos ficticios de revisión](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#revisión-con-el-consultorio).
 
 ### Primer flujo de plan alimenticio SMAE
 
@@ -357,6 +530,20 @@ python scripts\buscar-materiales.py 'Sequence'
 
 Para inspeccionar la base, compilar `scripts/InspeccionarBase.java` **en `.cache/revision-base`**, añadir Connector/J al classpath y pasar el `domain.xml` local como argumento. No mostrar el XML completo: contiene secretos. No poner resultados de análisis dentro de `build/`, porque el empaquetado raíz incluye esa carpeta en el EAR.
 
+## Entrega de avance (23-11-2026, equipo de Cristian)
+
+Se preparó la entrega pedida por el profesor (PDF con portada, modelos de presentación/navegación/datos, secuencias, interacción y capturas de pruebas; script de tablas; proyecto en zip; txt con enlace) en `C:\Users\Cristian Hernández\Downloads\Entrega_U4_sistema_nutricion\`. Los diagramas nuevos (HTML + PNG) representan **solo** la funcionalidad implementada; los de `docs/diagramas/` (no versionados) modelan el sistema objetivo (WhatsApp, IA, citas en línea) y no se usaron como «funcionalidad realizada».
+
+Evidencia obtenida en esa máquina con un entorno portátil en `C:\Tools\sistema_nutricion-entorno` (JDK 17.0.21.1, Payara 5.2022.3 en **puerto 8081** porque 8080 lo ocupa otro proceso, MySQL 8.0.41 sin servicio de Windows, Connector/J 8.3.0; credenciales locales fuera del repositorio). Sin NetBeans/Ant allí: compilación con `javac --release 8` y despliegue del EAR expandido. Resultados: compilación correcta (26 clases), ping al pool `NutricionMySQLPool`, 4 tablas y 3 FK generadas por JPA, **22/22** pruebas de `PacienteFacadeTest` y **17/17** comprobaciones del recorrido en Edge, con paciente ficticio `u4.qa.*@example.invalid` eliminado al final. El script SQL se exportó con `mysqldump --no-data` de esa base. Falta pegar en `enlace_proyecto.txt` el enlace compartido del zip.
+
+### Arranque para presentación (26-11-2026, equipo de Cristian)
+
+`git pull --ff-only` llevó `main` a `e5a4b45` (recordatorios HU-18). En el entorno portátil: MySQL con `mysqld --defaults-file=my.ini`, `asadmin start-domain`, ping de `NutricionMySQLPool` correcto, Ant (NetBeans-25 + `descargas/javaee-api-8.0.jar`) `BUILD SUCCESSFUL`, EAR expandido desplegado en `C:\Tools\sistema_nutricion-entorno\despliegues\` (ruta en `ultimo-despliegue.txt`). MySQL mostró 14 tablas; consultorio `principal`. Prueba HTTP: portada, acceso, reservar y portal 200; login de admin y las cinco vistas privadas renderizan. URL: `http://localhost:8081/sistema_nutricion-war/`. No se repitieron los recorridos de Edge en esta máquina.
+
+Ajustes de UX pedidos ese día (sin commit): se quitó de `acceso.xhtml` la nota con la cuenta de prueba. La consulta/cancelación por código de cita salió del final de `reservar.xhtml` a una página propia `mi-cita.xhtml` (`MiCitaBean`, acepta `?codigo=`), enlazada en el menú público, en la cabecera de Reservar, en la confirmación de reserva («Ver mi cita») y en el portal. El portal ahora avisa si se escribe un código de cita en lugar del código de acceso. Ant correcto, redespliegue y prueba HTTP: detalle con código válido, mensaje con código inexistente y aviso en el portal.
+
+Arranque del 27-11-2026: `git pull --ff-only` llevó `main` a `a84bcda` (SMAE, pagos, recuperación); los ajustes locales anteriores se reaplicaron y en `acceso.xhtml` se conservó el enlace de recuperación sin la nota de cuenta de prueba. MySQL y `domain1` arrancados, ping de `NutricionMySQLPool` correcto, Ant `BUILD SUCCESSFUL` y EAR expandido redesplegado (ruta en `ultimo-despliegue.txt`). MySQL mostró 16 tablas, incluidas `planes_alimenticios` y `porciones_plan`, y la columna `consultas.fecha_pago`. HTTP 200 en portada, acceso, recuperar, mi-cita, reservar y portal. No se repitieron recorridos en Edge.
+
 ## Próximo paso académico
 
 Ensayar el guion y el cuestionario, comprobar qué formato de entrega pide el profesor y retomar los criterios pendientes de la matriz de historias antes de ampliar funcionalidades.
@@ -367,4 +554,4 @@ Ensayar el guion y el cuestionario, comprobar qué formato de entrega pide el pr
 >
 > Mantén el EAR raíz con Java EE 8 `javax.*`, NetBeans/Ant, JDK 17, Payara 5.2022.3, JSF 2.3 y PrimeFaces 5.0. Al cierre, el EAR de `.cache/despliegues/20261126-235250-067` devolvió HTTP 200. `NutricionMySQLPool` pasó el ping y MySQL 8.0.41 mostró 16 tablas. Pasaron 41 comprobaciones del plan, 28 de cálculo y 40 de agenda, expediente y portal en Edge, y 53 Java. Usa datos ficticios y limpia solo los registros de cada prueba.
 >
-> La matriz registra 26 historias probadas en local, 11 parciales y 7 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final.
+> La matriz registra 26 historias probadas en local, 12 parciales y 6 pendientes. Usa los casos ficticios documentados para confirmar con el consultorio los subgrupos, la cobertura de alérgenos y las tolerancias de HU-25 y HU-26. Quedan los ajustes en lenguaje natural y el repertorio regional. Conserva el mismo Word de Descargas con el avance fechado antes de «Resumen para exponer» y el resumen al final. El corte de cobro obligatorio, el horario partido (HU-15), la tabla `pagos` (HU-38 y HU-39), el registro público `registro.xhtml`, `docs/ARQUITECTURA.md` y `docs/MANUAL_USUARIO.md` llegaron desde `main`.

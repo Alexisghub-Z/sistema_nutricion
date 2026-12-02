@@ -24,6 +24,20 @@ import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 
 /**
+ * ORQUESTADOR del asistente de WhatsApp (HU-35, HU-36, HU-40).
+ *
+ * Qué hicimos: separamos el asistente en tres capas para poder explicarlo y probarlo:
+ *  1. Esta clase (EJB) hace los pasos con efectos: guardar en la base, enviar por WhatsApp.
+ *  2. {@link DecisionAsistente} (Java puro, sin base ni red) decide qué responder.
+ *  3. {@link IaClient} / {@link WhatsappClient} hablan con los servicios externos.
+ *
+ * Flujo de un mensaje real:
+ *   Meta -> WebhookWhatsapp (valida la firma) -> procesar() [asíncrono] -> atender():
+ *   registrar mensaje -> armar historial -> decidir -> (derivar si toca) -> enviar -> guardar la respuesta.
+ *
+ * Por qué @Asynchronous: Meta exige respuesta HTTP rápida al webhook; la IA puede tardar segundos.
+ * Por qué NOT_SUPPORTED: no mantener una transacción (y bloqueos en MySQL) abierta mientras se espera a la red.
+ *
  * Atiende los mensajes de WhatsApp. El webhook lo invoca y responde de inmediato a Meta: el trabajo
  * (guardar, decidir, consultar a la IA y enviar) ocurre aparte. Las llamadas de red van fuera de
  * transacción para no mantener bloqueos en la base mientras se espera a un tercero.
@@ -44,6 +58,7 @@ public class AsistenteWhatsapp {
     @EJB
     private DisponibilidadService disponibilidad;
 
+    /** Punto de entrada del webhook. Se ejecuta en otro hilo; ningún error sale de aquí. */
     @Asynchronous
     public void procesar(MensajeEntrante mensaje) {
         try {
@@ -55,23 +70,31 @@ public class AsistenteWhatsapp {
     }
 
     void atender(MensajeEntrante mensaje) {
+        // 1) ¿De qué consultorio es este número? Sin consultorio activo no hay a quién atribuir el chat.
         Consultorio consultorio = consultorioDelNumero();
         if (consultorio == null) {
             LOG.warning("No hay un consultorio activo que atienda el número de WhatsApp.");
             return;
         }
+        // 2) Guardar el mensaje. Si la conversación ya está derivada a una persona, 'isResponder' es false
+        //    y el asistente guarda silencio (no le contesta al paciente encima del nutriólogo).
         ConversacionFacade.Entrada entrada = registrar(consultorio, mensaje);
         if (entrada == null || !entrada.isResponder()) {
             return;
         }
         Long id = entrada.getConversacionId();
+        // 3) Contexto: los últimos mensajes sirven a la IA para entender respuestas cortas ("sí", "el lunes").
         List<TurnoConversacion> historial = conversaciones.historial(id, MENSAJES_DE_CONTEXTO);
         DatosConsultorio datos = datosDe(consultorio);
+        // 4) Decidir (reglas primero, IA al final). IaClient.configurado() es null si no hay API key:
+        //    en ese caso solo responden reglas/FAQ y lo demás se deriva.
         Decision decision = DecisionAsistente.decidir(mensaje.getTexto(), datos, historial,
                 IaClient.configurado(), ConfiguracionAsistente.umbral());
+        // 5) Si hay que pasar con una persona, se marca ANTES de enviar: aunque el envío falle, queda en la bandeja.
         if (decision.getAccion() == Accion.DERIVAR) {
             conversaciones.derivar(id, decision.getMotivo());
         }
+        // 6) Enviar. Aun al derivar se le manda un texto al paciente ("una persona te atenderá...").
         String waId = WhatsappClient.enviarTexto(mensaje.getDesde(), decision.getTexto());
         if (waId == null) {
             // Nadie le respondió al paciente: que una persona lo vea en la bandeja.
@@ -82,8 +105,9 @@ public class AsistenteWhatsapp {
     }
 
     /**
-     * Modo prueba: decide cómo respondería el asistente, con las mismas reglas y la misma IA que el
-     * servicio real, pero sin guardar nada ni enviar nada por WhatsApp. El último turno es el del paciente.
+     * Modo prueba (pantalla Simulador): usa EXACTAMENTE la misma decisión que el servicio real,
+     * así lo que se ve en el simulador es lo que haría WhatsApp. Lo que cambia es que no persiste ni envía.
+     * Sin guardar nada ni enviar nada por WhatsApp. El último turno del historial es el del paciente.
      */
     public Decision simular(Consultorio consultorio, List<TurnoConversacion> historial, String texto) {
         return DecisionAsistente.decidir(texto, datosDe(consultorio), historial,
@@ -103,7 +127,7 @@ public class AsistenteWhatsapp {
         }
     }
 
-    /** El consultorio indicado por {@code nutricion.whatsapp.consultorio}, o el primero activo. */
+    /** Consultorio que atiende el número. Con un solo número de WhatsApp se configura por slug; si no, el primero activo. */
     Consultorio consultorioDelNumero() {
         String slug = ConfiguracionAsistente.whatsapp("consultorio");
         if (!slug.isEmpty()) {

@@ -22,10 +22,17 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
 /**
+ * ÚNICO punto de salida hacia la IA. Lo usan el asistente, los platillos y la dieta.
+ *
+ * Por qué "compatible con OpenAI": el endpoint, la clave y el modelo se configuran (nutricion.ia.*), así
+ * que se puede cambiar de proveedor sin tocar código. Usamos gpt-4o-mini para gastar pocos tokens.
+ * Seguridad: la API key llega por propiedad de JVM (nunca en el repositorio ni en logs) y no se siguen redirecciones.
+ * Regla de oro: lo que devuelve el modelo es TEXTO NO CONFIABLE; cada llamador lo valida antes de usarlo.
+ *
  * Cliente de un endpoint de chat compatible con OpenAI ({@code /v1/chat/completions}).
  * Se le pide una respuesta en JSON con respuesta, derivar, motivo y confianza.
  */
-public final class IaClient implements ProveedorIa {
+public final class IaClient implements ProveedorIa, ProveedorJson {
 
     private static final Logger LOG = Logger.getLogger(IaClient.class.getName());
     private static final int RESPUESTA_MAXIMA = 600;
@@ -40,7 +47,7 @@ public final class IaClient implements ProveedorIa {
         this.modelo = modelo;
     }
 
-    /** Cliente con la configuración del dominio, o null si falta algo. */
+    /** Cliente con la configuración del dominio, o null si falta algo (así el resto del código sabe que no hay IA). */
     public static IaClient configurado() {
         return ConfiguracionAsistente.iaConfigurada()
                 ? new IaClient(ConfiguracionAsistente.endpointIa(), ConfiguracionAsistente.ia("apiKey"),
@@ -49,6 +56,7 @@ public final class IaClient implements ProveedorIa {
     }
 
     @Override
+    /** Modo conversación (asistente): temperatura baja (0.3) para respuestas estables y poco creativas. */
     public RespuestaIa consultar(String sistema, List<TurnoConversacion> historial) throws IaNoDisponibleException {
         JsonArrayBuilder mensajes = Json.createArrayBuilder()
                 .add(Json.createObjectBuilder().add("role", "system").add("content", sistema));
@@ -56,26 +64,42 @@ public final class IaClient implements ProveedorIa {
             mensajes.add(Json.createObjectBuilder()
                     .add("role", t.isDelPaciente() ? "user" : "assistant").add("content", t.getTexto()));
         }
+        RespuestaIa r = interpretar(solicitar(mensajes, 0.3, 400, 20));
+        if (r == null) {
+            throw new IaNoDisponibleException("La IA no devolvió el formato esperado");
+        }
+        return r;
+    }
+
+    @Override
+    /** Modo tarea puntual (platillos, dieta, ajustes): devuelve el JSON crudo; quien llama lo interpreta y valida. */
+    public String completar(String sistema, String usuario, int maxTokens, int segundosLectura)
+            throws IaNoDisponibleException {
+        JsonArrayBuilder mensajes = Json.createArrayBuilder()
+                .add(Json.createObjectBuilder().add("role", "system").add("content", sistema))
+                .add(Json.createObjectBuilder().add("role", "user").add("content", usuario));
+        return solicitar(mensajes, 0.4, maxTokens, segundosLectura);
+    }
+
+    /** Llamada común: pide un objeto JSON y devuelve el texto de la primera respuesta. */
+    private String solicitar(JsonArrayBuilder mensajes, double temperatura, int maxTokens, int segundosLectura)
+            throws IaNoDisponibleException {
         JsonObject peticion = Json.createObjectBuilder()
                 .add("model", modelo)
-                .add("temperature", 0.3)
-                .add("max_tokens", 400)
+                .add("temperature", temperatura)
+                .add("max_tokens", maxTokens)
+                // Obliga al modelo a contestar un objeto JSON; aun así se valida, porque puede fallar.
                 .add("response_format", Json.createObjectBuilder().add("type", "json_object"))
                 .add("messages", mensajes)
                 .build();
         Client cliente = ClientBuilder.newBuilder().connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
+                .readTimeout(segundosLectura, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();
         try (Response respuesta = cliente.target(endpoint).request(MediaType.APPLICATION_JSON_TYPE)
                 .header("Authorization", "Bearer " + apiKey).post(Entity.json(peticion.toString()))) {
             if (respuesta.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL || !respuesta.hasEntity()) {
                 throw new IaNoDisponibleException("La IA respondió HTTP " + respuesta.getStatus());
             }
-            String contenido = contenidoDe(respuesta.readEntity(String.class));
-            RespuestaIa r = interpretar(contenido);
-            if (r == null) {
-                throw new IaNoDisponibleException("La IA no devolvió el formato esperado");
-            }
-            return r;
+            return contenidoDe(respuesta.readEntity(String.class));
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Falló la consulta a la IA ({0}).", e.getClass().getSimpleName());
             throw new IaNoDisponibleException("Falló la consulta a la IA", e);
@@ -106,6 +130,8 @@ public final class IaClient implements ProveedorIa {
         if (contenido == null) {
             return null;
         }
+        // A veces el modelo envuelve el JSON con texto o ```; nos quedamos con lo que está entre la
+        // primera '{' y la última '}'.
         int ini = contenido.indexOf('{');
         int fin = contenido.lastIndexOf('}');
         if (ini < 0 || fin <= ini) {
@@ -125,9 +151,11 @@ public final class IaClient implements ProveedorIa {
             if (c != null && c.getValueType() == JsonValue.ValueType.NUMBER) {
                 confianza = ((JsonNumber) c).doubleValue();
             }
+            // Sin texto y sin pedir derivar no hay nada que decirle al paciente: formato inválido.
             if (respuesta.isEmpty() && !derivar) {
                 return null;
             }
+            // WhatsApp no es para ensayos: se recorta la respuesta.
             if (respuesta.length() > RESPUESTA_MAXIMA) {
                 respuesta = respuesta.substring(0, RESPUESTA_MAXIMA);
             }

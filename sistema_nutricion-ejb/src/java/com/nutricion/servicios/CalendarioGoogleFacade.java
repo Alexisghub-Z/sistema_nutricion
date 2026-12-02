@@ -72,13 +72,16 @@ public class CalendarioGoogleFacade extends AbstractFacade<VinculoGoogleCalendar
         return true;
     }
 
-    public void registrarResultado(VinculoGoogleCalendar origen, boolean correcto) {
+    public void registrarResultado(VinculoGoogleCalendar origen, boolean correcto, String cuenta) {
         Consultorio consultorio = bloquear(origen.getConsultorio());
         VinculoGoogleCalendar actual = vigente(origen, consultorio);
         if (actual != null) {
             actual.setErrorSincronizacion(!correcto);
             if (correcto) {
                 actual.setSincronizadoEn(new Date());
+                if (cuenta != null && !cuenta.isEmpty()) {
+                    actual.setCuenta(cuenta);
+                }
             }
         }
     }

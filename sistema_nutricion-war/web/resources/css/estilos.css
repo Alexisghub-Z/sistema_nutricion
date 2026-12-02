@@ -1173,3 +1173,8 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
     body.panel #content.center_content { padding: 20px 16px; }
     .sesion-datos, .sesion-consultorio { display: none; }
 }
+
+/* Estado de la conexión con Google Calendar */
+.cuenta-google { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px;
+    background: var(--verde-claro); border: 1px solid #b7e4c7; border-radius: 8px; }
+.cuenta-google-punto { width: 10px; height: 10px; border-radius: 50%; background: #2d9f5d; box-shadow: 0 0 0 4px rgba(45,159,93,.2); flex-shrink: 0; }

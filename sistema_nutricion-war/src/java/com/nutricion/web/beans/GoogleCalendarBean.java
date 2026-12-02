@@ -66,6 +66,8 @@ public class GoogleCalendarBean {
     public boolean isConfigurado() { return configuracion != null; }
     public boolean isVinculado() { return vinculo != null && vinculo.getTokenCifrado() != null; }
     public Date getUltimaSincronizacion() { return vinculo == null ? null : vinculo.getSincronizadoEn(); }
+    /** Correo de la cuenta de Google vinculada, o vacío si aún no se ha leído (primera sincronización pendiente). */
+    public String getCuenta() { return vinculo == null || vinculo.getCuenta() == null ? "" : vinculo.getCuenta(); }
     public boolean isErrorSincronizacion() { return vinculo != null && vinculo.isErrorSincronizacion(); }
 
     public static final class Solicitud implements Serializable {

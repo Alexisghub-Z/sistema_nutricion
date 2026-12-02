@@ -83,7 +83,16 @@
                 La vinculación requiere la configuración de Google en el servidor.
             </h:panelGroup>
             <h:panelGroup rendered="#{googleCalendarBean.vinculado}" layout="block">
-                <p>Calendario principal vinculado.</p>
+                <div class="cuenta-google">
+                    <span class="cuenta-google-punto" aria-hidden="true"></span>
+                    <div>
+                        <strong>Conectado a Google Calendar</strong>
+                        <div class="texto-ayuda">
+                            <h:outputText rendered="#{not empty googleCalendarBean.cuenta}" value="Cuenta: #{googleCalendarBean.cuenta}" />
+                            <h:outputText rendered="#{empty googleCalendarBean.cuenta}" value="Cuenta: se mostrará tras la primera sincronización (máx. 5 min)." />
+                        </div>
+                    </div>
+                </div>
                 <h:panelGroup rendered="#{googleCalendarBean.ultimaSincronizacion ne null}" layout="block">
                     Última sincronización
                     <h:outputText value="#{googleCalendarBean.ultimaSincronizacion}">

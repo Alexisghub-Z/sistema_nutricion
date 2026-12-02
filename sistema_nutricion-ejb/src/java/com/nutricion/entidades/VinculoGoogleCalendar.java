@@ -30,6 +30,10 @@ public class VinculoGoogleCalendar implements Serializable {
     @Column(name = "sincronizado_en")
     private Date sincronizadoEn;
 
+    /** Cuenta de Google vinculada (correo), solo para mostrarla en pantalla. */
+    @Column(name = "cuenta", length = 255)
+    private String cuenta;
+
     @Column(name = "error_sincronizacion", nullable = false)
     private boolean errorSincronizacion;
 
@@ -47,6 +51,8 @@ public class VinculoGoogleCalendar implements Serializable {
     public void setTokenCifrado(String tokenCifrado) { this.tokenCifrado = tokenCifrado; }
     public Date getSincronizadoEn() { return sincronizadoEn; }
     public void setSincronizadoEn(Date sincronizadoEn) { this.sincronizadoEn = sincronizadoEn; }
+    public String getCuenta() { return cuenta; }
+    public void setCuenta(String cuenta) { this.cuenta = cuenta; }
     public boolean isErrorSincronizacion() { return errorSincronizacion; }
     public void setErrorSincronizacion(boolean errorSincronizacion) { this.errorSincronizacion = errorSincronizacion; }
 }

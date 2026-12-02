@@ -86,14 +86,16 @@ public class SincronizadorCalendario {
 
     private void sincronizarVinculo(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config) {
         boolean correcto = false;
+        String cuenta = "";
         try (GoogleCalendarClient google = new GoogleCalendarClient()) {
             sincronizar(vinculo, config, google, Instant.now().truncatedTo(ChronoUnit.SECONDS));
+            cuenta = google.cuenta();
             correcto = true;
         } catch (RuntimeException e) {
             LOG.warning("Calendar no pudo sincronizar el consultorio " + vinculo.getConsultorio().getId()
                     + " (" + e.getClass().getSimpleName() + ").");
         }
-        calendario.registrarResultado(vinculo, correcto);
+        calendario.registrarResultado(vinculo, correcto, cuenta);
     }
 
     void sincronizar(VinculoGoogleCalendar vinculo, ConfiguracionGoogle config,

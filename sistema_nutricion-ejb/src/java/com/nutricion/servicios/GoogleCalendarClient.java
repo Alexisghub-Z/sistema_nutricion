@@ -45,6 +45,10 @@ public final class GoogleCalendarClient implements AutoCloseable {
     private final Client http;
     private final WebTarget tokenUrl;
     private final WebTarget eventosUrl;
+    private String cuenta = "";
+
+    /** Correo (título del calendario principal) leído en la última consulta de eventos; vacío si no se leyó. */
+    String cuenta() { return cuenta; }
 
     public GoogleCalendarClient() {
         this("https://oauth2.googleapis.com/token",
@@ -93,7 +97,7 @@ public final class GoogleCalendarClient implements AutoCloseable {
     List<Evento> eventos(String token, Instant desde, Instant hasta) {
         WebTarget consulta = eventosUrl.queryParam("singleEvents", true).queryParam("timeMin", desde.toString())
                 .queryParam("timeMax", hasta.toString()).queryParam("maxResults", 250)
-                .queryParam("fields", "nextPageToken,timeZone,items(id,status,transparency,eventType,start,end,extendedProperties(private))");
+                .queryParam("fields", "nextPageToken,timeZone,summary,items(id,status,transparency,eventType,start,end,extendedProperties(private))");
         List<Evento> eventos = new ArrayList<>();
         String pagina = "";
         do {
@@ -101,6 +105,8 @@ public final class GoogleCalendarClient implements AutoCloseable {
             try (Response response = peticion(target, token).get()) {
                 JsonObject datos = json(response);
                 ZoneId zona = ZoneId.of(datos.getString("timeZone", "America/Mexico_City"));
+                // En el calendario principal el título ("summary") es el correo de la cuenta de Google vinculada.
+                cuenta = datos.getString("summary", cuenta);
                 JsonArray items = datos.getJsonArray("items");
                 for (JsonValue valor : items == null ? JsonValue.EMPTY_JSON_ARRAY : items) {
                     JsonObject item = (JsonObject) valor;

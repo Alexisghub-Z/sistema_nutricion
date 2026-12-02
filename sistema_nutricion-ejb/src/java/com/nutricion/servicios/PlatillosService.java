@@ -56,20 +56,7 @@ public class PlatillosService {
 
     PlanAlimenticio ajustar(Long pacienteId, Long usuarioId, String instruccion,
             PlanAlimenticio actual, AjustesPlan ajustes, ProveedorJson ia) {
-        String texto = PlatillosIa.limpiar(instruccion);
-        if (texto.isEmpty()) {
-            throw new ReglaNegocioException("Escribe el ajuste que quieres, por ejemplo «sin lácteos».");
-        }
-        if (texto.length() > AjustesPlan.MAXIMO_CARACTERES) {
-            throw new ReglaNegocioException("El ajuste admite hasta " + AjustesPlan.MAXIMO_CARACTERES + " caracteres.");
-        }
-        if (ajustes.getTotal() >= AjustesPlan.MAXIMO_AJUSTES) {
-            throw new ReglaNegocioException("Llegaste al máximo de " + AjustesPlan.MAXIMO_AJUSTES
-                    + " ajustes. Genera un borrador nuevo para empezar de cero.");
-        }
-        if (actual == null) {
-            throw new ReglaNegocioException("Genera primero el borrador SMAE.");
-        }
+        String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
         Ajuste ajuste = PlatillosIa.interpretarAjuste(ia, texto);
         if (ajuste.rechazo != null) {
             throw new ReglaNegocioException("No se aplicó el ajuste: " + ajuste.rechazo
@@ -88,11 +75,6 @@ public class PlatillosService {
     }
 
     private static ProveedorJson proveedor() {
-        IaClient cliente = IaClient.configurado();
-        if (cliente == null) {
-            throw new ReglaNegocioException("La IA no está configurada. Agrega nutricion.ia.endpoint, nutricion.ia.apiKey "
-                    + "y nutricion.ia.modelo en Payara (consulta el README).");
-        }
-        return cliente;
+        return PlatillosIa.proveedorConfigurado();
     }
 }

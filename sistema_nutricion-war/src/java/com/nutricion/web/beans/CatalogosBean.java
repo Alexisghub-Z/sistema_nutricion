@@ -20,4 +20,22 @@ public class CatalogosBean {
     public TipoAlergia[] getTiposAlergia() { return TipoAlergia.values(); }
     public Rol[] getRoles() { return Rol.values(); }
     public int[] getDuraciones() { return new int[]{30, 45, 60, 90}; }
+
+    /** Clase de insignia por estado de cita; la misma en agenda y panel. */
+    public String badgeEstado(EstadoCita estado) {
+        if (estado == null) return "badge badge-neutro";
+        switch (estado) {
+            case CONFIRMADA:
+            case COMPLETADA:
+                return "badge badge-exito";
+            case PENDIENTE:
+            case APARTADA:
+                return "badge badge-alerta";
+            case CANCELADA:
+            case NO_ASISTIO:
+                return "badge badge-peligro";
+            default:
+                return "badge badge-neutro";
+        }
+    }
 }

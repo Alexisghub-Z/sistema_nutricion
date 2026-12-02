@@ -2,8 +2,8 @@ package com.nutricion.entidades;
 
 public enum EstadoPago {
     PAGADO("Pagado"),
-    PENDIENTE("Pendiente"),
-    PARCIAL("Parcial");
+    /** Solo mientras la consulta está en curso: para cerrarla el cobro debe estar pagado. */
+    PENDIENTE("Pendiente");
 
     private final String etiqueta;
 

@@ -24,6 +24,17 @@ import javax.json.JsonReader;
 import javax.json.JsonValue;
 
 /**
+ * PLATILLOS Y AJUSTES CON IA (HU-27).
+ *
+ * Aquí viven dos usos de la IA, ambos con la misma regla: la IA PROPONE, Java VALIDA.
+ *  1) Platillos: dadas las porciones ya calculadas, la IA redacta un platillo por tiempo de comida.
+ *     Solo puede usar los alimentos que el sistema asignó (por código); no puede agregar ingredientes.
+ *  2) Ajustes en lenguaje natural: "sin lácteos" se convierte en JSON ({excluirAlimentos, estilo, rechazar}).
+ *     Si el nutriólogo pide tocar calorías o cantidades, la IA debe rechazar: eso se cambia en Cálculo dietético.
+ *
+ * Por qué pedimos CÓDIGOS (p. ej. "CEREAL") y no nombres libres: así Java puede comparar el conjunto exacto
+ * de ingredientes contra lo esperado, sin interpretar texto.
+ *
  * Conversación con la IA para proponer platillos y para entender ajustes en lenguaje natural.
  * La IA solo propone: todo lo que devuelve se valida en Java antes de usarse (HU-27).
  */
@@ -50,6 +61,7 @@ final class PlatillosIa {
 
     // ------------------------------------------------------------------ platillos
 
+    /** Mensaje de sistema de platillos: la IA no calcula nada, solo redacta con los alimentos recibidos. */
     static String sistemaPlatillos() {
         return "Eres un asistente de un nutriólogo en México que redacta platillos de cocina mexicana a partir de "
                 + "porciones ya calculadas. No calculas calorías ni cantidades.\n\n"
@@ -65,6 +77,7 @@ final class PlatillosIa {
                 + "recibido, y en \"ingredientes\" solo los códigos recibidos.";
     }
 
+    /** Datos de este plan: por cada tiempo, los códigos de alimento con su medida, más el estilo pedido. */
     static String peticionPlatillos(PlanAlimenticio plan, AjustesPlan ajustes) {
         StringBuilder sb = new StringBuilder("Alimentos por tiempo de comida:\n");
         for (TiempoComida tiempo : TiempoComida.values()) {
@@ -88,6 +101,7 @@ final class PlatillosIa {
     static List<PlatilloPlan> proponer(ProveedorJson ia, PlanAlimenticio plan, Set<String> bloqueados, AjustesPlan ajustes) {
         String peticion = peticionPlatillos(plan, ajustes);
         ReglaNegocioException ultimo = null;
+        // Hasta 2 intentos: si el primero no pasa la validación, se le dice a la IA el motivo exacto del rechazo.
         for (int intento = 0; intento < 2; intento++) {
             String usuario = ultimo == null ? peticion
                     : peticion + "\nTu respuesta anterior fue rechazada: " + ultimo.getMessage()
@@ -142,6 +156,7 @@ final class PlatillosIa {
                 }
                 codigos.add(((javax.json.JsonString) i).getString().trim().toUpperCase(java.util.Locale.ROOT));
             }
+            // Validación estricta: los ingredientes deben ser EXACTAMENTE los alimentos del tiempo (ni uno más ni uno menos).
             Set<String> esperados = Platillos.codigosDe(plan, tiempo);
             if (!codigos.equals(esperados)) {
                 throw new ReglaNegocioException("Los ingredientes de " + tiempo.getEtiqueta() + " deben ser exactamente "
@@ -161,6 +176,7 @@ final class PlatillosIa {
             }
             resultado.add(p);
         }
+        // Último filtro de seguridad: el texto libre (nombre y descripción) no puede nombrar alérgenos ni alimentos fuera del plan.
         Platillos.validarTextos(plan, resultado, bloqueados);
         return resultado;
     }
@@ -182,6 +198,7 @@ final class PlatillosIa {
         return sb.toString();
     }
 
+    /** La IA convierte la frase en datos; esta clase solo acepta códigos que existan en el catálogo SMAE. */
     static Ajuste interpretarAjuste(ProveedorJson ia, String instruccion) {
         return leerAjuste(llamar(ia, sistemaAjuste(), "Indicación del nutriólogo: " + instruccion, MAX_TOKENS_AJUSTE));
     }
@@ -205,6 +222,7 @@ final class PlatillosIa {
                     Alimento.valueOf(codigo);
                     excluir.add(codigo);
                 } catch (IllegalArgumentException e) {
+                    // Si la IA "inventa" un alimento (p. ej. QUESO), se rechaza todo el ajuste en lugar de adivinar.
                     throw new ReglaNegocioException("La IA entendió un alimento que no está en el catálogo. Reformula el ajuste.");
                 }
             }
@@ -222,6 +240,43 @@ final class PlatillosIa {
 
     // ------------------------------------------------------------------ comunes
 
+    /** Valida la indicación del nutriólogo antes de gastar una llamada a la IA y la devuelve limpia. */
+    static String prepararAjuste(String instruccion, AjustesPlan ajustes, PlanAlimenticio actual) {
+        String texto = limpiar(instruccion);
+        if (texto.isEmpty()) {
+            throw new ReglaNegocioException("Escribe el ajuste que quieres, por ejemplo «sin lácteos».");
+        }
+        if (texto.length() > AjustesPlan.MAXIMO_CARACTERES) {
+            throw new ReglaNegocioException("El ajuste admite hasta " + AjustesPlan.MAXIMO_CARACTERES + " caracteres.");
+        }
+        if (ajustes.getTotal() >= AjustesPlan.MAXIMO_AJUSTES) {
+            throw new ReglaNegocioException("Llegaste al máximo de " + AjustesPlan.MAXIMO_AJUSTES
+                    + " ajustes. Genera un borrador nuevo para empezar de cero.");
+        }
+        if (actual == null) {
+            throw new ReglaNegocioException("Genera primero el borrador SMAE.");
+        }
+        return texto;
+    }
+
+    /** El cliente de IA configurado en Payara, o un error claro si falta. */
+    static ProveedorJson proveedorConfigurado() {
+        com.nutricion.asistente.IaClient cliente = com.nutricion.asistente.IaClient.configurado();
+        if (cliente == null) {
+            throw new ReglaNegocioException("La IA no está configurada. Agrega nutricion.ia.endpoint, nutricion.ia.apiKey "
+                    + "y nutricion.ia.modelo en Payara (consulta el README).");
+        }
+        return cliente;
+    }
+
+    static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens, int segundos) {
+        try {
+            return ia.completar(sistema, usuario, maxTokens, segundos);
+        } catch (IaNoDisponibleException e) {
+            throw new ReglaNegocioException("La IA no respondió. Inténtalo de nuevo en un momento.");
+        }
+    }
+
     private static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens) {
         try {
             return ia.completar(sistema, usuario, maxTokens, SEGUNDOS);
@@ -230,7 +285,8 @@ final class PlatillosIa {
         }
     }
 
-    private static JsonObject objeto(String contenido) {
+    /** Extrae el objeto JSON entre la primera '{' y la última '}' (el modelo a veces añade texto alrededor). */
+    static JsonObject objeto(String contenido) {
         if (contenido == null) {
             throw new ReglaNegocioException("La IA no devolvió una respuesta.");
         }

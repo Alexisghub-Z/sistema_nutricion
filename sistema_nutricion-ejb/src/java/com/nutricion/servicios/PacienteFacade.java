@@ -25,6 +25,9 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
     @EJB
     private RecordatorioFacade recordatorioFacade;
 
+    @EJB
+    private PagoFacade pagoFacade;
+
     public PacienteFacade() {
         super(Paciente.class);
     }
@@ -169,6 +172,7 @@ public class PacienteFacade extends AbstractFacade<Paciente> {
         // Las conversaciones de WhatsApp se conservan para el consultorio, pero sin apuntar al paciente borrado.
         em.createQuery("UPDATE ConversacionWhatsapp c SET c.paciente = NULL WHERE c.paciente = :paciente")
                 .setParameter("paciente", p).executeUpdate();
+        pagoFacade.eliminarDelPaciente(p);
         em.remove(p);
     }
 

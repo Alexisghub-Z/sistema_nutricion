@@ -1,0 +1,136 @@
+package com.nutricion.servicios;
+
+import com.nutricion.entidades.Consulta;
+import com.nutricion.entidades.Consultorio;
+import com.nutricion.entidades.EstadoPago;
+import com.nutricion.entidades.Pago;
+import com.nutricion.entidades.Paciente;
+import com.nutricion.util.ReglaNegocioException;
+import java.math.BigDecimal;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+import javax.persistence.TypedQuery;
+
+/**
+ * Registro de cobros liquidados por consultorio (HU-38, HU-39).
+ * Hay a lo sumo un pago por consulta; se sincroniza cada vez que la consulta cambia su cobro.
+ */
+@Stateless
+public class PagoFacade extends AbstractFacade<Pago> {
+
+    @PersistenceContext(unitName = "NutricionPU")
+    private EntityManager em;
+
+    public PagoFacade() {
+        super(Pago.class);
+    }
+
+    @Override
+    protected EntityManager getEntityManager() {
+        return em;
+    }
+
+    /** Indica si la consulta representa un cobro liquidado. */
+    static boolean esCobroLiquidado(Consulta consulta) {
+        return consulta.getEstadoPago() == EstadoPago.PAGADO && consulta.getMontoConsulta() != null
+                && consulta.getMontoConsulta().signum() > 0;
+    }
+
+    /**
+     * Crea, actualiza o retira el pago de la consulta según su estado de cobro.
+     * La fecha del pago es la de liquidación; los cobros históricos sin ella usan la fecha de la consulta.
+     */
+    public void sincronizar(Consulta consulta) {
+        if (consulta == null || consulta.getId() == null) {
+            return;
+        }
+        Pago pago = deConsulta(consulta);
+        if (!esCobroLiquidado(consulta)) {
+            if (pago != null) {
+                em.remove(pago);
+            }
+            return;
+        }
+        if (pago == null) {
+            pago = new Pago();
+            pago.setConsulta(consulta);
+        }
+        pago.setPaciente(consulta.getPaciente());
+        pago.setConsultorio(consulta.getPaciente().getConsultorio());
+        pago.setMonto(consulta.getMontoConsulta());
+        pago.setMetodo(consulta.getMetodoPago());
+        pago.setEstado(EstadoPago.PAGADO);
+        pago.setFecha(consulta.getFechaPago() != null ? consulta.getFechaPago() : consulta.getFecha());
+        if (pago.getId() == null) {
+            em.persist(pago);
+        }
+    }
+
+    private Pago deConsulta(Consulta consulta) {
+        return em.createQuery("SELECT p FROM Pago p WHERE p.consulta = :consulta", Pago.class)
+                .setParameter("consulta", consulta).getResultStream().findFirst().orElse(null);
+    }
+
+    /** Ingresos del consultorio: suma de pagos liquidados dentro del intervalo [desde, hasta). */
+    public BigDecimal ingresosEntre(Consultorio consultorio, Date desde, Date hasta) {
+        BigDecimal total = em.createQuery("SELECT SUM(p.monto) FROM Pago p WHERE p.consultorio = :consultorio "
+                + "AND p.estado = :pagado AND p.fecha >= :desde AND p.fecha < :hasta", BigDecimal.class)
+                .setParameter("consultorio", consultorio).setParameter("pagado", EstadoPago.PAGADO)
+                .setParameter("desde", desde).setParameter("hasta", hasta).getSingleResult();
+        return total == null ? BigDecimal.ZERO : total;
+    }
+
+    /** Pagos registrados del consultorio, filtrados por paciente y por fecha de liquidación, más recientes primero. */
+    public List<PagoRegistrado> registrados(Consultorio consultorio, String paciente, Date desde, Date hasta, int maximo) {
+        Date inicio = desde == null ? null : Fechas.inicioDelDia(desde);
+        Date fin = hasta == null ? null : Fechas.inicioDelDia(hasta);
+        if (inicio != null && fin != null && inicio.after(fin)) {
+            throw new ReglaNegocioException("La fecha inicial debe ser anterior o igual a la final.");
+        }
+        String nombre = paciente == null ? "" : paciente.trim().toLowerCase(Locale.ROOT);
+        String jpql = "SELECT NEW com.nutricion.servicios.PagoRegistrado(p.id, p.paciente.nombre, p.consulta.fecha, "
+                + "p.fecha, p.monto, p.metodo) FROM Pago p WHERE p.consultorio = :consultorio";
+        if (!nombre.isEmpty()) jpql += " AND LOCATE(:nombre, LOWER(p.paciente.nombre)) > 0";
+        if (inicio != null) jpql += " AND p.fecha >= :desde";
+        if (fin != null) jpql += " AND p.fecha < :hasta";
+        TypedQuery<PagoRegistrado> consulta = em.createQuery(jpql + " ORDER BY p.fecha DESC, p.id DESC",
+                PagoRegistrado.class).setParameter("consultorio", consultorio).setMaxResults(maximo);
+        if (!nombre.isEmpty()) consulta.setParameter("nombre", nombre);
+        if (inicio != null) consulta.setParameter("desde", inicio);
+        if (fin != null) consulta.setParameter("hasta", Fechas.sumarDias(fin, 1));
+        return consulta.getResultList();
+    }
+
+    /** Retira los pagos de un paciente antes de eliminar su expediente. */
+    public void eliminarDelPaciente(Paciente paciente) {
+        em.createQuery("DELETE FROM Pago p WHERE p.paciente = :paciente")
+                .setParameter("paciente", paciente).executeUpdate();
+    }
+
+    /**
+     * Convierte en pendientes los cobros que quedaron con el estado «Parcial», que ya no existe.
+     * @return número de consultas actualizadas
+     */
+    public int retirarEstadoParcial() {
+        return em.createNativeQuery("UPDATE consultas SET estado_pago = 'PENDIENTE' WHERE estado_pago = 'PARCIAL'")
+                .executeUpdate();
+    }
+
+    /**
+     * Registra un pago por cada consulta cobrada que todavía no lo tenga (datos anteriores a la tabla de pagos).
+     * @return número de pagos creados
+     */
+    public int completarHistoricos() {
+        List<Consulta> sinPago = em.createQuery("SELECT c FROM Consulta c WHERE c.estadoPago = :pagado "
+                + "AND c.montoConsulta > 0 AND NOT EXISTS (SELECT p FROM Pago p WHERE p.consulta = c)", Consulta.class)
+                .setParameter("pagado", EstadoPago.PAGADO).getResultList();
+        for (Consulta consulta : sinPago) {
+            sincronizar(consulta);
+        }
+        return sinPago.size();
+    }
+}

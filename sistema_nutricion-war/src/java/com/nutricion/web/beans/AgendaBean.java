@@ -197,23 +197,6 @@ public class AgendaBean implements Serializable {
         }
     }
 
-    public String getBadgeEstado(EstadoCita estado) {
-        if (estado == null) return "badge badge-neutro";
-        switch (estado) {
-            case CONFIRMADA:
-            case COMPLETADA:
-                return "badge badge-exito";
-            case PENDIENTE:
-            case APARTADA:
-                return "badge badge-alerta";
-            case CANCELADA:
-            case NO_ASISTIO:
-                return "badge badge-peligro";
-            default:
-                return "badge badge-neutro";
-        }
-    }
-
     private String estiloEvento(EstadoCita estado) {
         if (estado == null) return "cita-pendiente";
         switch (estado) {
@@ -233,6 +216,74 @@ public class AgendaBean implements Serializable {
     public List<Cita> getCitasDelDia() { return citasDelDia; }
     public List<Paciente> getPacientes() { return pacientes; }
     public Cita getCitaActual() { return citaActual; }
+
+    /* La cita se captura con fecha y hora por separado; ambas se combinan en citaActual.fechaHora. */
+
+    public Date getFechaCita() { return citaActual == null ? null : citaActual.getFechaHora(); }
+
+    /** Cambia solo el día de la cita y conserva la hora elegida (09:00 si aún no hay). */
+    public void setFechaCita(Date fecha) {
+        if (citaActual == null) {
+            return;
+        }
+        if (fecha == null) {
+            citaActual.setFechaHora(null);
+            return;
+        }
+        Calendar hora = Calendar.getInstance();
+        if (citaActual.getFechaHora() != null) {
+            hora.setTime(citaActual.getFechaHora());
+        } else {
+            hora.set(Calendar.HOUR_OF_DAY, 9);
+            hora.set(Calendar.MINUTE, 0);
+        }
+        Calendar dia = Calendar.getInstance();
+        dia.setTime(fecha);
+        dia.set(Calendar.HOUR_OF_DAY, hora.get(Calendar.HOUR_OF_DAY));
+        dia.set(Calendar.MINUTE, hora.get(Calendar.MINUTE));
+        dia.set(Calendar.SECOND, 0);
+        dia.set(Calendar.MILLISECOND, 0);
+        citaActual.setFechaHora(dia.getTime());
+    }
+
+    public String getHoraCita() {
+        if (citaActual == null || citaActual.getFechaHora() == null) {
+            return null;
+        }
+        Calendar c = Calendar.getInstance();
+        c.setTime(citaActual.getFechaHora());
+        return String.format("%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }
+
+    /** Cambia solo la hora de la cita (HH:mm) y conserva el día elegido. */
+    public void setHoraCita(String hora) {
+        if (citaActual == null || hora == null || !hora.matches("\\d{2}:\\d{2}")) {
+            return;
+        }
+        Calendar c = Calendar.getInstance();
+        if (citaActual.getFechaHora() != null) {
+            c.setTime(citaActual.getFechaHora());
+        }
+        c.set(Calendar.HOUR_OF_DAY, Integer.parseInt(hora.substring(0, 2)));
+        c.set(Calendar.MINUTE, Integer.parseInt(hora.substring(3, 5)));
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        citaActual.setFechaHora(c.getTime());
+    }
+
+    /** Horas que se ofrecen al agendar: de 06:00 a 21:45 cada 15 minutos, más la hora actual de la cita si no coincide. */
+    public List<String> getHorasCita() {
+        List<String> horas = new ArrayList<>();
+        for (int minuto = 6 * 60; minuto < 22 * 60; minuto += 15) {
+            horas.add(String.format("%02d:%02d", minuto / 60, minuto % 60));
+        }
+        String actual = getHoraCita();
+        if (actual != null && !horas.contains(actual)) {
+            horas.add(actual);
+            java.util.Collections.sort(horas);
+        }
+        return horas;
+    }
     public void setCitaActual(Cita citaActual) { this.citaActual = citaActual; }
     public Long getPacienteIdSeleccionado() { return pacienteIdSeleccionado; }
     public void setPacienteIdSeleccionado(Long pacienteIdSeleccionado) { this.pacienteIdSeleccionado = pacienteIdSeleccionado; }

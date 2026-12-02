@@ -12,9 +12,14 @@ import javax.json.JsonObject;
 import javax.json.JsonReader;
 import javax.json.JsonValue;
 
-/** Extrae los mensajes de texto del cuerpo que envía WhatsApp Cloud API al webhook. */
+/**
+ * Extrae los mensajes de texto del cuerpo que envía WhatsApp Cloud API al webhook.
+ * El JSON de Meta es anidado: object > entry[] > changes[] > value > messages[]. Aquí se recorre y se
+ * descarta todo lo que no sea un mensaje de texto bien formado. Es entrada NO confiable: se valida cada campo.
+ */
 public final class ParserWebhook {
 
+    /** Tope de caracteres que aceptamos de un mensaje (evita textos enormes hacia la IA). */
     public static final int LONGITUD_MAXIMA_TEXTO = 1000;
 
     private ParserWebhook() {
@@ -28,6 +33,7 @@ public final class ParserWebhook {
         List<MensajeEntrante> mensajes = new ArrayList<>();
         try (JsonReader lector = Json.createReader(new StringReader(cuerpo))) {
             JsonObject raiz = lector.readObject();
+            // Descartar cuerpos que no vienen de WhatsApp Business.
             if (!"whatsapp_business_account".equals(raiz.getString("object", ""))) {
                 return mensajes;
             }
@@ -38,9 +44,11 @@ public final class ParserWebhook {
                         continue;
                     }
                     JsonObject metadatos = valor.getJsonObject("metadata");
+                    // Id del número de negocio que recibió el mensaje, y mapa teléfono a nombre de perfil.
                     String numeroId = metadatos == null ? "" : metadatos.getString("phone_number_id", "");
                     Map<String, String> nombres = nombres(valor.getJsonArray("contacts"));
                     for (JsonObject m : objetos(valor.getJsonArray("messages"))) {
+                        // Imágenes, audios, reacciones y estados de entrega se ignoran.
                         if (!"text".equals(m.getString("type", ""))) {
                             continue;
                         }
@@ -48,6 +56,7 @@ public final class ParserWebhook {
                         String cuerpoTexto = texto == null ? "" : texto.getString("body", "").trim();
                         String desde = m.getString("from", "");
                         String id = m.getString("id", "");
+                        // Descartar mensajes vacíos, sin id (no se podrían deduplicar) o con teléfono que no sea de 7 a 15 dígitos.
                         if (cuerpoTexto.isEmpty() || !desde.matches("[0-9]{7,15}") || id.isEmpty()) {
                             continue;
                         }
@@ -59,11 +68,13 @@ public final class ParserWebhook {
                 }
             }
         } catch (JsonException | ClassCastException | IllegalStateException e) {
+            // JSON ilegible: no se rompe el webhook, simplemente no hay mensajes que procesar.
             return new ArrayList<>();
         }
         return mensajes;
     }
 
+    /** Teléfono a nombre del perfil de WhatsApp (recortado), para mostrarlo en la bandeja. */
     private static Map<String, String> nombres(JsonArray contactos) {
         Map<String, String> nombres = new HashMap<>();
         for (JsonObject c : objetos(contactos)) {
@@ -77,6 +88,7 @@ public final class ParserWebhook {
         return nombres;
     }
 
+    /** Convierte un arreglo JSON en lista de objetos, tolerando null y elementos que no sean objetos. */
     private static List<JsonObject> objetos(JsonArray arreglo) {
         List<JsonObject> lista = new ArrayList<>();
         if (arreglo != null) {

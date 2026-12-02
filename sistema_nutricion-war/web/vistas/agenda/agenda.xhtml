@@ -58,10 +58,10 @@
                         </h:link>
                         <h:outputText value="#{c.paciente.nombre}" rendered="#{not loginBean.puedeVerExpedientes}" />
                     </p:column>
-                    <p:column headerText="Motivo">#{c.motivo}</p:column>
-                    <p:column headerText="Modalidad" style="width:110px">#{c.tipo.etiqueta}</p:column>
+                    <p:column headerText="Motivo" styleClass="col-sec">#{c.motivo}</p:column>
+                    <p:column headerText="Modalidad" style="width:110px" styleClass="col-sec">#{c.tipo.etiqueta}</p:column>
                     <p:column headerText="Estado" style="width:120px">
-                        <span class="#{agendaBean.getBadgeEstado(c.estado)}">#{c.estado.etiqueta}</span>
+                        <span class="#{catalogosBean.badgeEstado(c.estado)}">#{c.estado.etiqueta}</span>
                     </p:column>
                     <p:column headerText="Acciones" style="width:180px">
                         <p:commandButton icon="ui-icon-check" title="Confirmar"
@@ -87,8 +87,36 @@
 
             <!-- Calendario interactivo (HU-17) -->
             <div class="tarjeta">
-                <p:schedule id="calendario" value="#{agendaBean.scheduleModel}" locale="es"
-                            timeZone="America/Mexico_City" view="month" widgetVar="miAgenda" resizable="false">
+                <ul class="leyenda-agenda" aria-label="Colores de la agenda">
+                    <li><i style="background:#fef3c7; border-color:#d97706"></i>Pendiente</li>
+                    <li><i style="background:#def7ec; border-color:#059669"></i>Confirmada</li>
+                    <li><i style="background:#e0f2fe; border-color:#0284c7"></i>Completada</li>
+                    <li><i style="background:#fde8e8; border-color:#dc2626"></i>Cancelada o no asistió</li>
+                    <li><i style="background:#edf0f4; border-color:#64748b"></i>Ocupado en Google Calendar</li>
+                </ul>
+                <p class="texto-ayuda">Pulsa un día para agendar o una cita para editarla. Arrastra una cita para moverla.</p>
+                <script>
+                    // PrimeFaces 5 no expone el formato de títulos y encabezados de la agenda: se completan
+                    // antes de crear el calendario para que se lean en español.
+                    (function () {
+                        if (!window.PrimeFaces || PrimeFaces.agendaEnEspanol) { return; }
+                        PrimeFaces.agendaEnEspanol = true;
+                        var crear = PrimeFaces.cw;
+                        PrimeFaces.cw = function (tipo, nombre, cfg) {
+                            if (tipo === 'Schedule' ? Boolean(cfg) : false) {
+                                cfg.titleFormat = { month: 'MMMM yyyy', week: "d[ MMM][ yyyy]{ '–' d MMM yyyy}", day: 'dddd, d MMM yyyy' };
+                                cfg.columnFormat = { month: 'ddd', week: 'ddd d', day: 'dddd d' };
+                                cfg.weekMode = 'liquid';
+                                if (700 > window.innerWidth) { cfg.aspectRatio = 0.62; }
+                            }
+                            return crear.apply(this, arguments);
+                        };
+                    })();
+                </script>
+                <p:schedule id="calendario" value="#{agendaBean.scheduleModel}" locale="es" styleClass="agenda-nutrivida"
+                            timeZone="America/Mexico_City" view="month" widgetVar="miAgenda" resizable="false"
+                            timeFormat="H:mm" axisFormat="H:mm" allDaySlot="false" minTime="6" maxTime="22"
+                            firstHour="8" slotMinutes="30">
                     <p:ajax event="dateSelect" listener="#{agendaBean.onDateSelect}"
                             update=":frmDialogoCita fechaAgenda tablaDia" oncomplete="PF('dlgCita').show()" />
                     <p:ajax event="eventSelect" listener="#{agendaBean.onEventSelect}"
@@ -96,6 +124,16 @@
                     <p:ajax event="eventMove" listener="#{agendaBean.onEventMove}"
                             update="fechaAgenda tablaDia :growl" oncomplete="PF('miAgenda').update()" />
                 </p:schedule>
+                <script>
+                    // En pantallas angostas el mes no se lee: la agenda abre en la vista del día.
+                    $(function () {
+                        try {
+                            if (window.matchMedia('(max-width: 700px)').matches) {
+                                $(PrimeFaces.escapeClientId('frmAgenda:calendario_container')).fullCalendar('changeView', 'agendaDay');
+                            }
+                        } catch (e) { /* La vista mensual sigue disponible. */ }
+                    });
+                </script>
             </div>
         </h:form>
 
@@ -112,10 +150,18 @@
                         </p:selectOneMenu>
                     </div>
                     <div class="campo">
-                        <p:outputLabel for="fechaCita" value="Fecha y hora" />
-                        <p:calendar id="fechaCita" value="#{agendaBean.citaActual.fechaHora}" pattern="dd/MM/yyyy HH:mm"
-                                    locale="es" showOn="button" required="true"
-                                    requiredMessage="Indica la fecha y hora." stepMinute="15" />
+                        <p:outputLabel for="fechaCita" value="Fecha" />
+                        <p:calendar id="fechaCita" value="#{agendaBean.fechaCita}" pattern="dd/MM/yyyy"
+                                    locale="es" showOn="both" required="true" placeholder="dd/mm/aaaa"
+                                    requiredMessage="Indica la fecha de la cita." />
+                    </div>
+                    <div class="campo">
+                        <p:outputLabel for="horaCita" value="Hora" />
+                        <p:selectOneMenu id="horaCita" value="#{agendaBean.horaCita}" required="true"
+                                         requiredMessage="Elige la hora de la cita." scrollHeight="240">
+                            <f:selectItem itemLabel="Elige una hora" itemValue="#{null}" noSelectionOption="true" />
+                            <f:selectItems value="#{agendaBean.horasCita}" var="hc" itemLabel="#{hc}" itemValue="#{hc}" />
+                        </p:selectOneMenu>
                     </div>
                     <div class="campo">
                         <p:outputLabel for="durCita" value="Duración (min)" />

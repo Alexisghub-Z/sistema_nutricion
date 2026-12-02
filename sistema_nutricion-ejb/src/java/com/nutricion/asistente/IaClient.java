@@ -22,6 +22,13 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
 /**
+ * ÚNICO punto de salida hacia la IA. Lo usan el asistente, los platillos y la dieta.
+ *
+ * Por qué "compatible con OpenAI": el endpoint, la clave y el modelo se configuran (nutricion.ia.*), así
+ * que se puede cambiar de proveedor sin tocar código. Usamos gpt-4o-mini para gastar pocos tokens.
+ * Seguridad: la API key llega por propiedad de JVM (nunca en el repositorio ni en logs) y no se siguen redirecciones.
+ * Regla de oro: lo que devuelve el modelo es TEXTO NO CONFIABLE; cada llamador lo valida antes de usarlo.
+ *
  * Cliente de un endpoint de chat compatible con OpenAI ({@code /v1/chat/completions}).
  * Se le pide una respuesta en JSON con respuesta, derivar, motivo y confianza.
  */
@@ -40,7 +47,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
         this.modelo = modelo;
     }
 
-    /** Cliente con la configuración del dominio, o null si falta algo. */
+    /** Cliente con la configuración del dominio, o null si falta algo (así el resto del código sabe que no hay IA). */
     public static IaClient configurado() {
         return ConfiguracionAsistente.iaConfigurada()
                 ? new IaClient(ConfiguracionAsistente.endpointIa(), ConfiguracionAsistente.ia("apiKey"),
@@ -49,6 +56,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
     }
 
     @Override
+    /** Modo conversación (asistente): temperatura baja (0.3) para respuestas estables y poco creativas. */
     public RespuestaIa consultar(String sistema, List<TurnoConversacion> historial) throws IaNoDisponibleException {
         JsonArrayBuilder mensajes = Json.createArrayBuilder()
                 .add(Json.createObjectBuilder().add("role", "system").add("content", sistema));
@@ -64,6 +72,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
     }
 
     @Override
+    /** Modo tarea puntual (platillos, dieta, ajustes): devuelve el JSON crudo; quien llama lo interpreta y valida. */
     public String completar(String sistema, String usuario, int maxTokens, int segundosLectura)
             throws IaNoDisponibleException {
         JsonArrayBuilder mensajes = Json.createArrayBuilder()
@@ -79,6 +88,7 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
                 .add("model", modelo)
                 .add("temperature", temperatura)
                 .add("max_tokens", maxTokens)
+                // Obliga al modelo a contestar un objeto JSON; aun así se valida, porque puede fallar.
                 .add("response_format", Json.createObjectBuilder().add("type", "json_object"))
                 .add("messages", mensajes)
                 .build();
@@ -120,6 +130,8 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
         if (contenido == null) {
             return null;
         }
+        // A veces el modelo envuelve el JSON con texto o ```; nos quedamos con lo que está entre la
+        // primera '{' y la última '}'.
         int ini = contenido.indexOf('{');
         int fin = contenido.lastIndexOf('}');
         if (ini < 0 || fin <= ini) {
@@ -139,9 +151,11 @@ public final class IaClient implements ProveedorIa, ProveedorJson {
             if (c != null && c.getValueType() == JsonValue.ValueType.NUMBER) {
                 confianza = ((JsonNumber) c).doubleValue();
             }
+            // Sin texto y sin pedir derivar no hay nada que decirle al paciente: formato inválido.
             if (respuesta.isEmpty() && !derivar) {
                 return null;
             }
+            // WhatsApp no es para ensayos: se recorta la respuesta.
             if (respuesta.length() > RESPUESTA_MAXIMA) {
                 respuesta = respuesta.substring(0, RESPUESTA_MAXIMA);
             }

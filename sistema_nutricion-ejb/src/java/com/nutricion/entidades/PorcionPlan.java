@@ -30,6 +30,9 @@ public class PorcionPlan implements Serializable {
     @Column(nullable = false, length = 50)
     private String medida;
 
+    /** Prefijo del código de una porción que eligió la IA en lugar del catálogo fijo; lo sigue el grupo SMAE. */
+    public static final String PREFIJO_LIBRE = "LIBRE_";
+
     protected PorcionPlan() { }
 
     public PorcionPlan(TiempoComida tiempo, String codigoAlimento, String alimento, String grupo,
@@ -41,6 +44,9 @@ public class PorcionPlan implements Serializable {
         this.mediosEquivalentes = mediosEquivalentes;
         this.medida = medida;
     }
+
+    /** ¿La eligió la IA (alimento y medida libres) y no el catálogo de 16 alimentos? */
+    public boolean isLibre() { return codigoAlimento != null && codigoAlimento.startsWith(PREFIJO_LIBRE); }
 
     public TiempoComida getTiempo() { return tiempo; }
     public String getCodigoAlimento() { return codigoAlimento; }

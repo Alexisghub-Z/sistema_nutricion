@@ -10,12 +10,15 @@
     <ui:define name="titulo">Agendar cita · NutriVida</ui:define>
 
     <ui:define name="content">
-        <div class="encabezado-pagina">
+        <div class="encabezado-reserva">
             <div>
-                <p class="etiqueta" style="margin-bottom:4px;">Reservación en línea</p>
-                <h1 style="margin:0;">Agenda tu consulta nutricional</h1>
+                <h1>Agenda tu consulta nutricional</h1>
+                <p>Elige el día y la hora, deja tus datos y listo. No necesitas crear una cuenta.</p>
             </div>
-            <h:link outcome="/portal" value="Ya tengo código de acceso" styleClass="boton boton-secundario" />
+            <div class="enlaces-secundarios">
+                <h:link outcome="/mi-cita" value="Ya tengo una cita" styleClass="boton boton-secundario" />
+                <h:link outcome="/portal" value="Portal del paciente" styleClass="boton boton-secundario" />
+            </div>
         </div>
 
         <h:form id="frmReserva">
@@ -25,7 +28,7 @@
             <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada != null}" layout="block" styleClass="tarjeta confirmacion-cita">
                 <span class="badge badge-alerta">Pendiente de confirmar</span>
                 <h2 style="margin-top:10px;">Tu horario quedó reservado</h2>
-                <p>Guarda el código de la cita para consultarla o cancelarla. Tu nutriólogo te dará el acceso al portal.</p>
+                <p>Guarda este código: con él puedes consultar o cancelar tu cita en <strong>Mi cita</strong>, en el menú superior. Tu nutriólogo te dará el acceso al portal.</p>
                 <h:outputText id="estadoEnvioConfirmacion" value="#{reservaPublicaBean.mensajeConfirmacion}"
                               styleClass="texto-ayuda" />
                 <div class="comparativo-grid cita-resumen">
@@ -54,6 +57,9 @@
                     </div>
                 </div>
                 <div class="acciones">
+                    <h:link outcome="/mi-cita" value="Ver mi cita" styleClass="boton boton-primario">
+                        <f:param name="codigo" value="#{reservaPublicaBean.citaConfirmada.codigo}" />
+                    </h:link>
                     <p:commandButton value="Agendar otra cita" action="#{reservaPublicaBean.nuevaReserva}"
                                      process="@this" update="@form" styleClass="btn-secundario" />
                 </div>
@@ -62,13 +68,15 @@
             <!-- Formulario de disponibilidad y reserva -->
             <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada == null}" layout="block" styleClass="rejilla">
                 <div class="tarjeta">
-                    <h2>1. Elige consultorio, fecha y horario</h2>
+                    <h2>#{reservaPublicaBean.consultorios.size() gt 1 ? '1. Elige consultorio, fecha y hora' : '1. Elige fecha y hora'}</h2>
+                    <h:panelGroup rendered="#{reservaPublicaBean.consultorios.size() le 1 and not empty reservaPublicaBean.nombreConsultorio}"
+                                  styleClass="texto-ayuda" layout="block">#{reservaPublicaBean.nombreConsultorio}</h:panelGroup>
                     <h:panelGroup rendered="#{reservaPublicaBean.consultorios.size() gt 1 or reservaPublicaBean.consultorioId == null}" layout="block" styleClass="campo">
                         <p:outputLabel for="selConsultorio" value="Consultorio" />
                         <p:selectOneMenu id="selConsultorio" value="#{reservaPublicaBean.consultorioId}">
                             <f:selectItem itemLabel="Selecciona un consultorio" itemValue="#{null}" noSelectionOption="true" />
                             <f:selectItems value="#{reservaPublicaBean.consultorios}" var="con" itemLabel="#{con.nombre}" itemValue="#{con.id}" />
-                            <p:ajax listener="#{reservaPublicaBean.cargarHorarios}" update="pnlSlots" />
+                            <p:ajax listener="#{reservaPublicaBean.cargarHorarios}" update="pnlSlots resumenSeleccion" />
                         </p:selectOneMenu>
                     </h:panelGroup>
 
@@ -76,20 +84,23 @@
                         <p:outputLabel for="calFecha" value="Fecha de consulta" />
                         <p:calendar id="calFecha" value="#{reservaPublicaBean.fecha}" mode="inline"
                                     mindate="#{reservaPublicaBean.fechaMinima}" locale="es">
-                            <p:ajax event="dateSelect" listener="#{reservaPublicaBean.cargarHorarios}" update="pnlSlots" />
+                            <p:ajax event="dateSelect" listener="#{reservaPublicaBean.cargarHorarios}" update="pnlSlots resumenSeleccion" />
                         </p:calendar>
                     </div>
 
                     <h:panelGroup id="pnlSlots" layout="block" style="margin-top:16px;">
-                        <p class="subtitulo-seccion">Horarios disponibles</p>
-                        <h:panelGroup rendered="#{empty reservaPublicaBean.slots}">
-                            <p class="texto-ayuda">No hay horarios disponibles para esta fecha. Prueba otro día.</p>
+                        <p class="horarios-titulo">Horarios libres el #{reservaPublicaBean.fechaLegible}</p>
+                        <h:panelGroup rendered="#{reservaPublicaBean.consultorioId == null}">
+                            <p class="texto-ayuda">Elige un consultorio para ver sus horarios libres.</p>
+                        </h:panelGroup>
+                        <h:panelGroup rendered="#{reservaPublicaBean.consultorioId != null and empty reservaPublicaBean.slots}">
+                            <p class="texto-ayuda">No quedan horarios libres este día. Elige otra fecha en el calendario.</p>
                         </h:panelGroup>
                         <div class="slots-grid">
                             <ui:repeat value="#{reservaPublicaBean.slots}" var="sl">
                                 <p:commandButton value="#{reservaPublicaBean.horaSlot(sl)}"
                                                  action="#{reservaPublicaBean.seleccionarSlot(sl)}"
-                                                 process="@this" update=":frmReserva:pnlSlots"
+                                                 process="@this" update=":frmReserva:pnlSlots :frmReserva:resumenSeleccion"
                                                  styleClass="slot-btn #{reservaPublicaBean.slotSeleccionadoMs eq sl.time ? 'slot-activo' : ''}" />
                             </ui:repeat>
                         </div>
@@ -144,31 +155,16 @@
                                                  itemLabel="Recibir confirmación por WhatsApp" />
                         <p class="texto-ayuda">Para usar WhatsApp, escribe el teléfono con + y código de país.</p>
                     </h:panelGroup>
+                    <h:panelGroup id="resumenSeleccion" layout="block" role="status"
+                                  styleClass="resumen-reserva #{empty reservaPublicaBean.resumenSeleccion ? 'pendiente' : ''}">
+                        <h:outputText rendered="#{empty reservaPublicaBean.resumenSeleccion}"
+                                      value="Elige un horario en el paso 1 para completar tu reservación." />
+                        <h:outputText rendered="#{not empty reservaPublicaBean.resumenSeleccion}"
+                                      value="Tu cita: #{reservaPublicaBean.resumenSeleccion}" />
+                    </h:panelGroup>
                     <p:commandButton value="Confirmar reservación" action="#{reservaPublicaBean.reservar}"
                                      update="@form :growl" icon="ui-icon-check" styleClass="btn-primario btn-bloque" />
                 </div>
-            </h:panelGroup>
-        </h:form>
-
-        <!-- Consulta o cancelación rápida por código de cita -->
-        <h:form id="frmConsultarCita" styleClass="tarjeta">
-            <h2>¿Ya tienes un código de cita?</h2>
-            <p class="texto-ayuda">Consulta el estado de tu cita o cancélala si no podrás asistir.</p>
-            <div class="filtro-fechas">
-                <p:inputText value="#{reservaPublicaBean.codigoBusqueda}" placeholder="Ej. AB3K9P2M" maxlength="12" />
-                <p:commandButton value="Buscar cita" action="#{reservaPublicaBean.consultarPorCodigo}"
-                                 update="@form :growl" icon="ui-icon-search" styleClass="btn-secundario" />
-            </div>
-            <h:panelGroup rendered="#{reservaPublicaBean.citaEncontrada != null}" layout="block" style="margin-top:14px;">
-                <p>
-                    <h:outputText value="#{reservaPublicaBean.citaEncontrada.fechaHora}">
-                        <f:convertDateTime pattern="dd/MM/yyyy HH:mm" locale="es_MX" />
-                    </h:outputText>
-                    · <span class="badge badge-neutro">#{reservaPublicaBean.citaEncontrada.estado.etiqueta}</span>
-                </p>
-                <p:commandButton value="Cancelar esta cita" action="#{reservaPublicaBean.cancelarPorCodigo}"
-                                 rendered="#{reservaPublicaBean.citaEncontrada.estado.name() eq 'PENDIENTE' or reservaPublicaBean.citaEncontrada.estado.name() eq 'CONFIRMADA' or reservaPublicaBean.citaEncontrada.estado.name() eq 'APARTADA'}"
-                                 update="@form :frmReserva :growl" icon="ui-icon-close" styleClass="btn-peligro" />
             </h:panelGroup>
         </h:form>
     </ui:define>

@@ -17,6 +17,7 @@ import com.nutricion.servicios.ArchivoFacade;
 import com.nutricion.servicios.ConsultaFacade;
 import com.nutricion.servicios.PacienteFacade;
 import com.nutricion.servicios.AjustesPlan;
+import com.nutricion.servicios.DietaIaService;
 import com.nutricion.servicios.PlanAlimenticioFacade;
 import com.nutricion.servicios.PlatillosService;
 import com.nutricion.servicios.PlanTratamientoFacade;
@@ -38,12 +39,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.ejb.EJB;
+import javax.faces.component.UIComponent;
 import javax.faces.context.FacesContext;
+import javax.faces.event.ComponentSystemEvent;
 import javax.faces.view.ViewScoped;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.Part;
+import org.primefaces.component.tabview.Tab;
+import org.primefaces.component.tabview.TabView;
 import org.primefaces.model.chart.AxisType;
 import org.primefaces.model.chart.CategoryAxis;
 import org.primefaces.model.chart.LineChartModel;
@@ -63,6 +68,9 @@ public class ExpedienteBean implements Serializable {
     private ConsultaFacade consultaFacade;
 
     @EJB
+    private com.nutricion.servicios.CitaFacade citaFacade;
+
+    @EJB
     private AlergiaFacade alergiaFacade;
 
     @EJB
@@ -75,6 +83,9 @@ public class ExpedienteBean implements Serializable {
     private PlatillosService platillosService;
 
     @EJB
+    private DietaIaService dietaIaService;
+
+    @EJB
     private ArchivoFacade archivoFacade;
 
     @Inject
@@ -83,6 +94,8 @@ public class ExpedienteBean implements Serializable {
     private Long pacienteId;
     private Paciente paciente;
     private List<Consulta> historial = new ArrayList<>();
+    /** Próxima cita pendiente o confirmada del paciente, para la cabecera del expediente. */
+    private com.nutricion.entidades.Cita proximaCita;
     private List<Alergia> catalogoAlergias = new ArrayList<>();
     private List<Long> alergiasSeleccionadas = new ArrayList<>();
     private Consulta consultaActual = new Consulta();
@@ -172,6 +185,7 @@ public class ExpedienteBean implements Serializable {
         if (paciente != null && (paciente.getCodigoAcceso() == null || paciente.getCodigoAcceso().trim().isEmpty())) {
             paciente.setCodigoAcceso(pacienteFacade.asegurarCodigoAcceso(paciente.getId()));
         }
+        proximaCita = paciente == null ? null : citaFacade.siguienteDePaciente(paciente);
     }
 
     public String actualizarDatos() {
@@ -241,6 +255,7 @@ public class ExpedienteBean implements Serializable {
         m.setAnimate(true);
         m.setShowPointLabels(true);
         m.setSeriesColors(colorHex.replace("#", ""));
+        m.setExtender("graficaNutriVida");
         CategoryAxis xAxis = new CategoryAxis("Fecha");
         xAxis.setTickAngle(-25);
         m.getAxes().put(AxisType.X, xAxis);
@@ -341,6 +356,27 @@ public class ExpedienteBean implements Serializable {
         instruccionAjuste = null;
     }
 
+    /** La IA elige los alimentos y las medidas de la dieta; Java calcula los equivalentes y valida el resultado. */
+    public void generarDietaIa() {
+        // Empieza de cero: se descarta cualquier borrador y ajuste previo para no mezclar dietas.
+        descartarBorradorAlimenticio();
+        try {
+            borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
+            avisarSegunCuadre();
+        } catch (Exception e) {
+            Mensajes.error(e);
+        }
+    }
+
+    /** Mensaje verde si la dieta cuadra; rojo si no (y entonces el botón Aprobar queda deshabilitado en la vista). */
+    private void avisarSegunCuadre() {
+        if (borradorAlimenticio.isCuadra()) {
+            Mensajes.info("Dieta generada con IA. Revisa los alimentos y las porciones antes de aprobar.");
+        } else {
+            Mensajes.error("La IA no logró cuadrar los equivalentes. Revisa el aviso del borrador: no se podrá aprobar hasta que cuadren.");
+        }
+    }
+
     /** La IA propone un platillo por tiempo de comida con las porciones que Java ya calculó. */
     public void proponerPlatillosIa() {
         try {
@@ -355,6 +391,16 @@ public class ExpedienteBean implements Serializable {
     /** Ajuste en lenguaje natural sobre el mismo borrador; la meta calórica se conserva. */
     public void aplicarAjusteIa() {
         try {
+            // Dos caminos según el tipo de borrador: si la dieta la eligió la IA se regenera completa con el
+            // ajuste; si es el borrador SMAE básico (con o sin platillos) solo se ajustan los platillos.
+            if (borradorAlimenticio != null && borradorAlimenticio.isGeneradaConIa()) {
+                borradorAlimenticio = dietaIaService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
+                        borradorAlimenticio, ajustesPlan);
+                instruccionAjuste = null;
+                revisionAlimenticiaConfirmada = false;
+                avisarSegunCuadre();
+                return;
+            }
             borradorAlimenticio = platillosService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
                     borradorAlimenticio, ajustesPlan);
             instruccionAjuste = null;
@@ -365,6 +411,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /** La vista lo usa para habilitar o no los botones de IA. */
     public boolean isIaConfigurada() {
         return platillosService.iaConfigurada();
     }
@@ -627,11 +674,37 @@ public class ExpedienteBean implements Serializable {
     public Paciente getPaciente() { return paciente; }
     public List<Consulta> getHistorial() { return historial; }
     public Consulta getUltimaConsulta() { return historial.isEmpty() ? null : historial.get(0); }
+    public com.nutricion.entidades.Cita getProximaCita() { return proximaCita; }
     public List<Alergia> getCatalogoAlergias() { return catalogoAlergias; }
     public List<Long> getAlergiasSeleccionadas() { return alergiasSeleccionadas; }
     public void setAlergiasSeleccionadas(List<Long> alergiasSeleccionadas) { this.alergiasSeleccionadas = alergiasSeleccionadas; }
     public Consulta getConsultaActual() { return consultaActual; }
     public void setConsultaActual(Consulta consultaActual) { this.consultaActual = consultaActual; }
+    /**
+     * Antes de validar un formulario del expediente, recuerda la pestaña que lo contiene. Así, si la
+     * validación falla o la acción muestra un aviso, la vista se vuelve a dibujar en esa pestaña con sus
+     * mensajes en lugar de regresar a Historial. Las acciones que cambian de pestaña lo hacen después.
+     */
+    public void recordarPestana(ComponentSystemEvent evento) {
+        UIComponent actual = evento.getComponent();
+        while (actual != null && !(actual instanceof Tab && actual.getParent() instanceof TabView)) {
+            actual = actual.getParent();
+        }
+        if (actual == null) {
+            return;
+        }
+        int indice = 0;
+        for (UIComponent hijo : actual.getParent().getChildren()) {
+            if (hijo == actual) {
+                tabActivo = indice;
+                return;
+            }
+            if (hijo instanceof Tab && hijo.isRendered()) {
+                indice++;
+            }
+        }
+    }
+
     public int getTabActivo() { return tabActivo; }
     public void setTabActivo(int tabActivo) { this.tabActivo = tabActivo; }
     public Date getEvolucionDesde() { return evolucionDesde; }

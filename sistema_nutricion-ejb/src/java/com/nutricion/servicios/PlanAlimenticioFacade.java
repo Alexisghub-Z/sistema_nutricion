@@ -68,6 +68,10 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         return bloqueadosDe(paciente, excluidosPorAjuste);
     }
 
+    /**
+     * Calcula TODO lo que no puede aparecer en texto para este paciente: alimentos que el catálogo excluye por
+     * sus restricciones, más los que el nutriólogo pidió quitar, más los nombres de sus alergias registradas.
+     */
     private Set<String> bloqueadosDe(Paciente paciente, Set<String> excluidosPorAjuste) {
         Set<Alimento> prohibidos = EnumSet.allOf(Alimento.class);
         prohibidos.removeAll(permitidos(paciente));
@@ -94,6 +98,12 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
     public PlanAlimenticio aprobar(Long pacienteId, Long usuarioId, PlanAlimenticio borrador, boolean revisado) {
         if (borrador == null || !revisado) {
             throw new ReglaNegocioException("Revisa el borrador y confirma la revisión antes de aprobar.");
+        }
+        // Candado de seguridad: una dieta de IA cuyos equivalentes no cuadran NO se puede aprobar, aunque
+        // alguien intente saltarse el botón deshabilitado de la pantalla (la regla vive aquí, en el servidor).
+        if (!borrador.isCuadra()) {
+            throw new ReglaNegocioException("Los alimentos propuestos no cuadran con los equivalentes de cada tiempo. "
+                    + "Pide un ajuste o genera otra dieta antes de aprobar.");
         }
         Usuario usuario = usuarioClinico(usuarioId, LockModeType.PESSIMISTIC_READ);
         Paciente paciente = expediente(pacienteId, usuario, LockModeType.PESSIMISTIC_WRITE);
@@ -133,9 +143,12 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
         if (plan != null) {
             try {
                 GeneradorPlanes.validar(plan, permitidos(paciente));
-                if (plan.isConPlatillos()) {
-                    // Una alergia registrada después de aprobar también aplica al texto de los platillos.
-                    Platillos.validarTextos(plan, plan.getPlatillos(), bloqueadosDe(paciente, new LinkedHashSet<String>()));
+                if (plan.isConPlatillos() || plan.isGeneradaConIa()) {
+                    // Re-validación al ENTREGAR al paciente (portal): una alergia registrada después de aprobar
+                    // también aplica al texto de platillos y alimentos. Si falla, no se muestra el plan. también aplica al texto de platillos y alimentos.
+                    Set<String> bloqueados = bloqueadosDe(paciente, new LinkedHashSet<String>());
+                    Platillos.validarTextos(plan, plan.getPlatillos(), bloqueados);
+                    Platillos.validarTextosPorciones(plan, bloqueados);
                 }
             } catch (ReglaNegocioException restringido) {
                 return null;
@@ -149,9 +162,11 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
             throw new ReglaNegocioException("La meta o los macros guardados cambiaron. Genera otro borrador con el cálculo vigente.");
         }
         GeneradorPlanes.validar(plan, permitidos(paciente));
-        if (plan.isConPlatillos()) {
-            // Las alergias pudieron cambiar desde que se propusieron los platillos.
-            Platillos.validarTextos(plan, plan.getPlatillos(), bloqueadosDe(paciente, new LinkedHashSet<String>()));
+        if (plan.isConPlatillos() || plan.isGeneradaConIa()) {
+            // Las alergias pudieron cambiar desde que la IA propuso los platillos o los alimentos.
+            Set<String> bloqueados = bloqueadosDe(paciente, new LinkedHashSet<String>());
+            Platillos.validarTextos(plan, plan.getPlatillos(), bloqueados);
+            Platillos.validarTextosPorciones(plan, bloqueados);
         }
     }
 

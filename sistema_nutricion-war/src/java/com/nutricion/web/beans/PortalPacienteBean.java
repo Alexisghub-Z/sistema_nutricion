@@ -62,7 +62,11 @@ public class PortalPacienteBean implements Serializable {
         }
         Paciente p = pacienteFacade.porCodigoAcceso(codigoAcceso);
         if (p == null) {
-            Mensajes.error("Código no válido. Verifica con tu nutriólogo.");
+            if (citaFacade.porCodigo(codigoAcceso) != null) {
+                Mensajes.error("Ese es un código de cita. Consúltalo en «Mi cita», en el menú superior.");
+            } else {
+                Mensajes.error("Código no válido. Verifica con tu nutriólogo.");
+            }
             return;
         }
         codigoAcceso = null;
@@ -117,7 +121,9 @@ public class PortalPacienteBean implements Serializable {
     private void construirGraficas() {
         SimpleDateFormat fmt = new SimpleDateFormat("dd/MM/yy", new Locale("es", "MX"));
         graficaPeso = crearModeloBase("Evolución de peso (kg)");
+        graficaPeso.setSeriesColors("2f855a");
         graficaImc = crearModeloBase("Evolución de IMC");
+        graficaImc.setSeriesColors("2b6cb0");
 
         LineChartSeries sPeso = new LineChartSeries();
         sPeso.setLabel("Peso (kg)");
@@ -151,6 +157,7 @@ public class PortalPacienteBean implements Serializable {
         m.setTitle(titulo);
         m.setLegendPosition("ne");
         m.setShowPointLabels(true);
+        m.setExtender("graficaNutriVida");
         m.getAxes().put(AxisType.X, new CategoryAxis("Fecha"));
         return m;
     }

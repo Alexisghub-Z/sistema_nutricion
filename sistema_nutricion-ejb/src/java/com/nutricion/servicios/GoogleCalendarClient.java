@@ -28,7 +28,15 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriBuilder;
 
-/** OAuth de servidor y Calendar v3. La agenda se limita al calendario principal. */
+/**
+ * Cliente HTTP de Google (OAuth 2.0 y Calendar API v3). Solo habla con Google; no toca nuestra base de datos.
+ *
+ * Flujo OAuth (el que estamos integrando): autorizacion() arma la URL a la que se manda al nutriólogo ->
+ * Google lo regresa con un "code" a /api/google/callback -> canjear() cambia ese code por un refresh token ->
+ * refrescar() obtiene access tokens de corta vida cada vez que se sincroniza.
+ * Alcance mínimo: calendar.events.owned (solo eventos de calendarios propios, no todo Google).
+ *
+ * OAuth de servidor y Calendar v3. La agenda se limita al calendario principal. */
 public final class GoogleCalendarClient implements AutoCloseable {
 
     private static final String ALCANCE = "https://www.googleapis.com/auth/calendar.events.owned";

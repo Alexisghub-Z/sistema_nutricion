@@ -17,7 +17,6 @@
         <div class="encabezado-pagina">
             <h1>Hola, #{loginBean.usuario.nombre}</h1>
             <h:form id="frmPanel" styleClass="filtro-fechas">
-                <span class="badge badge-neutro">#{loginBean.consultorioActivo.nombre}</span>
                 <p:commandButton value="Actualizar panel" process="@this" update=":resumenPanel :asistenciaPanel"
                                  icon="ui-icon-refresh" styleClass="btn-secundario js-actualizar-al-volver" />
                 <p:poll id="pollPanel" interval="20" process="@this" update=":resumenPanel" global="false"
@@ -71,28 +70,28 @@
         <div class="tarjeta">
             <h2>Citas de hoy</h2>
             <div class="tabla-pagos" role="region" aria-label="Citas de hoy" tabindex="0">
-                <p:dataTable value="#{dashboardBean.citasHoy}" var="c" emptyMessage="No hay citas para hoy.">
+                <p:dataTable value="#{dashboardBean.citasHoy}" var="c" emptyMessage="Hoy no tienes citas agendadas.">
                     <p:column headerText="Hora">
                         <h:outputText value="#{c.fechaHora}"><f:convertDateTime pattern="HH:mm" /></h:outputText>
                     </p:column>
                     <p:column headerText="Paciente">#{c.paciente.nombre}</p:column>
-                    <p:column headerText="Estado">#{c.estado.etiqueta}</p:column>
+                    <p:column headerText="Estado"><span class="#{catalogosBean.badgeEstado(c.estado)}">#{c.estado.etiqueta}</span></p:column>
                 </p:dataTable>
             </div>
         </div>
 
         <div class="tarjeta">
             <h2>Próximas citas</h2>
-            <p:dataTable value="#{dashboardBean.proximas}" var="c" emptyMessage="No hay citas pendientes.">
+            <p:dataTable value="#{dashboardBean.proximas}" var="c" emptyMessage="No hay citas próximas. Las reservas en línea y las citas de la agenda aparecen aquí.">
                 <p:column headerText="Fecha">
                     <h:outputText value="#{c.fechaHora}">
                         <f:convertDateTime pattern="EEE dd/MM/yyyy HH:mm" locale="es_MX" />
                     </h:outputText>
                 </p:column>
                 <p:column headerText="Paciente">#{c.paciente.nombre}</p:column>
-                <p:column headerText="Motivo">#{c.motivo}</p:column>
-                <p:column headerText="Modalidad">#{c.tipo.etiqueta}</p:column>
-                <p:column headerText="Estado">#{c.estado.etiqueta}</p:column>
+                <p:column headerText="Motivo" styleClass="col-sec">#{c.motivo}</p:column>
+                <p:column headerText="Modalidad" styleClass="col-sec">#{c.tipo.etiqueta}</p:column>
+                <p:column headerText="Estado"><span class="#{catalogosBean.badgeEstado(c.estado)}">#{c.estado.etiqueta}</span></p:column>
             </p:dataTable>
         </div>
         </h:panelGroup>
@@ -103,8 +102,8 @@
                 <p:dataTable value="#{dashboardBean.asistencia}" var="registro" rows="8" paginator="true"
                              paginatorAlwaysVisible="false" emptyMessage="Aún no hay citas con asistencia registrada en el periodo.">
                     <p:column headerText="Paciente">#{registro.paciente}</p:column>
-                    <p:column headerText="Completadas">#{registro.asistidas}</p:column>
-                    <p:column headerText="No asistió">#{registro.ausencias}</p:column>
+                    <p:column headerText="Completadas" styleClass="col-sec-movil">#{registro.asistidas}</p:column>
+                    <p:column headerText="No asistió" styleClass="col-sec-movil">#{registro.ausencias}</p:column>
                     <p:column headerText="Asistencia">
                         <span class="badge #{registro.asistenciaBaja ? 'badge-alerta' : 'badge-neutro'}">
                             #{registro.porcentaje}%<h:outputText value=" · Baja" rendered="#{registro.asistenciaBaja}" />

@@ -146,9 +146,22 @@ public class CitaFacade extends AbstractFacade<Cita> {
         }
         if (p == null) {
             p = pacienteFacade.guardar(datos, actual);
+        } else if (tieneCitaProximaActiva(p)) {
+            // La reserva pública admite una cita próxima por paciente; el consultorio puede agendar más desde la agenda.
+            throw new ReglaNegocioException("Ya tienes una cita próxima en este consultorio. Consúltala o cancélala "
+                    + "en «Mi cita» antes de reservar otra.");
         }
         cita.setPaciente(p);
         return crearCita(cita);
+    }
+
+    /** Indica si el paciente tiene una cita futura que todavía ocupa horario. */
+    private boolean tieneCitaProximaActiva(Paciente paciente) {
+        return em.createQuery("SELECT COUNT(c) FROM Cita c WHERE c.paciente = :paciente AND c.fechaHora > :ahora "
+                + "AND c.estado IN (com.nutricion.entidades.EstadoCita.PENDIENTE, "
+                + "com.nutricion.entidades.EstadoCita.CONFIRMADA, com.nutricion.entidades.EstadoCita.APARTADA)",
+                Long.class).setParameter("paciente", paciente).setParameter("ahora", new Date())
+                .getSingleResult() > 0;
     }
 
     public void cambiarEstado(Long id, EstadoCita estado, Consultorio consultorio) {

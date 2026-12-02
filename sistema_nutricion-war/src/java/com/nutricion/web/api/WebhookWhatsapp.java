@@ -32,6 +32,7 @@ import javax.ws.rs.core.Response;
 public class WebhookWhatsapp {
 
     private static final Logger LOG = Logger.getLogger(WebhookWhatsapp.class.getName());
+    /** Tope de tamaño del cuerpo (512 KB): protege la memoria contra peticiones gigantes. */
     private static final int MAXIMO_BYTES = 512 * 1024;
 
     @EJB
@@ -42,6 +43,8 @@ public class WebhookWhatsapp {
     @Produces(MediaType.TEXT_PLAIN)
     public Response verificar(@QueryParam("hub.mode") String modo,
             @QueryParam("hub.verify_token") String token, @QueryParam("hub.challenge") String desafio) {
+        // Se responde el "desafío" solo si: modo correcto, webhook configurado, token igual (tiempo constante)
+        // y desafío con formato seguro (evita reflejar texto arbitrario en la respuesta).
         boolean valido = "subscribe".equals(modo) && ConfiguracionAsistente.webhookListo()
                 && FirmaWebhook.tokenIgual(token, ConfiguracionAsistente.whatsapp("verifyToken"))
                 && desafio != null && desafio.matches("[A-Za-z0-9_-]{1,100}");
@@ -52,6 +55,7 @@ public class WebhookWhatsapp {
     @POST
     @Consumes(MediaType.WILDCARD)
     public Response recibir(@HeaderParam("X-Hub-Signature-256") String firma, InputStream cuerpo) throws IOException {
+        // Orden de defensas: 1) configurado, 2) tamaño, 3) firma HMAC auténtica, y solo entonces 4) se procesa.
         if (!ConfiguracionAsistente.webhookListo()) {
             LOG.warning("Llegó un mensaje al webhook de WhatsApp, pero falta verifyToken o appSecret.");
             return Response.status(Response.Status.FORBIDDEN).build();
@@ -68,7 +72,7 @@ public class WebhookWhatsapp {
         for (MensajeEntrante mensaje : ParserWebhook.parsear(new String(bytes, StandardCharsets.UTF_8))) {
             // Solo se atienden los mensajes dirigidos al número de este consultorio.
             if (!numeroId.isEmpty() && numeroId.equals(mensaje.getPhoneNumberId())) {
-                asistente.procesar(mensaje);
+                asistente.procesar(mensaje); // asíncrono: aquí solo se encola y se responde 200 a Meta
             }
         }
         return Response.ok().build();

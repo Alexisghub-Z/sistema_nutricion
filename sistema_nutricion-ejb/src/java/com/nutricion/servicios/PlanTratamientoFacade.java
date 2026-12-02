@@ -47,11 +47,12 @@ public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
             throw new ReglaNegocioException("La suma de macronutrientes debe ser exactamente 100% (actual: " + suma + "%).");
         }
         plan.recalcularMacros();
-        if (plan.getId() == null) {
-            em.persist(plan);
-            return plan;
-        }
-        return em.merge(plan);
+        // Cada guardado agrega un plan al historial del paciente. Volver a guardar el mismo formulario no
+        // reemplaza el anterior, porque los planes alimenticios ya aprobados dependen de su meta.
+        plan.setId(null);
+        plan.setFecha(null);
+        em.persist(plan);
+        return plan;
     }
 
     private boolean porcentajeValido(Integer valor) {

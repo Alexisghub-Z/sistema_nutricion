@@ -5,6 +5,7 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantillamenu.xhtml">
 
     <ui:define name="metadata">
@@ -31,61 +32,18 @@
                 <span>Expediente clínico</span>
             </div>
 
-            <!-- Cabecera del paciente -->
-            <h:panelGroup id="resumenExpediente" layout="block" styleClass="tarjeta perfil-cabecera">
-                <div class="perfil-info">
-                    <div class="perfil-avatar">
-                        #{expedienteBean.paciente.nombre.substring(0, 1).toUpperCase()}
-                    </div>
-                    <div>
-                        <h1 class="perfil-nombre">#{expedienteBean.paciente.nombre}</h1>
-                        <div class="perfil-meta">
-                            <span>#{expedienteBean.paciente.edad} años</span>
-                            <h:panelGroup rendered="#{expedienteBean.paciente.sexo != null}">
-                                <span>· #{expedienteBean.paciente.sexo.etiqueta}</span>
-                            </h:panelGroup>
-                            <span>· #{expedienteBean.paciente.email}</span>
-                            <span>· #{expedienteBean.paciente.telefono}</span>
-                            <h:panelGroup rendered="#{not empty expedienteBean.paciente.codigoAcceso}">
-                                <span>· Portal: <code>#{expedienteBean.paciente.codigoAcceso}</code></span>
-                            </h:panelGroup>
-                        </div>
-                        <div class="perfil-etiquetas" style="margin-top: 8px;">
-                            <ui:repeat value="#{expedienteBean.paciente.alergiasCatalogo}" var="al">
-                                <span class="badge #{al.tipo.name() eq 'ALERGIA' ? 'badge-peligro' : 'badge-alerta'}">
-                                    #{al.tipo.etiqueta}: #{al.nombre}
-                                </span>
-                            </ui:repeat>
-                            <h:panelGroup rendered="#{not empty expedienteBean.paciente.alergias}">
-                                <span class="badge badge-peligro">Alergia: #{expedienteBean.paciente.alergias}</span>
-                            </h:panelGroup>
-                            <h:panelGroup rendered="#{not empty expedienteBean.paciente.intolerancias}">
-                                <span class="badge badge-alerta">Intolerancia: #{expedienteBean.paciente.intolerancias}</span>
-                            </h:panelGroup>
+            <!-- Cabecera del paciente: identidad y acciones, contacto, alertas clínicas y métricas -->
+            <h:panelGroup id="resumenExpediente" layout="block" styleClass="tarjeta exp-cabecera">
+                <div class="exp-superior">
+                    <div class="exp-identidad">
+                        <div class="perfil-avatar" aria-hidden="true">#{expedienteBean.paciente.nombre.substring(0, 1).toUpperCase()}</div>
+                        <div>
+                            <h1 class="perfil-nombre">#{expedienteBean.paciente.nombre}</h1>
+                            <p class="exp-sub">#{expedienteBean.paciente.edad} años<h:outputText
+                                    rendered="#{expedienteBean.paciente.sexo != null}" value=" · #{expedienteBean.paciente.sexo.etiqueta}" /></p>
                         </div>
                     </div>
-                </div>
-
-                <div class="perfil-metricas">
-                    <div class="metrica-mini">
-                        <span class="metrica-mini-etiqueta">Último peso</span>
-                        <span class="metrica-mini-valor">
-                            <h:outputText value="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.peso != null ? expedienteBean.ultimaConsulta.peso : '—'}" />
-                            <h:outputText value=" kg" rendered="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.peso != null}" />
-                        </span>
-                    </div>
-                    <div class="metrica-mini">
-                        <span class="metrica-mini-etiqueta">IMC actual</span>
-                        <span class="metrica-mini-valor">
-                            <h:outputText value="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.imc != null ? expedienteBean.ultimaConsulta.imc : '—'}" />
-                        </span>
-                        <h:panelGroup rendered="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.imc != null}">
-                            <span class="#{expedienteBean.getImcBadgeClass(expedienteBean.ultimaConsulta.imc)}">
-                                #{expedienteBean.ultimaConsulta.clasificacionImc}
-                            </span>
-                        </h:panelGroup>
-                    </div>
-                    <h:form id="frmAccionCabecera">
+                    <h:form id="frmAccionCabecera" styleClass="exp-acciones">
                         <p:commandButton value="Actualizar datos" action="#{expedienteBean.actualizarDatos}"
                                          process="@this" update=":resumenExpediente :tabsExpediente:frmCalculo:panelResultadosCalculo :tabsExpediente:frmPlanAlimenticio"
                                          icon="ui-icon-refresh" styleClass="btn-secundario" />
@@ -94,6 +52,97 @@
                                          icon="ui-icon-plus" styleClass="btn-primario" />
                     </h:form>
                 </div>
+
+                <dl class="exp-contacto">
+                    <div>
+                        <dt>Correo</dt>
+                        <dd><a href="mailto:#{expedienteBean.paciente.email}">#{expedienteBean.paciente.email}</a></dd>
+                    </div>
+                    <div>
+                        <dt>Teléfono</dt>
+                        <dd><a href="tel:#{expedienteBean.paciente.telefono}">#{expedienteBean.paciente.telefono}</a></dd>
+                    </div>
+                    <h:panelGroup layout="block" styleClass="exp-dato" rendered="#{not empty expedienteBean.paciente.codigoAcceso}">
+                        <dt>Código del portal</dt>
+                        <dd class="exp-codigo">
+                            <code>#{expedienteBean.paciente.codigoAcceso}</code>
+                            <button type="button" class="exp-copiar" data-texto="#{expedienteBean.paciente.codigoAcceso}"
+                                    onclick="NutriVida.copiar(this)"
+                                    aria-label="Copiar el código del portal #{expedienteBean.paciente.codigoAcceso}">Copiar</button>
+                        </dd>
+                    </h:panelGroup>
+                </dl>
+
+                <h:panelGroup layout="block" styleClass="exp-alertas" pt:role="note"
+                              rendered="#{not empty expedienteBean.paciente.alergiasCatalogo or not empty expedienteBean.paciente.alergias or not empty expedienteBean.paciente.intolerancias}">
+                    <svg class="exp-alertas-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>
+                    </svg>
+                    <span class="exp-alertas-titulo">Alergias e intolerancias</span>
+                    <span class="perfil-etiquetas">
+                        <ui:repeat value="#{expedienteBean.paciente.alergiasCatalogo}" var="al">
+                            <span class="badge #{al.tipo.name() eq 'ALERGIA' ? 'badge-peligro' : 'badge-alerta'}">#{al.tipo.etiqueta}: #{al.nombre}</span>
+                        </ui:repeat>
+                        <h:panelGroup rendered="#{not empty expedienteBean.paciente.alergias}">
+                            <span class="badge badge-peligro">Alergia: #{expedienteBean.paciente.alergias}</span>
+                        </h:panelGroup>
+                        <h:panelGroup rendered="#{not empty expedienteBean.paciente.intolerancias}">
+                            <span class="badge badge-alerta">Intolerancia: #{expedienteBean.paciente.intolerancias}</span>
+                        </h:panelGroup>
+                    </span>
+                </h:panelGroup>
+                <h:panelGroup layout="block" styleClass="exp-sin-alertas"
+                              rendered="#{empty expedienteBean.paciente.alergiasCatalogo and empty expedienteBean.paciente.alergias and empty expedienteBean.paciente.intolerancias}">
+                    Sin alergias ni intolerancias registradas.
+                </h:panelGroup>
+
+                <dl class="exp-metricas">
+                    <div>
+                        <dt>Último peso</dt>
+                        <dd>
+                            <h:outputText value="#{expedienteBean.ultimaConsulta.peso} kg"
+                                          rendered="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.peso != null}" />
+                            <h:outputText value="—" styleClass="exp-vacio"
+                                          rendered="#{expedienteBean.ultimaConsulta == null or expedienteBean.ultimaConsulta.peso == null}" />
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>IMC actual</dt>
+                        <dd>
+                            <h:panelGroup rendered="#{expedienteBean.ultimaConsulta != null and expedienteBean.ultimaConsulta.imc != null}">
+                                #{expedienteBean.ultimaConsulta.imc}
+                                <span class="#{expedienteBean.getImcBadgeClass(expedienteBean.ultimaConsulta.imc)}">#{expedienteBean.ultimaConsulta.clasificacionImc}</span>
+                            </h:panelGroup>
+                            <h:outputText value="—" styleClass="exp-vacio"
+                                          rendered="#{expedienteBean.ultimaConsulta == null or expedienteBean.ultimaConsulta.imc == null}" />
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Última consulta</dt>
+                        <dd>
+                            <h:outputText value="#{expedienteBean.ultimaConsulta.fecha}" rendered="#{expedienteBean.ultimaConsulta != null}">
+                                <f:convertDateTime pattern="dd/MM/yyyy" locale="es_MX" />
+                            </h:outputText>
+                            <h:outputText value="Sin consultas" styleClass="exp-vacio" rendered="#{expedienteBean.ultimaConsulta == null}" />
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Próxima cita</dt>
+                        <dd>
+                            <h:panelGroup rendered="#{expedienteBean.proximaCita != null}">
+                                <h:outputText value="#{expedienteBean.proximaCita.fechaHora}">
+                                    <f:convertDateTime pattern="EEE dd/MM HH:mm" locale="es_MX" />
+                                </h:outputText>
+                                <span class="#{catalogosBean.badgeEstado(expedienteBean.proximaCita.estado)}">#{expedienteBean.proximaCita.estado.etiqueta}</span>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{expedienteBean.proximaCita == null}">
+                                <span class="exp-vacio">Sin cita</span>
+                                <h:link outcome="/vistas/agenda/agenda" value="Agendar" styleClass="exp-enlace" />
+                            </h:panelGroup>
+                        </dd>
+                    </div>
+                </dl>
             </h:panelGroup>
 
             <p:tabView id="tabsExpediente" activeIndex="#{expedienteBean.tabActivo}" styleClass="tabs-clinicas"
@@ -101,6 +150,7 @@
                 <!-- PESTAÑA 1: HISTORIAL DE CONSULTAS -->
                 <p:tab title="Historial de consultas (#{expedienteBean.historial.size()})">
                     <h:form id="frmHistorial">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:dataTable value="#{expedienteBean.historial}" var="con"
                                      emptyMessage="Aún no hay consultas registradas para este paciente."
                                      rows="10" paginator="true" paginatorAlwaysVisible="false">
@@ -109,10 +159,10 @@
                                     <f:convertDateTime pattern="dd/MM/yyyy HH:mm" locale="es_MX" />
                                 </h:outputText>
                             </p:column>
-                            <p:column headerText="Motivo">
+                            <p:column headerText="Motivo" styleClass="col-sec">
                                 #{empty con.motivo ? 'Seguimiento nutricional' : con.motivo}
                             </p:column>
-                            <p:column headerText="Peso" style="width:90px">
+                            <p:column headerText="Peso" style="width:90px" styleClass="col-sec-movil">
                                 <h:outputText value="#{con.peso} kg" rendered="#{con.peso != null}" />
                                 <h:outputText value="—" rendered="#{con.peso == null}" />
                             </p:column>
@@ -125,16 +175,16 @@
                                 </h:panelGroup>
                                 <h:outputText value="—" rendered="#{con.imc == null}" />
                             </p:column>
-                            <p:column headerText="% Grasa" style="width:90px">
+                            <p:column headerText="% Grasa" style="width:90px" styleClass="col-sec">
                                 <h:outputText value="#{con.grasaCorporal}%" rendered="#{con.grasaCorporal != null}" />
                                 <h:outputText value="—" rendered="#{con.grasaCorporal == null}" />
                             </p:column>
-                            <p:column headerText="Estado" style="width:105px">
-                                <span class="badge #{con.cerrada ? 'badge-neutro' : 'badge-exito'}">
+                            <p:column headerText="Estado" style="width:105px" styleClass="col-sec-movil">
+                                <span class="badge #{con.cerrada ? 'badge-neutro' : 'badge-alerta'}">
                                     #{con.estadoTexto}
                                 </span>
                             </p:column>
-                            <p:column headerText="" style="width:110px">
+                            <p:column headerText="Acciones" style="width:150px">
                                 <p:commandButton value="#{con.cerrada ? 'Ver' : 'Continuar'}"
                                                  icon="#{con.cerrada ? 'ui-icon-search' : 'ui-icon-pencil'}"
                                                  action="#{expedienteBean.verConsulta(con)}"
@@ -148,6 +198,7 @@
                 <!-- PESTAÑA 2: CAPTURA / DETALLE DE CONSULTA (HU-08, HU-10) -->
                 <p:tab title="#{expedienteBean.consultaActual.id == null ? 'Nueva consulta' : (expedienteBean.consultaActual.cerrada ? 'Consulta cerrada' : 'Editar consulta')}">
                     <h:form id="frmConsulta">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:messages id="msgsConsulta" closable="true" />
 
                         <h:panelGroup rendered="#{expedienteBean.consultaActual.cerrada}" layout="block" styleClass="alerta-solo-lectura">
@@ -159,7 +210,7 @@
                             <h:outputText value=". No es posible modificar las mediciones ni las notas clínicas." />
                         </h:panelGroup>
 
-                        <h2 class="subtitulo-seccion">1. Mediciones antropométricas y signos (HU-08)</h2>
+                        <h2 class="subtitulo-seccion">1. Mediciones antropométricas y signos</h2>
                         <div class="rejilla-cuatro">
                             <div class="campo">
                                 <p:outputLabel for="peso" value="Peso (kg)" />
@@ -253,7 +304,7 @@
                             </div>
                         </div>
 
-                        <h2 class="subtitulo-seccion" style="margin-top: 24px;">2. Nota clínica en siete apartados (HU-10)</h2>
+                        <h2 class="subtitulo-seccion" style="margin-top: 24px;">2. Nota clínica en siete apartados</h2>
                         <div class="rejilla">
                             <div class="campo campo-ancho">
                                 <p:outputLabel for="nMotivo" value="1. Motivo de consulta" />
@@ -309,7 +360,7 @@
                                              process="@form" update=":resumenExpediente :tabsExpediente :growl"
                                              icon="ui-icon-locked" styleClass="btn-primario">
                                 <p:confirm header="Cerrar consulta"
-                                           message="Una vez cerrada, la consulta y sus siete apartados quedarán en modo solo lectura. ¿Continuar?"
+                                           message="Una vez cerrada, la consulta, sus siete apartados y su cobro quedarán en modo solo lectura. El estado de pago debe ser Pagado. ¿Continuar?"
                                            icon="ui-icon-alert" />
                             </p:commandButton>
                         </div>
@@ -319,6 +370,7 @@
                 <!-- PESTAÑA 3: ANTECEDENTES CLÍNICOS (HU-06) -->
                 <p:tab title="Antecedentes clínicos">
                     <h:form id="frmAntecedentes">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:messages id="msgsAnt" closable="true" />
                         <div class="rejilla">
                             <div class="campo campo-ancho">
@@ -357,6 +409,7 @@
                 <!-- PESTAÑA 4: CATÁLOGO DE ALERGIAS E INTOLERANCIAS (HU-07) -->
                 <p:tab title="Alergias e intolerancias">
                     <h:form id="frmAlergias">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:messages id="msgsAlergias" closable="true" />
                         <p class="texto-ayuda">
                             Selecciona las alergias e intolerancias del catálogo. Anota abajo las que falten.
@@ -397,6 +450,7 @@
                 <!-- PESTAÑA 5: EVOLUCIÓN, GRÁFICAS Y COMPARATIVO (HU-09, HU-11) -->
                 <p:tab title="Evolución y gráficas">
                     <h:form id="frmEvolucion">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <h:panelGroup id="comparacion" layout="block">
                             <h:panelGroup rendered="#{expedienteBean.hayComparativo}" layout="block" style="margin-bottom: 24px;">
                                 <h2 class="subtitulo-seccion">Última consulta y consulta anterior</h2>
@@ -455,8 +509,9 @@
                 <!-- PESTAÑA 6: CÁLCULO DIETÉTICO Y PLAN DE TRATAMIENTO (HU-22, HU-23, HU-24) -->
                 <p:tab title="Cálculo dietético">
                     <h:form id="frmCalculo">
+                        <f:event type="preValidate" listener="#{expedienteBean.recordarPestana}" />
                         <p:messages id="msgsCalculo" closable="true" />
-                        <h2 class="subtitulo-seccion">Parámetros antropométricos y gasto energético (HU-22)</h2>
+                        <h2 class="subtitulo-seccion">Parámetros antropométricos y gasto energético</h2>
                         <div class="rejilla-cuatro">
                             <div class="campo">
                                 <p:outputLabel for="calcPeso" value="Peso (kg)" />
@@ -494,7 +549,7 @@
                                 </p:selectOneMenu>
                             </div>
                             <div class="campo">
-                                <p:outputLabel for="calcObjetivo" value="Objetivo (HU-23)" />
+                                <p:outputLabel for="calcObjetivo" value="Objetivo" />
                                 <p:selectOneMenu id="calcObjetivo" value="#{expedienteBean.planActual.objetivo}">
                                     <f:selectItems value="#{catalogosBean.objetivosTratamiento}" var="ob" itemLabel="#{ob.etiqueta}" itemValue="#{ob}" />
                                     <p:ajax listener="#{expedienteBean.alCambiarObjetivo}" update="panelResultadosCalculo calcAjuste calcProt calcLip calcHc" />
@@ -509,7 +564,7 @@
                             </div>
                         </div>
 
-                        <h2 class="subtitulo-seccion" style="margin-top:20px;">Distribución de macronutrientes (HU-24)</h2>
+                        <h2 class="subtitulo-seccion" style="margin-top:20px;">Distribución de macronutrientes</h2>
                         <div class="rejilla-cuatro">
                             <div class="campo">
                                 <p:outputLabel for="calcProt" value="% Proteínas (4 kcal/g)" />

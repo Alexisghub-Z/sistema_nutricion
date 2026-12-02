@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:p="http://primefaces.org/ui"
+                template="/plantillas/plantilla.xhtml">
+
+    <ui:define name="titulo">Mi cita · NutriVida</ui:define>
+
+    <ui:define name="content">
+        <h:form id="frmMiCita">
+            <!-- Búsqueda por código de cita -->
+            <h:panelGroup rendered="#{miCitaBean.cita == null}" layout="block" styleClass="acceso">
+                <div class="tarjeta tarjeta-acceso">
+                    <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-logo" />
+                    <h1>Consulta tu cita</h1>
+                    <p class="texto-ayuda" style="text-align:center;">
+                        Escribe el código que recibiste al agendar para ver tu cita o cancelarla.
+                    </p>
+                    <p:messages id="msgsMiCita" closable="true" />
+                    <div class="campo">
+                        <p:outputLabel for="codCita" value="Código de cita" />
+                        <p:inputText id="codCita" value="#{miCitaBean.codigo}" required="true"
+                                     requiredMessage="Escribe el código de tu cita." maxlength="12"
+                                     placeholder="Ej. AB3K9P2M" />
+                    </div>
+                    <p:commandButton value="Buscar mi cita" action="#{miCitaBean.buscar}"
+                                     update="@form :growl" icon="ui-icon-search" styleClass="btn-primario btn-bloque" />
+                    <p class="texto-ayuda" style="text-align:center; margin-top:16px;">
+                        ¿Aún no tienes cita? <h:link outcome="/reservar" value="Agéndala aquí" />
+                        <br />
+                        ¿Tu nutriólogo te dio un código de acceso? <h:link outcome="/portal" value="Entra al portal" />
+                    </p>
+                </div>
+            </h:panelGroup>
+
+            <!-- Detalle de la cita encontrada -->
+            <h:panelGroup rendered="#{miCitaBean.cita != null}" layout="block">
+                <ui:param name="ci" value="#{miCitaBean.cita}" />
+                <section class="tarjeta">
+                    <p:messages id="msgsDetalle" closable="true" />
+                    <p class="etiqueta" style="margin-bottom:4px;">Código de cita · <code>#{ci.codigo}</code></p>
+                    <h1 style="margin-top:0;">Tu cita</h1>
+                    <div class="comparativo-grid cita-resumen">
+                        <div class="comparativo-card">
+                            <span class="comparativo-etiqueta">Fecha y hora</span>
+                            <div class="comparativo-valores">
+                                <strong>
+                                    <h:outputText value="#{ci.fechaHora}">
+                                        <f:convertDateTime pattern="EEE dd/MM/yyyy HH:mm" locale="es_MX" />
+                                    </h:outputText>
+                                </strong>
+                            </div>
+                        </div>
+                        <div class="comparativo-card">
+                            <span class="comparativo-etiqueta">Consultorio</span>
+                            <div class="comparativo-valores">
+                                <strong>#{ci.paciente.consultorio.nombre}</strong>
+                            </div>
+                            <span>#{ci.tipo.etiqueta}</span>
+                            <h:outputText value="#{ci.paciente.consultorio.direccion}" styleClass="texto-ayuda" />
+                        </div>
+                        <div class="comparativo-card">
+                            <span class="comparativo-etiqueta">Estado</span>
+                            <span class="badge #{ci.estado.name() eq 'CONFIRMADA' or ci.estado.name() eq 'COMPLETADA' ? 'badge-exito' : (ci.estado.name() eq 'CANCELADA' or ci.estado.name() eq 'NO_ASISTIO' ? 'badge-peligro' : 'badge-alerta')}">
+                                #{ci.estado.etiqueta}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="acciones-form">
+                        <p:commandButton value="Cancelar cita" action="#{miCitaBean.cancelar}"
+                                         rendered="#{miCitaBean.cancelable}"
+                                         process="@this" update="@form :growl" icon="ui-icon-close" styleClass="btn-peligro"
+                                         onclick="if (!window.confirm('¿Deseas cancelar esta cita?')) return false;" />
+                        <p:commandButton value="Consultar otro código" action="#{miCitaBean.otraCita}"
+                                         process="@this" update="@form" styleClass="btn-secundario" />
+                        <h:link outcome="/reservar" value="Agendar otra cita" styleClass="boton boton-secundario">
+                            <f:param name="c" value="#{ci.paciente.consultorio.slug}" />
+                        </h:link>
+                    </div>
+                </section>
+            </h:panelGroup>
+        </h:form>
+    </ui:define>
+
+</ui:composition>

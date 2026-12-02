@@ -14,6 +14,15 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
+/**
+ * Callback de OAuth: Google regresa aquí al nutriólogo después de autorizar (o cancelar).
+ *
+ * Controles de seguridad, en orden: 1) integración configurada, 2) usuario con permiso y sesión activa,
+ * 3) parámetro "state" que coincide con el que generamos al iniciar (anti-CSRF: evita que un tercero
+ * vincule SU calendario a nuestro consultorio; se consume una sola vez), 4) recién entonces se canjea el "code".
+ * El token se cifra (AES-GCM, ligado al id del consultorio) antes de guardarse; nunca se registra en logs.
+ * Siempre termina redirigiendo a la pantalla de configuración con ?google=ok|error|cancelado.
+ */
 @WebServlet("/api/google/callback")
 public class GoogleCalendarServlet extends HttpServlet {
 

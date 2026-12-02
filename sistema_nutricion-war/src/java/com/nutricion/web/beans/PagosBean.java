@@ -2,7 +2,9 @@ package com.nutricion.web.beans;
 
 import com.nutricion.entidades.MetodoPago;
 import com.nutricion.servicios.ConsultaFacade;
+import com.nutricion.servicios.PagoFacade;
 import com.nutricion.servicios.PagoPendiente;
+import com.nutricion.servicios.PagoRegistrado;
 import com.nutricion.util.ReglaNegocioException;
 import com.nutricion.web.util.Mensajes;
 import java.io.Serializable;
@@ -24,6 +26,8 @@ public class PagosBean implements Serializable {
 
     @EJB
     private ConsultaFacade consultaFacade;
+    @EJB
+    private PagoFacade pagoFacade;
     @Inject
     private LoginBean loginBean;
 
@@ -32,13 +36,19 @@ public class PagosBean implements Serializable {
     private Date hasta;
     private MetodoPago metodo = MetodoPago.EFECTIVO;
     private List<PagoPendiente> pendientes = Collections.emptyList();
+    private List<PagoRegistrado> registrados = Collections.emptyList();
+
+    /** Máximo de pagos registrados que se listan a la vez. */
+    private static final int MAXIMO_REGISTRADOS = 50;
 
     @PostConstruct
     public void filtrar() {
         try {
             pendientes = consultaFacade.pagosPendientes(loginBean.getConsultorioActivo(), paciente, desde, hasta);
+            registrados = pagoFacade.registrados(loginBean.getConsultorioActivo(), paciente, desde, hasta, MAXIMO_REGISTRADOS);
         } catch (ReglaNegocioException e) {
             pendientes = Collections.emptyList();
+            registrados = Collections.emptyList();
             Mensajes.error(e);
         }
     }
@@ -73,4 +83,6 @@ public class PagosBean implements Serializable {
     public MetodoPago getMetodo() { return metodo; }
     public void setMetodo(MetodoPago metodo) { this.metodo = metodo; }
     public List<PagoPendiente> getPendientes() { return pendientes; }
+    public List<PagoRegistrado> getRegistrados() { return registrados; }
+    public int getMaximoRegistrados() { return MAXIMO_REGISTRADOS; }
 }

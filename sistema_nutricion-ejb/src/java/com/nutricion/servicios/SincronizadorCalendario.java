@@ -18,6 +18,24 @@ import javax.ejb.Singleton;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 
+/**
+ * SINCRONIZACIÓN CON GOOGLE CALENDAR (HU-16, HU-19). Lo que estamos integrando ahora.
+ *
+ * Dos sentidos, cada 5 minutos y por cada consultorio vinculado:
+ *   Google -> NutriVida: los eventos AJENOS ocupados del calendario del nutriólogo se guardan como
+ *       BloqueoCalendario; la reservación pública (HU-19) no ofrece esos horarios.
+ *   NutriVida -> Google: las citas activas (pendiente, confirmada, apartada) se publican como eventos
+ *       "Consulta NutriVida" SIN datos del paciente (privacidad); si se reagenda, el evento se actualiza,
+ *       y si se cancela o desaparece, se borra.
+ *
+ * Cómo distinguimos nuestros eventos de los del nutriólogo: el id del evento empieza con "nv<marca>v..."
+ * y lleva una marca privada. Así nunca tocamos ni borramos eventos que no creamos nosotros.
+ * El id incluye la versión de la cita: cambiar la cita cambia el id y se republica.
+ *
+ * Seguridad: el token de Google se guarda cifrado (AES-GCM) y se descifra solo aquí, en memoria.
+ * Singleton + @Schedule: el temporizador del servidor lo dispara; NOT_SUPPORTED para no abrir
+ * transacciones durante las llamadas de red a Google.
+ */
 @Singleton
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class SincronizadorCalendario {
@@ -41,6 +59,7 @@ public class SincronizadorCalendario {
 
     @Schedule(hour = "*", minute = "*/5", persistent = false)
     public void sincronizar() {
+        // Sin credenciales válidas (ver ConfiguracionGoogle.cargar) la integración queda apagada, sin errores.
         ConfiguracionGoogle config = ConfiguracionGoogle.cargar();
         if (config == null) {
             return;
@@ -64,10 +83,12 @@ public class SincronizadorCalendario {
         String marca = vinculo.getMarca();
         String prefijoConsultorio = "nv" + marca + "v";
         Instant hasta = desde.plus(DIAS_SINCRONIZADOS, ChronoUnit.DAYS);
+        // Token guardado (cifrado) -> se descifra y se cambia por un access token de corta vida.
         String autorizado = config.descifrar(vinculo.getTokenCifrado(), consultorio.getId());
         String token = google.refrescar(config, autorizado);
         List<BloqueoCalendario> bloqueos = new ArrayList<>();
         List<GoogleCalendarClient.Evento> propios = new ArrayList<>();
+        // 1) Leer eventos de los próximos 90 días: los nuestros se separan; los ajenos "ocupados" bloquean horario.
         for (GoogleCalendarClient.Evento evento : google.eventos(token, desde, hasta)) {
             if (marca.equals(evento.marca) && evento.id.startsWith(prefijoConsultorio)) {
                 propios.add(evento);
@@ -79,6 +100,7 @@ public class SincronizadorCalendario {
         if (!calendario.guardarBloqueos(vinculo, bloqueos)) {
             return;
         }
+        // 2) Publicar las citas activas como eventos (crear o actualizar).
         for (Cita cita : citas.entreFechas(Date.from(desde), Date.from(hasta), consultorio)) {
             if (cita.getEstado() != EstadoCita.PENDIENTE && cita.getEstado() != EstadoCita.CONFIRMADA
                     && cita.getEstado() != EstadoCita.APARTADA) {
@@ -92,6 +114,7 @@ public class SincronizadorCalendario {
                     Fechas.sumarMinutos(cita.getFechaHora(), cita.getDuracionMinutos()).toInstant(), existente);
             propios.remove(existente);
         }
+        // 3) Lo que quedó en 'propios' ya no corresponde a una cita activa (cancelada/reagendada): se borra de Google.
         for (GoogleCalendarClient.Evento obsoleto : propios) {
             if (!obsoleto.inicio.isBefore(desde)) {
                 google.cancelar(token, obsoleto.id);

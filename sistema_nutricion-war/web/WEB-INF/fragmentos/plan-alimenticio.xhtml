@@ -31,7 +31,7 @@
 
         <!-- PASO 1 · CUADRO: datos del paciente, resultado y cuadro de distribución de macros (lectura). -->
         <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'cuadro' and not empty expedienteBean.planesGuardados}" layout="block">
-            <section class="tarjeta">
+            <section class="tarjeta tarjeta-paso">
                 <h2>Datos del paciente</h2>
                 <dl class="datos-cuadro">
                     <dt>Paciente</dt><dd>#{expedienteBean.paciente.nombre} · #{expedienteBean.paciente.edad} años</dd>
@@ -41,21 +41,21 @@
                 </dl>
                 <p class="texto-ayuda">Para cambiar estos datos usa la pestaña <strong>Cálculo dietético</strong> y guarda el plan.</p>
             </section>
-            <section class="tarjeta">
+            <section class="tarjeta tarjeta-paso">
                 <h2>Resultado</h2>
                 <div class="resultado-cuadro">
-                    <div><span class="texto-ayuda">Gasto basal</span><strong>#{expedienteBean.planGuardadoReciente.geb} kcal</strong></div>
-                    <div><span class="texto-ayuda">Gasto total</span><strong>#{expedienteBean.planGuardadoReciente.gastoTotal} kcal</strong></div>
-                    <div><span class="texto-ayuda">Ajuste</span><strong>#{expedienteBean.planGuardadoReciente.ajusteKcal} kcal</strong></div>
-                    <div class="meta"><span class="texto-ayuda">Meta calórica</span><strong>#{expedienteBean.planGuardadoReciente.metaKcal} kcal</strong></div>
+                    <div><span class="texto-ayuda">Gasto basal</span><strong><h:outputText value="#{expedienteBean.planGuardadoReciente.geb}"><f:convertNumber maxFractionDigits="0" locale="es_MX" /></h:outputText> kcal</strong></div>
+                    <div><span class="texto-ayuda">Gasto total</span><strong><h:outputText value="#{expedienteBean.planGuardadoReciente.gastoTotal}"><f:convertNumber maxFractionDigits="0" locale="es_MX" /></h:outputText> kcal</strong></div>
+                    <div><span class="texto-ayuda">Ajuste</span><strong><h:outputText value="#{expedienteBean.planGuardadoReciente.ajusteKcal}"><f:convertNumber maxFractionDigits="0" locale="es_MX" /></h:outputText> kcal</strong></div>
+                    <div class="meta"><span class="texto-ayuda">Meta calórica</span><strong><h:outputText value="#{expedienteBean.planGuardadoReciente.metaKcal}"><f:convertNumber maxFractionDigits="0" locale="es_MX" /></h:outputText> kcal</strong></div>
                 </div>
                 <h3>Cuadro de distribución</h3>
                 <table class="tabla-cuadro">
                     <thead><tr><th>Macronutriente</th><th>%</th><th>Gramos</th></tr></thead>
                     <tbody>
-                        <tr><td>Proteínas</td><td>#{expedienteBean.planGuardadoReciente.pctProteinas}</td><td>#{expedienteBean.planGuardadoReciente.gramosProteinas}</td></tr>
-                        <tr><td>Lípidos</td><td>#{expedienteBean.planGuardadoReciente.pctLipidos}</td><td>#{expedienteBean.planGuardadoReciente.gramosLipidos}</td></tr>
-                        <tr><td>Carbohidratos</td><td>#{expedienteBean.planGuardadoReciente.pctCarbohidratos}</td><td>#{expedienteBean.planGuardadoReciente.gramosCarbohidratos}</td></tr>
+                        <tr><td>Proteínas</td><td>#{expedienteBean.planGuardadoReciente.pctProteinas} %</td><td><h:outputText value="#{expedienteBean.planGuardadoReciente.gramosProteinas}"><f:convertNumber maxFractionDigits="1" locale="es_MX" /></h:outputText> g</td></tr>
+                        <tr><td>Lípidos</td><td>#{expedienteBean.planGuardadoReciente.pctLipidos} %</td><td><h:outputText value="#{expedienteBean.planGuardadoReciente.gramosLipidos}"><f:convertNumber maxFractionDigits="1" locale="es_MX" /></h:outputText> g</td></tr>
+                        <tr><td>Carbohidratos</td><td>#{expedienteBean.planGuardadoReciente.pctCarbohidratos} %</td><td><h:outputText value="#{expedienteBean.planGuardadoReciente.gramosCarbohidratos}"><f:convertNumber maxFractionDigits="1" locale="es_MX" /></h:outputText> g</td></tr>
                     </tbody>
                 </table>
             </section>
@@ -70,7 +70,7 @@
 
         <!-- PASO 2 · GRUPOS: total de equivalentes SMAE del día por grupo, calculado por Java. -->
         <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'grupos' and expedienteBean.borradorAlimenticio != null}" layout="block">
-            <section class="tarjeta">
+            <section class="tarjeta tarjeta-paso">
                 <h2>Equivalentes SMAE por grupo</h2>
                 <p class="texto-ayuda">Total de equivalentes del día que Java calculó para cumplir la meta y los macros.</p>
                 <table class="tabla-cuadro">
@@ -90,7 +90,7 @@
 
         <!-- PASO 3 · TIEMPOS: cómo se reparten los grupos entre los cinco tiempos de comida. -->
         <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'tiempos' and expedienteBean.borradorAlimenticio != null}" layout="block">
-            <section class="tarjeta">
+            <section class="tarjeta tarjeta-paso">
                 <h2>Distribución en tiempos de comida</h2>
                 <div class="plan-smae-tiempos">
                     <ui:repeat value="#{expedienteBean.filasTiempos}" var="fila">
@@ -113,13 +113,13 @@
         <!-- PASO 4 · DIETA: la IA elige los alimentos; aquí también están los platillos, los ajustes y la aprobación. -->
         <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'dieta'}" layout="block">
         <div class="acciones-form">
+            <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('tiempos')}" process="@this" update="@form"
+                             rendered="#{expedienteBean.borradorAlimenticio != null}" styleClass="btn-secundario" />
             <p:commandButton id="btnDietaIa" value="Generar dieta con IA" icon="ui-icon-lightbulb"
                              action="#{expedienteBean.generarDietaIa}"
                              rendered="#{not empty expedienteBean.planesGuardados}"
                              disabled="#{not expedienteBean.iaConfigurada}"
                              process="@this" update="@form :growl" styleClass="btn-primario" />
-            <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('tiempos')}" process="@this" update="@form"
-                             rendered="#{expedienteBean.borradorAlimenticio != null}" styleClass="btn-secundario" />
         </div>
         <p:blockUI block="@form" trigger="btnDietaIa">
             Generando la dieta con IA… puede tardar hasta un minuto.

@@ -1078,3 +1078,17 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 .tabla-cuadro { width: 100%; border-collapse: collapse; }
 .tabla-cuadro th, .tabla-cuadro td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
 .paso-t-dieta { border-top-color: #22c55e; }
+
+/* Ajustes de armonía: las tarjetas de cada paso no repiten sombra dentro de la pestaña, y las barras de acciones
+   quedan alineadas con el contenido. */
+.tarjeta-paso { box-shadow: none; }
+.tarjeta-paso h2 { margin-top: 0; }
+.tarjeta-paso h3 { margin: 18px 0 8px; color: var(--verde-oscuro); }
+.datos-cuadro + .texto-ayuda { margin: 14px 0 0; }
+.acciones-superior { margin-top: 0; margin-bottom: 14px; justify-content: flex-end; }
+.pasos-dieta + .acciones-form, .tarjeta-paso + .acciones-form { margin-top: 4px; }
+.ia-platillos .badge { display: inline-block; margin-right: 8px; }
+.modo-prueba .badge { margin-left: 0; background: #fff; border: 1px solid #f59e0b; }
+.modo-prueba .badge-exito { border-color: var(--verde); }
+.paso-dieta a:hover { background: var(--fondo); border-radius: 8px; }
+.paso-actual a:hover { background: transparent; }

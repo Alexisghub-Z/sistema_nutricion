@@ -1052,3 +1052,29 @@ span:has(> .ui-datepicker-trigger) > .ui-datepicker-trigger.ui-button { flex: 0 
 /* Dieta con IA: equivalentes que no cuadran */
 .alerta-discrepancias { margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; }
 .alerta-discrepancias ul { margin: 6px 0; padding-left: 20px; }
+
+/* ==========================================================
+   Asistente de 4 pasos del plan alimenticio (Cuadro, Grupos, Tiempos y Dieta).
+   Misma distribución que la pantalla Dietas de paulnutriologo: indicador de pasos con un color por paso.
+   ========================================================== */
+.pasos-dieta { display: flex; gap: 10px; list-style: none; margin: 0 0 16px; padding: 0; flex-wrap: wrap; }
+.paso-dieta { flex: 1 1 180px; border: 1px solid var(--borde); border-radius: 10px; background: var(--blanco); border-top: 4px solid var(--borde-fuerte); }
+.paso-dieta a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--texto); text-decoration: none; }
+.paso-numero { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--fondo); font-weight: 700; flex: none; }
+.paso-textos { display: flex; flex-direction: column; }
+.paso-nombre { font-weight: 700; }
+.paso-pista { font-size: 13px; color: var(--texto-suave); }
+.paso-t-cuadro { border-top-color: #3b82f6; }
+.paso-t-grupos { border-top-color: #8b5cf6; }
+.paso-t-tiempos { border-top-color: #f59e0b; }
+.paso-actual { box-shadow: 0 0 0 2px var(--verde) inset; background: var(--verde-claro); }
+.paso-hecho .paso-numero { background: var(--verde); color: #fff; }
+.datos-cuadro { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.datos-cuadro dt { color: var(--texto-suave); }
+.datos-cuadro dd { margin: 0; font-weight: 600; }
+.resultado-cuadro { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.resultado-cuadro > div { border: 1px solid var(--borde); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; }
+.resultado-cuadro .meta { background: var(--verde-tenue); border-color: var(--verde); }
+.tabla-cuadro { width: 100%; border-collapse: collapse; }
+.tabla-cuadro th, .tabla-cuadro td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+.paso-t-dieta { border-top-color: #22c55e; }

@@ -335,6 +335,7 @@ public class ExpedienteBean implements Serializable {
         descartarBorradorAlimenticio();
         try {
             borradorAlimenticio = planAlimenticioFacade.generar(pacienteId, usuarioClinicoId());
+            pasoDieta = "grupos"; // al terminar el cálculo se avanza al siguiente paso, como en paulnutriologo
         } catch (Exception e) {
             Mensajes.error(e);
         }
@@ -363,6 +364,7 @@ public class ExpedienteBean implements Serializable {
         try {
             borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
             avisarSegunCuadre();
+            pasoDieta = "dieta";
         } catch (Exception e) {
             Mensajes.error(e);
         }
@@ -414,6 +416,131 @@ public class ExpedienteBean implements Serializable {
     /** La vista lo usa para habilitar o no los botones de IA. */
     public boolean isIaConfigurada() {
         return platillosService.iaConfigurada();
+    }
+
+    // ------------------------------------------------------------------ asistente de 4 pasos
+    // La pestaña "Plan alimenticio" sigue el mismo recorrido que la pantalla Dietas de paulnutriologo:
+    //   1 Cuadro (datos y meta calórica) -> 2 Grupos (equivalentes SMAE) -> 3 Tiempos (reparto del día)
+    //   -> 4 Dieta (los platillos, con IA). El cálculo sigue siendo de Java; esto solo organiza la pantalla.
+
+    /** Paso visible: cuadro, grupos, tiempos o dieta. */
+    private String pasoDieta = "cuadro";
+
+    /** Una fila de la tabla del paso 2: un grupo SMAE y el total de equivalentes del día. */
+    public static final class FilaGrupo implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String grupo;
+        private final double equivalentes;
+
+        FilaGrupo(String grupo, double equivalentes) {
+            this.grupo = grupo;
+            this.equivalentes = equivalentes;
+        }
+
+        public String getGrupo() { return grupo; }
+        public double getEquivalentes() { return equivalentes; }
+    }
+
+    /** Una tarjeta del paso 3: un tiempo de comida y sus grupos con equivalentes (p. ej. "Cereales 2"). */
+    public static final class FilaTiempo implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String etiqueta;
+        private final List<String> grupos;
+
+        FilaTiempo(String etiqueta, List<String> grupos) {
+            this.etiqueta = etiqueta;
+            this.grupos = grupos;
+        }
+
+        public String getEtiqueta() { return etiqueta; }
+        public List<String> getGrupos() { return grupos; }
+    }
+
+    public String getPasoDieta() { return pasoDieta; }
+
+    /** Cambia de paso. Grupos y Tiempos necesitan el borrador SMAE; Cuadro y Dieta siempre se pueden abrir. */
+    public void irAPaso(String paso) {
+        if (!"cuadro".equals(paso) && !"grupos".equals(paso) && !"tiempos".equals(paso) && !"dieta".equals(paso)) {
+            return;
+        }
+        if (("grupos".equals(paso) || "tiempos".equals(paso)) && borradorAlimenticio == null) {
+            Mensajes.error("Primero genera el borrador SMAE en el paso Cuadro.");
+            return;
+        }
+        pasoDieta = paso;
+    }
+
+    /** El plan de tratamiento (cálculo dietético) más reciente del paciente, o null si no hay. */
+    public PlanTratamiento getPlanGuardadoReciente() {
+        return planesGuardados.isEmpty() ? null : planesGuardados.get(0);
+    }
+
+    /** ¿El paso tiene ya su trabajo hecho? Se mira lo producido, no si se visitó (palomita en el indicador). */
+    public boolean pasoHecho(String paso) {
+        switch (paso) {
+            case "cuadro":
+                return !planesGuardados.isEmpty();
+            case "grupos":
+            case "tiempos":
+                return borradorAlimenticio != null;
+            default:
+                return borradorAlimenticio != null && (borradorAlimenticio.isGeneradaConIa() || borradorAlimenticio.isConPlatillos());
+        }
+    }
+
+    /** Texto breve bajo el nombre del paso: lo que produjo, o su pista si aún no hay nada. */
+    public String resumenPaso(String paso) {
+        PlanTratamiento guardado = getPlanGuardadoReciente();
+        switch (paso) {
+            case "cuadro":
+                return guardado == null ? "Datos y meta calórica" : Math.round(guardado.getMetaKcal()) + " kcal";
+            case "grupos":
+                return borradorAlimenticio == null ? "Equivalentes SMAE" : getFilasGrupos().size() + " grupos";
+            case "tiempos":
+                return borradorAlimenticio == null ? "Reparto del día" : "5 tiempos";
+            default:
+                if (borradorAlimenticio == null) {
+                    return "Los platillos";
+                }
+                return borradorAlimenticio.isGeneradaConIa() ? "Dieta con IA" : "Borrador SMAE";
+        }
+    }
+
+    /** Total de equivalentes por grupo en el borrador, en el orden en que aparecen. */
+    public List<FilaGrupo> getFilasGrupos() {
+        java.util.Map<String, Integer> medios = new java.util.LinkedHashMap<>();
+        if (borradorAlimenticio != null) {
+            for (com.nutricion.entidades.PorcionPlan p : borradorAlimenticio.getPorciones()) {
+                Integer actual = medios.get(p.getGrupo());
+                medios.put(p.getGrupo(), (actual == null ? 0 : actual) + p.getMediosEquivalentes());
+            }
+        }
+        List<FilaGrupo> filas = new ArrayList<>();
+        for (java.util.Map.Entry<String, Integer> e : medios.entrySet()) {
+            filas.add(new FilaGrupo(e.getKey(), e.getValue() / 2.0));
+        }
+        return filas;
+    }
+
+    /** Por cada tiempo de comida, sus grupos con equivalentes ("Cereales 2"). */
+    public List<FilaTiempo> getFilasTiempos() {
+        List<FilaTiempo> filas = new ArrayList<>();
+        for (TiempoComida tiempo : TiempoComida.values()) {
+            java.util.Map<String, Integer> medios = new java.util.LinkedHashMap<>();
+            if (borradorAlimenticio != null) {
+                for (com.nutricion.entidades.PorcionPlan p : borradorAlimenticio.porcionesDe(tiempo)) {
+                    Integer actual = medios.get(p.getGrupo());
+                    medios.put(p.getGrupo(), (actual == null ? 0 : actual) + p.getMediosEquivalentes());
+                }
+            }
+            List<String> partes = new ArrayList<>();
+            for (java.util.Map.Entry<String, Integer> e : medios.entrySet()) {
+                double eq = e.getValue() / 2.0;
+                partes.add(e.getKey() + " · " + (eq == Math.rint(eq) ? Long.toString((long) eq) : Double.toString(eq)));
+            }
+            filas.add(new FilaTiempo(tiempo.getEtiqueta(), partes));
+        }
+        return filas;
     }
 
     public AjustesPlan getAjustesPlan() { return ajustesPlan; }

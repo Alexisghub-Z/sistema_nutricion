@@ -9,26 +9,124 @@
         <h:panelGroup rendered="#{empty expedienteBean.planesGuardados}" layout="block" styleClass="alerta-solo-lectura">
             Guarda primero la meta y los macros en Cálculo dietético.
         </h:panelGroup>
+        <!-- Indicador de pasos, igual al de la pantalla Dietas de paulnutriologo: Cuadro, Grupos, Tiempos y Dieta. -->
+        <ol class="pasos-dieta">
+            <ui:repeat value="#{['cuadro','grupos','tiempos','dieta']}" var="paso" varStatus="st">
+                <li class="paso-dieta paso-t-#{paso} #{expedienteBean.pasoDieta == paso ? 'paso-actual' : ''} #{expedienteBean.pasoHecho(paso) ? 'paso-hecho' : ''}">
+                    <p:commandLink action="#{expedienteBean.irAPaso(paso)}" process="@this" update="@form :growl">
+                        <span class="paso-numero">#{expedienteBean.pasoHecho(paso) and expedienteBean.pasoDieta != paso ? '✓' : st.index + 1}</span>
+                        <span class="paso-textos">
+                            <span class="paso-nombre">#{paso == 'cuadro' ? 'Cuadro' : (paso == 'grupos' ? 'Grupos' : (paso == 'tiempos' ? 'Tiempos' : 'Dieta'))}</span>
+                            <span class="paso-pista">#{expedienteBean.resumenPaso(paso)}</span>
+                        </span>
+                    </p:commandLink>
+                </li>
+            </ui:repeat>
+        </ol>
+
+        <!-- Siempre presente (fuera de los pasos): otras pestañas actualizan este panel por su id. -->
+        <h:panelGroup id="revisionCatalogoSmae" layout="block">
+            <ui:include src="/WEB-INF/fragmentos/revision-catalogo-smae.xhtml" />
+        </h:panelGroup>
+
+        <!-- PASO 1 · CUADRO: datos del paciente, resultado y cuadro de distribución de macros (lectura). -->
+        <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'cuadro' and not empty expedienteBean.planesGuardados}" layout="block">
+            <section class="tarjeta">
+                <h2>Datos del paciente</h2>
+                <dl class="datos-cuadro">
+                    <dt>Paciente</dt><dd>#{expedienteBean.paciente.nombre} · #{expedienteBean.paciente.edad} años</dd>
+                    <dt>Peso · Talla</dt><dd>#{expedienteBean.planGuardadoReciente.pesoUsado} kg · #{expedienteBean.planGuardadoReciente.tallaUsada} m</dd>
+                    <dt>Fórmula · Actividad</dt><dd>#{expedienteBean.planGuardadoReciente.formula.etiqueta} · #{expedienteBean.planGuardadoReciente.factorActividad.etiqueta}</dd>
+                    <dt>Objetivo</dt><dd>#{expedienteBean.planGuardadoReciente.objetivo.etiqueta}</dd>
+                </dl>
+                <p class="texto-ayuda">Para cambiar estos datos usa la pestaña <strong>Cálculo dietético</strong> y guarda el plan.</p>
+            </section>
+            <section class="tarjeta">
+                <h2>Resultado</h2>
+                <div class="resultado-cuadro">
+                    <div><span class="texto-ayuda">Gasto basal</span><strong>#{expedienteBean.planGuardadoReciente.geb} kcal</strong></div>
+                    <div><span class="texto-ayuda">Gasto total</span><strong>#{expedienteBean.planGuardadoReciente.gastoTotal} kcal</strong></div>
+                    <div><span class="texto-ayuda">Ajuste</span><strong>#{expedienteBean.planGuardadoReciente.ajusteKcal} kcal</strong></div>
+                    <div class="meta"><span class="texto-ayuda">Meta calórica</span><strong>#{expedienteBean.planGuardadoReciente.metaKcal} kcal</strong></div>
+                </div>
+                <h3>Cuadro de distribución</h3>
+                <table class="tabla-cuadro">
+                    <thead><tr><th>Macronutriente</th><th>%</th><th>Gramos</th></tr></thead>
+                    <tbody>
+                        <tr><td>Proteínas</td><td>#{expedienteBean.planGuardadoReciente.pctProteinas}</td><td>#{expedienteBean.planGuardadoReciente.gramosProteinas}</td></tr>
+                        <tr><td>Lípidos</td><td>#{expedienteBean.planGuardadoReciente.pctLipidos}</td><td>#{expedienteBean.planGuardadoReciente.gramosLipidos}</td></tr>
+                        <tr><td>Carbohidratos</td><td>#{expedienteBean.planGuardadoReciente.pctCarbohidratos}</td><td>#{expedienteBean.planGuardadoReciente.gramosCarbohidratos}</td></tr>
+                    </tbody>
+                </table>
+            </section>
+            <div class="acciones-form">
+                <p:commandButton value="Generar borrador SMAE y continuar" icon="ui-icon-arrowthick-1-e"
+                                 action="#{expedienteBean.generarPlanAlimenticio}"
+                                 process="@this" update="@form :growl" styleClass="btn-primario" />
+                <p:commandButton value="Revisar catálogo SMAE" action="#{expedienteBean.revisarCatalogoSmae}"
+                                 process="@this" update="revisionCatalogoSmae :growl" styleClass="btn-secundario" />
+            </div>
+        </h:panelGroup>
+
+        <!-- PASO 2 · GRUPOS: total de equivalentes SMAE del día por grupo, calculado por Java. -->
+        <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'grupos' and expedienteBean.borradorAlimenticio != null}" layout="block">
+            <section class="tarjeta">
+                <h2>Equivalentes SMAE por grupo</h2>
+                <p class="texto-ayuda">Total de equivalentes del día que Java calculó para cumplir la meta y los macros.</p>
+                <table class="tabla-cuadro">
+                    <thead><tr><th>Grupo</th><th>Equivalentes al día</th></tr></thead>
+                    <tbody>
+                        <ui:repeat value="#{expedienteBean.filasGrupos}" var="fila">
+                            <tr><td>#{fila.grupo}</td><td><h:outputText value="#{fila.equivalentes}"><f:convertNumber maxFractionDigits="1" locale="es_MX" /></h:outputText></td></tr>
+                        </ui:repeat>
+                    </tbody>
+                </table>
+            </section>
+            <div class="acciones-form">
+                <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('cuadro')}" process="@this" update="@form" styleClass="btn-secundario" />
+                <p:commandButton value="Siguiente: Tiempos" action="#{expedienteBean.irAPaso('tiempos')}" process="@this" update="@form" styleClass="btn-primario" />
+            </div>
+        </h:panelGroup>
+
+        <!-- PASO 3 · TIEMPOS: cómo se reparten los grupos entre los cinco tiempos de comida. -->
+        <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'tiempos' and expedienteBean.borradorAlimenticio != null}" layout="block">
+            <section class="tarjeta">
+                <h2>Distribución en tiempos de comida</h2>
+                <div class="plan-smae-tiempos">
+                    <ui:repeat value="#{expedienteBean.filasTiempos}" var="fila">
+                        <section class="comparativo-card">
+                            <h3>#{fila.etiqueta}</h3>
+                            <ul>
+                                <ui:repeat value="#{fila.grupos}" var="g"><li>#{g}</li></ui:repeat>
+                                <h:panelGroup rendered="#{empty fila.grupos}"><li class="texto-ayuda">Sin equivalentes</li></h:panelGroup>
+                            </ul>
+                        </section>
+                    </ui:repeat>
+                </div>
+            </section>
+            <div class="acciones-form">
+                <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('grupos')}" process="@this" update="@form" styleClass="btn-secundario" />
+                <p:commandButton value="Siguiente: Dieta" action="#{expedienteBean.irAPaso('dieta')}" process="@this" update="@form" styleClass="btn-primario" />
+            </div>
+        </h:panelGroup>
+
+        <!-- PASO 4 · DIETA: la IA elige los alimentos; aquí también están los platillos, los ajustes y la aprobación. -->
+        <h:panelGroup rendered="#{expedienteBean.pasoDieta == 'dieta'}" layout="block">
         <div class="acciones-form">
-            <p:commandButton value="Generar borrador SMAE" action="#{expedienteBean.generarPlanAlimenticio}"
-                             rendered="#{not empty expedienteBean.planesGuardados}"
-                             process="@this" update="@form :growl" styleClass="btn-primario" />
             <p:commandButton id="btnDietaIa" value="Generar dieta con IA" icon="ui-icon-lightbulb"
                              action="#{expedienteBean.generarDietaIa}"
                              rendered="#{not empty expedienteBean.planesGuardados}"
                              disabled="#{not expedienteBean.iaConfigurada}"
                              process="@this" update="@form :growl" styleClass="btn-primario" />
-            <p:commandButton value="Revisar catálogo SMAE" action="#{expedienteBean.revisarCatalogoSmae}"
-                             process="@this" update="revisionCatalogoSmae :growl" styleClass="btn-secundario" />
+            <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('tiempos')}" process="@this" update="@form"
+                             rendered="#{expedienteBean.borradorAlimenticio != null}" styleClass="btn-secundario" />
         </div>
         <p:blockUI block="@form" trigger="btnDietaIa">
             Generando la dieta con IA… puede tardar hasta un minuto.
         </p:blockUI>
-        <h:panelGroup id="revisionCatalogoSmae" layout="block">
-            <ui:include src="/WEB-INF/fragmentos/revision-catalogo-smae.xhtml" />
         </h:panelGroup>
 
-        <h:panelGroup id="borradorAlimenticio" rendered="#{expedienteBean.borradorAlimenticio != null}" layout="block" styleClass="tarjeta">
+        <h:panelGroup id="borradorAlimenticio" rendered="#{expedienteBean.borradorAlimenticio != null and expedienteBean.pasoDieta == 'dieta'}" layout="block" styleClass="tarjeta">
             <h2>Borrador para revisión</h2>
             <ui:include src="/WEB-INF/fragmentos/resumen-plan-alimenticio.xhtml">
                 <ui:param name="plan" value="#{expedienteBean.borradorAlimenticio}" />

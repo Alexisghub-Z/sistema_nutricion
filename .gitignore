@@ -12,3 +12,7 @@ $*/
 # Índices y OCR locales del material docente (los PDF originales no se versionan).
 .cache/
 .playwright-cli/
+
+# Configuración privada de Google Calendar
+client_secret*.json
+nutrivida-calendar.properties*

@@ -79,6 +79,11 @@
                         Acciones por cita: Confirmar (si está pendiente o apartada), Editar o reprogramar (si aún no tiene consulta) y Cancelar (con confirmación). Tras cada cambio se redibuja el calendario.
                     </ui:remove>
                     <p:column headerText="Acciones" style="width:180px">
+                        <h:link id="atender" outcome="/vistas/pacientes/expediente" value="Atender" styleClass="enlace-paciente"
+                                rendered="#{loginBean.puedeVerExpedientes and (c.estado.name() eq 'PENDIENTE' or c.estado.name() eq 'CONFIRMADA')}">
+                            <f:param name="id" value="#{c.paciente.id}" />
+                            <f:param name="cita" value="#{c.id}" />
+                        </h:link>
                         <p:commandButton icon="ui-icon-check" title="Confirmar"
                                          action="#{agendaBean.cambiarEstado(c, 'CONFIRMADA')}"
                                          rendered="#{c.estado.name() eq 'PENDIENTE' or c.estado.name() eq 'APARTADA'}"

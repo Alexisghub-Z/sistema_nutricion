@@ -15,9 +15,9 @@ import java.util.TimeZone;
  * no pasa nada por nuestro servidor hacia Google. Es lo contrario de la sincronización del consultorio
  * (SincronizadorCalendario), que sí usa OAuth del nutriólogo.
  *
- * Privacidad: el evento solo lleva el nombre del consultorio, la dirección y el código de la cita; nunca
- * datos clínicos. Las fechas van en UTC (formato yyyyMMdd'T'HHmmss'Z') para que Google las convierta a la
- * zona horaria del paciente.
+ * El evento lleva el nombre y la dirección del consultorio, además del intervalo de la cita.
+ * Las fechas van en UTC (formato yyyyMMdd'T'HHmmss'Z') para que Google las convierta a la zona
+ * horaria del paciente.
  */
 public final class EnlaceCalendario {
 
@@ -43,7 +43,6 @@ public final class EnlaceCalendario {
         return "https://calendar.google.com/calendar/render?action=TEMPLATE"
                 + "&text=" + codificar("Consulta nutricional · " + consultorio)
                 + "&dates=" + utc(inicio) + "/" + utc(fin)
-                + "&details=" + codificar("Código de tu cita: " + cita.getCodigo())
                 + "&location=" + codificar(lugar);
     }
 

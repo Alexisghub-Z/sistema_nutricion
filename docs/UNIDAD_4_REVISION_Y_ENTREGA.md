@@ -311,7 +311,7 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 29-11-2026; el 2-12 se corrigieron los cinco defectos de QA pendientes sin cambiar el conteo. De las 44 historias, **26 están probadas en local, 12 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 2-12-2026 con el recorrido de Google Calendar real, el cierre de citas desde Expediente y el criterio de gráficas de HU-09. De las 44 historias, **27 están probadas en local, 11 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
@@ -323,17 +323,17 @@ Matriz actualizada el 29-11-2026; el 2-12 se corrigieron los cinco defectos de Q
 | HU-06 | Probada en local | Nutrición creó un expediente. Se rechazó el alta sin nombre, nacimiento, correo y teléfono. Los antecedentes heredofamiliares y los personales patológicos y no patológicos persistieron al iniciar una nueva sesión. La edición de nombre y teléfono conserva los antecedentes guardados. |
 | HU-07 | Probada en local | Las restricciones del catálogo y del texto libre persisten y se consultan en Plan alimenticio. Edge comprobó la exclusión por lactosa, el bloqueo por una restricción nueva y el aviso para texto que el catálogo inicial no puede verificar. |
 | HU-08 | Probada en local | El IMC se recalculó en pantalla al cambiar el peso. Se rechazaron entradas por debajo y por encima del rango configurado para peso, talla, grasa, masa muscular, grasa visceral y agua. Una nueva sesión confirmó que los intentos inválidos dejaron el historial vacío. Las seis mediciones válidas y el IMC se recuperaron en la consulta fechada. |
-| HU-09 | Probada en local | Cuatro gráficas visibles, dos consultas del mismo día representadas y filtro por fechas aplicado y limpiado en Edge. |
+| HU-09 | Parcial | Cuatro gráficas visibles, dos consultas del mismo día representadas y filtro por fechas aplicado y limpiado en Edge. Queda confirmar con OSMO si Evolución debe incluir talla, grasa visceral y agua, que ya se registran. |
 | HU-10 | Parcial | Se guardó un texto distinto en cada uno de los siete apartados. Los siete reaparecieron al abrir el borrador y quedaron en solo lectura al reabrir la consulta cerrada. Queda confirmar con el consultorio el contenido de los apartados. |
 | HU-11 | Probada en local | Nueve indicadores con valor previo y cambio numérico y porcentual. Con datos ficticios, el último plan resaltó el sentido del cambio en peso para pérdida y mantenimiento y en músculo para ganancia. |
 | HU-12 | Probada en local | Carga y descarga de PDF, JPG y PNG hasta 10 MB, con fecha de carga. Se comprobó rechazo por tamaño y firma incorrecta, y acceso limitado por rol y consultorio. |
 | HU-13 | Probada en local | Laboratorio, Estudio y Fotografía de progreso se asignan al subir. La tabla filtra cada categoría. |
 | HU-14 | Probada en local | Línea de tiempo por fecha de la foto y comparación lado a lado de dos fechas distintas. |
 | HU-15 | Probada en local | Duración, anticipación y varios bloques por día y consultorio, editados en una cuadrícula semanal con arrastre. El guardado de parámetros y horario revierte juntos ante un error de validación. Edge creó 09:00–11:00 y 16:00–18:00 arrastrando y 13:00–14:00 con un clic, movió y redimensionó bloques con ratón y teclado, quitó bloques con la ×, unió bloques encimados y conservó todo al recargar. La reserva ofreció solo 09:00, 10:00, 13:00, 16:00 y 17:00. En móvil se probaron el toque y la presión larga con arrastre. Pasaron 21 comprobaciones Java. |
-| HU-16 | Parcial | Ejecución automática observada en Payara. Con un proveedor ficticio se verificó importar ocupaciones, publicar, reprogramar y cancelar citas. Los intervalos ocupados se verificaron en Edge contra MySQL. Queda conectar una cuenta de Google y verificar el ciclo externo de punta a punta. |
-| HU-17 | Probada en local | Recepción vio los estados Pendiente, Confirmada y Cancelada. La reprogramación a un turno ocupado se rechazó y conservó las dos citas. La hora libre se guardó y persistió al recargar. La cancelación desde recepción liberó el turno en la reserva pública. |
+| HU-16 | Probada en local | Con una cuenta de Google vinculada, una cita ficticia apareció en el calendario principal y el temporizador importó un evento ocupado, que se comprobó en Edge y MySQL. Tras retirar el evento y la cita ficticia se recuperó el turno. Las pruebas con proveedor ficticio cubren también reprogramación y cancelación. |
+| HU-17 | Probada en local | Recepción vio los estados Pendiente, Confirmada y Cancelada. La reprogramación a un turno ocupado se rechazó y la cancelación liberó el turno en la reserva pública. Con un expediente ficticio, guardar el borrador conservó el estado y cerrar la consulta marcó la cita asociada como **Completada**, tanto desde Agenda → Atender como desde Expediente. |
 | HU-18 | Probada en local | Margen de 5 a 1440 minutos por consultorio. Un temporizador publica avisos con día, hora, paciente y motivo en las vistas de administración y nutrición. Se verificaron en Edge la actualización automática, la separación por rol y consultorio, la cancelación y la reprogramación. |
-| HU-19 | Parcial | El enlace público excluye citas activas y bloques importados de su consultorio. Se verificó rechazo al confirmar un turno abierto antes del bloqueo. Queda validar con la cuenta real. |
+| HU-19 | Probada en local | El enlace público sin sesión excluye citas activas y bloques importados de su consultorio. Con una cuenta real y un evento ficticio se observó que desapareció el turno exacto y volvió a ofrecerse al retirar el evento. También se verificó el rechazo de un turno seleccionado antes de que se bloqueara con un proveedor ficticio. |
 | HU-20 | Probada en local | Dos reservas simultáneas del mismo turno y consultorio dejaron una cita. Un segundo consultorio pudo reservar esa misma hora. |
 | HU-21 | Parcial | Aviso con fecha, hora, ubicación y código de cita. En Edge se comprobó aceptación y rechazo con SMTP ficticio y la reserva conservó su código en ambos casos. El cliente de WhatsApp pasó las pruebas con HTTP ficticio. Falta verificar la entrega con cuentas reales autorizadas. |
 | HU-22 | Parcial | Se comprobaron la precarga de peso, talla y grasa, el GEB y GET de las cinco fórmulas con un paciente ficticio y el recálculo al cambiar el factor de actividad. Katch-McArdle y Cunningham muestran un aviso cuando falta la grasa e impiden guardar. Queda validar los coeficientes, factores y rangos con el nutriólogo. |
@@ -362,7 +362,7 @@ Historias técnicas: HT-03 y HT-08 cuentan con [ARQUITECTURA.md](ARQUITECTURA.md
 
 1. Confirmar los siete apartados de la nota con el consultorio (HU-10) y revisar con el nutriólogo los coeficientes, factores y rangos del cálculo (HU-22).
 2. Validar con el consultorio el catálogo SMAE inicial, la cobertura de alérgenos y las tolerancias. Continuar con el catálogo autorizado, los ajustes en lenguaje natural y el repertorio regional (HU-25 a HU-27 y HU-29).
-3. Validar Calendar y correo o WhatsApp con cuentas autorizadas. Validar con cuentas reales de Meta y del proveedor de IA el asistente y su bandeja (HU-35, HU-36 y HU-40) y continuar con agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34); validar también HU-16, HU-19 y HU-21.
+3. Validar el correo o WhatsApp de confirmación con cuentas autorizadas (HU-21). Validar con cuentas reales de Meta y del proveedor de IA el asistente y su bandeja (HU-35, HU-36 y HU-40) y continuar con agendar, reagendar, apartados y recordatorios a pacientes (HU-30 a HU-34).
 
 ### Revisión con el consultorio
 

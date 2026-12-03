@@ -55,8 +55,7 @@ o desbloquéalas. Desactivar una cuenta cierra su sesión abierta.
 
 Los cambios se reflejan de inmediato en los horarios que ofrece la reservación pública.
 
-**Google Calendar.** Con la configuración de Google en el servidor, **Vincular Google Calendar** importa
-los eventos ocupados como bloqueos y publica las citas como «Consulta NutriVida», cada cinco minutos.
+**Google Calendar.** En Windows, si tienes el JSON del cliente configurado para NutriVida en **Descargas**, el **Run** de NetBeans prepara su dominio local de Payara. Después, desde **Horarios**, pulsa **Vincular Google Calendar** y autoriza tu Gmail. El temporizador importa los eventos ocupados y publica las citas como «Consulta NutriVida».
 
 ## 3. Nutrición
 
@@ -76,6 +75,8 @@ nombre se abre el **expediente**:
 | Plan alimenticio | **Revisar catálogo SMAE**, **Generar borrador SMAE** de cinco tiempos, confirmar revisión, **Aprobar plan** y **Entregar al portal**. |
 
 El código del portal del paciente aparece en la cabecera del expediente; entrégalo al paciente.
+
+Para atender una cita programada, pulsa **Atender** en su fila de **Agenda**. Desde el expediente también puedes seleccionar **Cita de esta consulta**. Guardar el borrador conserva el estado de la cita. Al cerrar la consulta, la cita vinculada cambia a **Completada**.
 
 **Inicio (panel).** Citas de hoy, pacientes activos, ingresos del mes contra el anterior, asistencia por
 paciente y recordatorios de consulta. Se actualiza solo mientras está visible.

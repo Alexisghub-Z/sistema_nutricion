@@ -211,6 +211,8 @@ del WAR. La carga y la descarga están disponibles a administración y nutrició
 
 El botón **Actualizar datos** del expediente vuelve a leer la ficha y recalcula los resultados dietéticos que dependen de ella. Los campos de los formularios clínicos conservan lo que estás capturando.
 
+Desde **Agenda → Atender** se abre la consulta vinculada a esa cita. Si abres **Nueva consulta** en el expediente, el formulario propone la cita del día cuando es la única pendiente o confirmada y ya llegó su hora. Puedes elegir la cita correcta si hay varias o dejar **Sin cita** para una atención espontánea. Guardar un borrador conserva el estado de la cita. Al **Cerrar consulta** con el cobro registrado, la cita vinculada pasa a **Completada**.
+
 #### Consultar el panel, el comparativo y los pagos
 
 1. En **Horarios**, guarda **Periodo de pacientes activos** entre 7 y 365 días. El valor inicial es 60. **Inicio** cuenta una vez a cada paciente con una consulta cerrada o una cita ligada completada dentro de ese periodo. El panel visible actualiza los indicadores y citas cada 20 segundos.
@@ -299,11 +301,22 @@ Abre **Administración → Consultorio**. La sección **Consultorios con reserva
 
 La agenda puede usar el calendario principal de una cuenta de Google por consultorio. El ciclo cada cinco minutos toma los próximos 90 días. Los eventos ocupados aparecen como bloques en la agenda y restan disponibilidad en la reservación. Las citas próximas se publican con el título **Consulta NutriVida** y sin los datos del paciente. NutriVida conserva el último conjunto de bloqueos cuando falla la lectura.
 
-1. En el proyecto de Google Cloud habilita Calendar API. Configura la pantalla de consentimiento y un cliente OAuth de tipo **Aplicación web**. Registra la URL de retorno exacta `http://localhost:8080/sistema_nutricion-war/api/google/callback` para este despliegue. Si el proyecto está en modo de prueba, incluye la cuenta que autorizará Calendar. [OAuth de servidor de Google](https://developers.google.com/identity/protocols/oauth2/web-server).
-2. Configura en el dominio de Payara las propiedades JVM `nutricion.google.clientId`, `nutricion.google.clientSecret`, `nutricion.google.redirectUri` y `nutricion.google.clave`. Usa una clave aleatoria de 32 bytes codificada en Base64 y guárdala junto a la configuración privada del dominio. Los tokens de renovación en MySQL se cifran con esa clave y se vinculan al consultorio.
-3. Con una cuenta clínica, abre **Agenda → Horarios laborales → Vincular Google Calendar** y concede acceso al calendario principal. Después de un ciclo, consulta la hora de sincronización en la misma pantalla. **Desvincular** retira la autorización almacenada por NutriVida y los bloqueos importados.
+1. Habilita Calendar API en Google Cloud. Configura [Marca y Público](https://developers.google.com/workspace/guides/configure-oauth-consent) y, si está en pruebas, añade el correo que autorizará Calendar. En **Acceso a datos** agrega `https://www.googleapis.com/auth/calendar.events.owned`.
+2. Crea un [cliente OAuth de tipo Aplicación web](https://developers.google.com/identity/protocols/oauth2/web-server). Registra `http://localhost:8080/sistema_nutricion-war/api/google/callback` en **URI de redireccionamiento autorizados**. Guarda el archivo `client_secret_….json` en **Descargas** con su nombre original, fuera del repositorio. Si el Payara local usa otro puerto, registra la URL con ese puerto.
+3. En Windows, ejecuta **Run** sobre el EAR raíz `sistema_nutricion` en NetBeans. Antes de desplegar, el proyecto busca en Descargas el JSON que contiene el retorno del dominio local de Payara seleccionado. `scripts/desplegar-local.ps1` también lo busca. La primera ejecución crea `config/nutrivida-calendar.properties` con permisos privados de Windows. Las siguientes conservan el archivo y la clave. Si faltan datos o hay varios clientes compatibles, el mensaje de despliegue indica cómo continuar y la aplicación puede abrirse.
+4. En **Agenda → Horarios laborales**, pulsa **Vincular Google Calendar** y autoriza el Gmail registrado como usuario de prueba. Comprueba la hora de sincronización y que una reserva ficticia aparezca como **Consulta NutriVida**. **Desvincular** retira la autorización almacenada por NutriVida y los bloqueos importados.
 
-Se usa el alcance `calendar.events.owned`. El protocolo se puede probar en local sin cuenta con `scripts/probar-calendario-google.ps1`. La validación con una cuenta real está pendiente. [Alcances de Calendar](https://developers.google.com/workspace/calendar/api/auth) y [referencia de eventos](https://developers.google.com/workspace/calendar/api/v3/reference/events/list).
+Para elegir un JSON de otra carpeta o actualizar el secreto del mismo cliente, usa PowerShell con la cuenta de Windows que ejecuta Payara:
+
+```powershell
+.\scripts\configurar-calendario-google.ps1 -ArchivoOAuth "$env:USERPROFILE\Downloads\client_secret_NOMBRE_DEL_ARCHIVO.json"
+```
+
+Para otro entorno indica `-Payara`, `-Dominio` o `-UrlRetorno`. Las instalaciones que ya usan `nutricion.google.*` como propiedades JVM conservan su configuración.
+
+Se usa el alcance `calendar.events.owned`. `scripts/probar-calendario-google.ps1` verifica el protocolo con un proveedor ficticio. El recorrido con un consultorio vinculado se documenta en [Continuidad](CONTINUIDAD_UNIDAD_4.md). [Alcances de Calendar](https://developers.google.com/workspace/calendar/api/auth) y [referencia de eventos](https://developers.google.com/workspace/calendar/api/v3/reference/events/list).
+
+Desde **Reserva** y **Mi cita**, el botón **Agregar a mi Google Calendar** abre un evento con el título, el horario y la dirección del consultorio. El código para consultar o cancelar la cita queda en NutriVida.
 
 #### Probar los recordatorios de consulta (HU-18)
 
@@ -430,7 +443,7 @@ Periodo: **31-ago-2026 al 4-dic-2026** (14 semanas, 640 h por residente).
 
 El avance local incluye administración por consultorio, roles, bloqueo temporal, expediente clínico con
 adjuntos, agenda, recordatorios, reservación pública con confirmación configurable, cálculo dietético y portal.
-Calendar cuenta con sincronización probada con un proveedor ficticio y bloqueos verificados en MySQL y Edge.
+Calendar cuenta con pruebas Java y un recorrido bidireccional con Google Calendar en el entorno local. Se verificaron con datos ficticios la publicación de una cita, el bloqueo en la agenda y la reserva pública, y la recuperación del turno al retirar el evento.
 La [matriz de historias](docs/UNIDAD_4_REVISION_Y_ENTREGA.md#7-trazabilidad-de-historias-y-pendientes)
 indica qué se probó y qué criterios siguen pendientes. Conserva los requisitos de las siguientes secciones
 al ampliar el sistema.

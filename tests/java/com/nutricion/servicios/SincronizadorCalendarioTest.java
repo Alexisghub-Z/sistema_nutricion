@@ -6,6 +6,7 @@ import com.nutricion.entidades.Consultorio;
 import com.nutricion.entidades.EstadoCita;
 import com.nutricion.entidades.VinculoGoogleCalendar;
 import com.nutricion.util.ConfiguracionGoogle;
+import com.nutricion.util.EnlaceCalendario;
 import com.nutricion.util.ReglaNegocioException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -13,7 +14,10 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -50,6 +54,13 @@ public final class SincronizadorCalendarioTest {
         citas.cita.setFechaHora(Date.from(Instant.parse("2026-11-27T16:00:00Z")));
         citas.cita.setDuracionMinutos(30);
         citas.cita.setEstado(EstadoCita.PENDIENTE);
+        citas.cita.setCodigo("codigo-gestion-ficticio");
+        String enlacePaciente = URLDecoder.decode(EnlaceCalendario.google(citas.cita), StandardCharsets.UTF_8);
+        verificar(enlacePaciente.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE")
+                && enlacePaciente.contains("&text=Consulta nutricional · NutriVida&")
+                && enlacePaciente.contains("&dates=20261127T160000Z/20261127T163000Z&")
+                && !enlacePaciente.contains(citas.cita.getCodigo()),
+                "El enlace del paciente conserva el evento y excluye el código de gestión");
         CalendarioFicticio bloques = new CalendarioFicticio();
         SincronizadorCalendario sincronizador = new SincronizadorCalendario();
         inyectar(sincronizador, "calendario", bloques);
@@ -131,7 +142,47 @@ public final class SincronizadorCalendarioTest {
         } finally {
             servidor.stop(0);
         }
+        probarArchivoPrivado();
         System.out.println("RESULTADO " + comprobaciones + " comprobaciones de calendario correctas");
+    }
+
+    private static void probarArchivoPrivado() throws IOException {
+        Path dominio = Files.createTempDirectory("nutrivida-dominio-prueba");
+        Path config = Files.createDirectory(dominio.resolve("config"));
+        Path archivo = config.resolve("nutrivida-calendar.properties");
+        String propiedadDominio = "com.sun.aas.instanceRoot";
+        String dominioAnterior = System.getProperty(propiedadDominio);
+        String prefijo = "nutricion.google.";
+        try {
+            System.setProperty(propiedadDominio, dominio.toString());
+            String contenido = prefijo + "clientId=cliente-archivo\n"
+                    + prefijo + "clientSecret=secreto-archivo\n"
+                    + prefijo + "redirectUri=http://localhost:8080/demo/api/google/callback\n"
+                    + prefijo + "clave=";
+            Files.writeString(archivo, contenido + Base64.getEncoder().encodeToString(new byte[32]));
+            verificar("cliente-ficticio".equals(ConfiguracionGoogle.cargar().getCliente()),
+                    "El cliente JVM existente conserva precedencia sobre el archivo");
+            for (String campo : List.of("clientId", "clientSecret", "redirectUri", "clave")) {
+                System.clearProperty(prefijo + campo);
+            }
+            ConfiguracionGoogle configArchivo = ConfiguracionGoogle.cargar();
+            verificar(configArchivo != null && "cliente-archivo".equals(configArchivo.getCliente())
+                    && "token-ficticio".equals(configArchivo.descifrar(configArchivo.cifrar("token-ficticio", 1L), 1L)),
+                    "Lee el archivo privado del dominio y protege el token");
+            Files.writeString(archivo, contenido + "invalida");
+            verificar(ConfiguracionGoogle.cargar() == null, "Rechaza una clave inválida en el archivo");
+            Files.delete(archivo);
+            verificar(ConfiguracionGoogle.cargar() == null, "Calendar queda deshabilitado si falta el archivo");
+        } finally {
+            if (dominioAnterior == null) {
+                System.clearProperty(propiedadDominio);
+            } else {
+                System.setProperty(propiedadDominio, dominioAnterior);
+            }
+            Files.deleteIfExists(archivo);
+            Files.delete(config);
+            Files.delete(dominio);
+        }
     }
 
     private static void inyectar(Object bean, String nombre, Object valor) throws Exception {

@@ -18,6 +18,11 @@ try {
     # El despliegue debe apuntar a una copia independiente para no bloquear Clean and Build.
     & "$NetBeans\extide\ant\bin\ant.bat" -quiet "-Dj2ee.platform.classpath=$NetBeans\enterprise\modules\ext\javaee-api-8.0.jar" "-Dlibs.CopyLibs.classpath=$NetBeans\java\ant\extra\org-netbeans-modules-java-j2seproject-copylibstask.jar" clean dist
     if ($LASTEXITCODE -ne 0) { throw 'No se despliega: fallo la compilacion.' }
+    try {
+        & (Join-Path $PSScriptRoot 'configurar-calendario-google.ps1') -Automatico -Payara $Payara
+    } catch {
+        Write-Warning 'Calendar: no se pudo preparar la configuracion automatica. Revisa el apartado Vincular Google Calendar del README.'
+    }
     $destino = Join-Path $raizProyecto ('.cache\despliegues\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     [System.IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $raizProyecto 'dist\sistema_nutricion.ear'), $destino)
     foreach ($modulo in @('sistema_nutricion-ejb.jar', 'sistema_nutricion-war.war')) {

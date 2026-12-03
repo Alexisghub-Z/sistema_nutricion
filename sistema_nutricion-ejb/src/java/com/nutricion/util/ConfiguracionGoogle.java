@@ -1,21 +1,26 @@
 package com.nutricion.util;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Properties;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /** Configuración del servidor y protección de los tokens en MySQL. */
-// Los datos de la aplicación de Google (cliente, secreto, URL de retorno y clave de cifrado) se leen
-// de propiedades del sistema configuradas en Payara, nunca del código fuente. Además cifra los tokens
-// de OAuth antes de guardarlos en la base.
+// Los datos se leen de las propiedades JVM existentes o del archivo privado del dominio Payara.
 public final class ConfiguracionGoogle {
 
+    private static final String PREFIJO = "nutricion.google.";
+    private static final String[] CAMPOS = {"clientId", "clientSecret", "redirectUri", "clave"};
     // AES-GCM usa un vector de inicialización (IV) de 12 bytes, nuevo y aleatorio en cada cifrado.
     private static final int LONGITUD_IV = 12;
     private static final SecureRandom ALEATORIO = new SecureRandom();
@@ -36,11 +41,12 @@ public final class ConfiguracionGoogle {
      * integración con Calendar queda deshabilitada en lugar de fallar.
      */
     public static ConfiguracionGoogle cargar() {
-        String cliente = System.getProperty("nutricion.google.clientId", "").trim();
-        String secreto = System.getProperty("nutricion.google.clientSecret", "").trim();
+        Properties datos = leerPropiedades();
+        String cliente = datos.getProperty(PREFIJO + "clientId", "").trim();
+        String secreto = datos.getProperty(PREFIJO + "clientSecret", "").trim();
         try {
-            URI retorno = URI.create(System.getProperty("nutricion.google.redirectUri", "").trim());
-            byte[] clave = Base64.getDecoder().decode(System.getProperty("nutricion.google.clave", "").trim());
+            URI retorno = URI.create(datos.getProperty(PREFIJO + "redirectUri", "").trim());
+            byte[] clave = Base64.getDecoder().decode(datos.getProperty(PREFIJO + "clave", "").trim());
             // La URL de retorno debe terminar en /api/google/callback, sin usuario, parámetros ni fragmento, y
             // usar HTTPS; solo se admite HTTP en localhost para pruebas.
             boolean local = "localhost".equals(retorno.getHost()) || "127.0.0.1".equals(retorno.getHost());
@@ -53,6 +59,28 @@ public final class ConfiguracionGoogle {
                     ? null : new ConfiguracionGoogle(cliente, secreto, retorno, clave);
         } catch (IllegalArgumentException e) {
             return null;
+        }
+    }
+
+    private static Properties leerPropiedades() {
+        Properties datos = new Properties();
+        for (String campo : CAMPOS) {
+            String nombre = PREFIJO + campo;
+            String valor = System.getProperty(nombre, "").trim();
+            if (!valor.isEmpty()) {
+                datos.setProperty(nombre, valor);
+            }
+        }
+        String raiz = System.getProperty("com.sun.aas.instanceRoot", "");
+        // Una instalación que usa propiedades JVM conserva el mismo cliente y la misma clave.
+        if (!datos.isEmpty() || raiz.isEmpty()) {
+            return datos;
+        }
+        try (InputStream archivo = Files.newInputStream(Paths.get(raiz, "config", "nutrivida-calendar.properties"))) {
+            datos.load(archivo);
+            return datos;
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            return new Properties();
         }
     }
 

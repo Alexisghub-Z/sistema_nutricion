@@ -1,9 +1,11 @@
 package com.nutricion.web.beans;
 
 import com.nutricion.entidades.Alergia;
+import com.nutricion.entidades.Cita;
 import com.nutricion.entidades.ArchivoAdjunto;
 import com.nutricion.entidades.CategoriaArchivo;
 import com.nutricion.entidades.Consulta;
+import com.nutricion.entidades.EstadoCita;
 import com.nutricion.entidades.FactorActividad;
 import com.nutricion.entidades.FormulaEnergetica;
 import com.nutricion.entidades.ObjetivoTratamiento;
@@ -113,12 +115,14 @@ public class ExpedienteBean implements Serializable {
     private Paciente paciente;
     private List<Consulta> historial = new ArrayList<>();
     /** Próxima cita pendiente o confirmada del paciente, para la cabecera del expediente. */
-    private com.nutricion.entidades.Cita proximaCita;
+    private Cita proximaCita;
     // Catálogo de alergias para los checkboxes e ids marcados para este paciente.
     private List<Alergia> catalogoAlergias = new ArrayList<>();
     private List<Long> alergiasSeleccionadas = new ArrayList<>();
     // Consulta que se captura o se consulta en la pestaña de consulta, y pestaña visible del p:tabView.
     private Consulta consultaActual = new Consulta();
+    private List<Cita> citasParaConsulta = Collections.emptyList();
+    private Long citaConsultaId;
     private int tabActivo = 0;
 
     // Evolución (HU-09, HU-11)
@@ -177,6 +181,7 @@ public class ExpedienteBean implements Serializable {
         // Solo si no hay ya una consulta en curso se prepara una nueva.
         if (paciente != null && consultaActual.getPaciente() == null) {
             prepararNuevaConsulta();
+            abrirCita(contexto.getExternalContext().getRequestParameterMap().get("cita"));
         }
         if (paciente != null) {
             // Los adjuntos se filtran en el EJB por consultorio y rol.
@@ -256,6 +261,44 @@ public class ExpedienteBean implements Serializable {
         Consulta ultima = getUltimaConsulta();
         if (ultima != null && ultima.getTalla() != null) {
             consultaActual.setTalla(ultima.getTalla());
+        }
+        prepararCitasParaConsulta();
+    }
+
+    private void abrirCita(String parametro) {
+        if (parametro == null) {
+            return;
+        }
+        try {
+            Cita cita = citaFacade.delConsultorio(Long.valueOf(parametro), loginBean.getConsultorioActivo());
+            if (cita == null || !pacienteId.equals(cita.getPaciente().getId())) {
+                Mensajes.error("La cita no pertenece a este expediente.");
+                return;
+            }
+            if (cita.getConsulta() != null) {
+                verConsulta(cita.getConsulta());
+            } else if (cita.getEstado() == EstadoCita.PENDIENTE || cita.getEstado() == EstadoCita.CONFIRMADA) {
+                consultaActual.setCita(cita);
+                prepararCitasParaConsulta();
+                tabActivo = 1;
+            } else {
+                Mensajes.error("La cita ya no está disponible para atenderse.");
+            }
+        } catch (NumberFormatException e) {
+            Mensajes.error("El identificador de la cita no es válido.");
+        }
+    }
+
+    private void prepararCitasParaConsulta() {
+        citaConsultaId = null;
+        citasParaConsulta = Collections.emptyList();
+        if (paciente == null || consultaActual.getCita() != null || consultaActual.isCerrada()) {
+            return;
+        }
+        citasParaConsulta = consultaFacade.citasParaConsulta(paciente, consultaActual.getFecha());
+        // Una cita que ya empezó puede sugerirse si es la única de ese día. El formulario permite cambiarla.
+        if (citasParaConsulta.size() == 1 && !citasParaConsulta.get(0).getFechaHora().after(new Date())) {
+            citaConsultaId = citasParaConsulta.get(0).getId();
         }
     }
 
@@ -821,6 +864,7 @@ public class ExpedienteBean implements Serializable {
         Consulta detalle = consultaFacade.detalle(c.getId(), paciente);
         if (detalle != null) {
             consultaActual = detalle;
+            prepararCitasParaConsulta();
             tabActivo = 1;
         }
     }
@@ -845,7 +889,7 @@ public class ExpedienteBean implements Serializable {
                 return;
             }
             consultaActual.setPaciente(paciente);
-            Consulta guardada = consultaFacade.guardar(consultaActual, cerrar, loginBean.getConsultorioActivo());
+            Consulta guardada = consultaFacade.guardar(consultaActual, cerrar, loginBean.getConsultorioActivo(), citaConsultaId);
             consultaActual = guardada;
             // Se recarga todo el expediente para que historial, gráficas y comparativo incluyan la consulta guardada.
             recargarExpediente();
@@ -1026,6 +1070,12 @@ public class ExpedienteBean implements Serializable {
     // Getters y setters de pestaña, filtros de evolución, gráficas y planes usados por la vista.
     public int getTabActivo() { return tabActivo; }
     public void setTabActivo(int tabActivo) { this.tabActivo = tabActivo; }
+    public List<Cita> getCitasParaConsulta() { return citasParaConsulta; }
+    public Long getCitaConsultaId() { return citaConsultaId; }
+    public void setCitaConsultaId(Long citaConsultaId) { this.citaConsultaId = citaConsultaId; }
+    public String etiquetaCita(Cita cita) {
+        return new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(cita.getFechaHora()) + " · " + cita.getEstado().getEtiqueta();
+    }
     public Date getEvolucionDesde() { return evolucionDesde; }
     public void setEvolucionDesde(Date evolucionDesde) { this.evolucionDesde = evolucionDesde; }
     public Date getEvolucionHasta() { return evolucionHasta; }

@@ -72,6 +72,20 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getResultStream().findFirst().orElse(null);
     }
 
+    /** Citas de la fecha de la consulta que todavía se pueden asociar desde el expediente. */
+    public List<Cita> citasParaConsulta(Paciente paciente, Date fecha) {
+        Date desde = Fechas.inicioDelDia(fecha);
+        return em.createQuery("SELECT cita FROM Cita cita LEFT JOIN cita.consulta vinculada "
+                + "WHERE cita.paciente = :paciente AND cita.fechaHora >= :desde AND cita.fechaHora < :hasta "
+                + "AND cita.estado IN (:pendiente, :confirmada) AND vinculada.id IS NULL ORDER BY cita.fechaHora", Cita.class)
+                .setParameter("paciente", paciente)
+                .setParameter("desde", desde)
+                .setParameter("hasta", Fechas.sumarDias(desde, 1))
+                .setParameter("pendiente", EstadoCita.PENDIENTE)
+                .setParameter("confirmada", EstadoCita.CONFIRMADA)
+                .getResultList();
+    }
+
     /** Historial en orden cronológico filtrado por rango de fechas (HU-09). */
     public List<Consulta> evolucion(Paciente p, Date desde, Date hasta) {
         StringBuilder jpql = new StringBuilder("SELECT c FROM Consulta c WHERE c.paciente = :paciente");
@@ -107,8 +121,19 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
 
     /** Registra o edita la consulta, con opción de cerrarla en solo lectura. */
     public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio) {
+        return guardar(c, cerrar, consultorio, null);
+    }
+
+    /** El expediente puede seleccionar una cita aún sin vincularla a un borrador. */
+    public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio, Long citaId) {
         // validar() revisa pertenencia, estado y rangos; devuelve la versión guardada (bloqueada) si se está editando.
         Consulta existente = validar(c, consultorio);
+        Long idGuardado = existente != null && existente.getCita() != null ? existente.getCita().getId() : null;
+        Long idSolicitado = c.getCita() != null ? c.getCita().getId() : citaId;
+        if (idGuardado != null && idSolicitado != null && !idGuardado.equals(idSolicitado)) {
+            throw new ReglaNegocioException("La consulta ya está vinculada a otra cita.");
+        }
+        Cita cita = validarCita(idGuardado != null ? idGuardado : idSolicitado, c);
         if (existente != null && tienePago(existente) && c.getFechaPago() == null) {
             // El cobro se liquidó en Pagos mientras el expediente seguía abierto: se conserva ese registro.
             c.setEstadoPago(EstadoPago.PAGADO);
@@ -121,6 +146,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             throw new ReglaNegocioException("Para cerrar la consulta registra su cobro: captura el monto y marca "
                     + "el estado de pago como Pagado.");
         }
+        c.setCita(cita);
         // La fecha de pago se fija una sola vez (se conserva la original si ya estaba pagada).
         if (tienePago(c)) {
             c.setFechaPago(existente != null && tienePago(existente) ? existente.getFechaPago() : new Date());
@@ -145,8 +171,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         em.flush();
         // Mantiene el registro de Pagos alineado con el estado de pago de la consulta.
         pagoFacade.sincronizar(guardada);
-        if (guardada.getCita() != null) {
-            Cita cita = em.find(Cita.class, guardada.getCita().getId());
+        if (cita != null) {
             cita.setConsulta(guardada);
             if (cerrar) {
                 // Solo la consulta concluida da por atendida la cita; un borrador la deja en su estado.
@@ -256,8 +281,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
     }
 
     /**
-     * Validaciones del servidor antes de guardar: paciente del mismo consultorio, consulta existente no cerrada, cita del mismo paciente y en estado
-     * atendible sin otra consulta, fecha no futura, rangos fisiológicos razonables de cada medición y monto con máximo dos decimales.
+     * Valida paciente del consultorio, consulta editable, fecha, rangos de medición y monto.
      * @return la consulta guardada previamente (bloqueada para escritura) o null si es nueva.
      */
     private Consulta validar(Consulta c, Consultorio consultorio) {
@@ -274,19 +298,6 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             }
             if (existente.isCerrada()) {
                 throw new ReglaNegocioException("La consulta ya está cerrada y es de solo lectura.");
-            }
-        }
-        if (c.getCita() != null) {
-            Cita cita = em.find(Cita.class, c.getCita().getId());
-            if (cita == null || !paciente.equals(cita.getPaciente())) {
-                throw new ReglaNegocioException("La cita no pertenece a este paciente.");
-            }
-            if (!citaAtendible(cita.getEstado())) {
-                throw new ReglaNegocioException("La cita está " + cita.getEstado().getEtiqueta().toLowerCase(Locale.ROOT)
-                        + " y no se puede registrar una consulta sobre ella.");
-            }
-            if (cita.getConsulta() != null && (c.getId() == null || !c.getId().equals(cita.getConsulta().getId()))) {
-                throw new ReglaNegocioException("La cita ya tiene otra consulta registrada.");
             }
         }
         if (c.getFecha() != null && c.getFecha().after(new Date())) {
@@ -328,6 +339,32 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             throw new ReglaNegocioException("Selecciona el estado de pago.");
         }
         return existente;
+    }
+
+    private Cita validarCita(Long id, Consulta consulta) {
+        if (id == null) {
+            return null;
+        }
+        Cita cita = em.find(Cita.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (cita != null) {
+            em.refresh(cita, LockModeType.PESSIMISTIC_WRITE);
+        }
+        if (cita == null || !consulta.getPaciente().getId().equals(cita.getPaciente().getId())) {
+            throw new ReglaNegocioException("La cita no pertenece a este paciente.");
+        }
+        if (!citaAtendible(cita.getEstado())) {
+            throw new ReglaNegocioException("La cita está " + cita.getEstado().getEtiqueta().toLowerCase(Locale.ROOT)
+                    + " y no se puede registrar una consulta sobre ella.");
+        }
+        if (cita.getFechaHora().compareTo(Fechas.sumarDias(Fechas.inicioDelDia(new Date()), 1)) >= 0) {
+            throw new ReglaNegocioException("La cita corresponde a un día futuro. Registra la consulta cuando se atienda.");
+        }
+        Long idConsulta = em.createQuery("SELECT c.id FROM Consulta c WHERE c.cita = :cita", Long.class)
+                .setParameter("cita", cita).getResultStream().findFirst().orElse(null);
+        if (idConsulta != null && !idConsulta.equals(consulta.getId())) {
+            throw new ReglaNegocioException("La cita ya tiene otra consulta registrada.");
+        }
+        return cita;
     }
 
     /** Una consulta solo se registra sobre una cita activa o ya atendida, nunca sobre una cancelada o una ausencia. */

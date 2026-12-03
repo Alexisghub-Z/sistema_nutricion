@@ -237,6 +237,17 @@
                             <h:outputText value=". No es posible modificar las mediciones ni las notas clínicas." />
                         </h:panelGroup>
 
+                        <h:panelGroup layout="block" styleClass="campo" rendered="#{expedienteBean.consultaActual.cita ne null}">
+                            <h:outputText value="Cita vinculada · #{expedienteBean.etiquetaCita(expedienteBean.consultaActual.cita)}" />
+                        </h:panelGroup>
+                        <h:panelGroup layout="block" styleClass="campo" rendered="#{expedienteBean.consultaActual.cita eq null and not expedienteBean.consultaActual.cerrada and not empty expedienteBean.citasParaConsulta}">
+                            <p:outputLabel for="citaConsulta" value="Cita de esta consulta" />
+                            <p:selectOneMenu id="citaConsulta" value="#{expedienteBean.citaConsultaId}">
+                                <f:selectItem itemLabel="Sin cita" itemValue="#{null}" noSelectionOption="true" />
+                                <f:selectItems value="#{expedienteBean.citasParaConsulta}" var="cita" itemValue="#{cita.id}"
+                                               itemLabel="#{expedienteBean.etiquetaCita(cita)}" />
+                            </p:selectOneMenu>
+                        </h:panelGroup>
                         <h2 class="subtitulo-seccion">1. Mediciones antropométricas y signos</h2>
                         <div class="rejilla-cuatro">
                             <div class="campo">

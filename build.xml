@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?><!-- You may freely edit this file. See commented blocks below for --><!-- some examples of how to customize the build. --><!-- (If you delete it and reopen the project it will be recreated.) --><!-- By default, only the Clean and Build commands use this build script. --><!-- Commands such as Run, Debug, and Test only use this build script if --><!-- the Compile on Save feature is turned off for the project. --><!-- You can turn off the Compile on Save (or Deploy on Save) setting --><!-- in the project's Project Properties dialog box.--><project name="sistema_nutricion" default="default" basedir="." xmlns:ear="http://www.netbeans.org/ns/j2ee-earproject/2">
     <description>Builds, tests, and runs the project sistema_nutricion.</description>
     <import file="nbproject/build-impl.xml"/>
+
+    <target name="pre-run-deploy">
+        <exec executable="powershell.exe" osfamily="windows" dir="${basedir}" failonerror="false" failifexecutionfails="false">
+            <arg value="-NoProfile"/>
+            <arg value="-NonInteractive"/>
+            <arg value="-ExecutionPolicy"/>
+            <arg value="RemoteSigned"/>
+            <arg value="-File"/>
+            <arg file="scripts/configurar-calendario-google.ps1"/>
+            <arg value="-Automatico"/>
+            <arg value="-InstanciaNetBeans"/>
+            <arg value="${j2ee.server.instance}"/>
+        </exec>
+    </target>
     <!--
 
     There exist several targets which are by default empty and which can be 

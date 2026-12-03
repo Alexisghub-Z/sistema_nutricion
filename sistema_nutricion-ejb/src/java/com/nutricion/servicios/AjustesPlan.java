@@ -63,6 +63,20 @@ public final class AjustesPlan implements Serializable {
         }
     }
 
+    /** Indicación de estilo que pide la cocina oaxaqueña (HU-29). No cuenta como ajuste del nutriólogo. */
+    public static final String ESTILO_REGIONAL = "Da preferencia a la cocina oaxaqueña: usa quelites, chayote, flor de calabaza, mango, "
+            + "queso Oaxaca o chapulines cuando el grupo de equivalentes lo permita. No cambies cantidades ni equivalentes.";
+
+    /**
+     * Activa o desactiva la preferencia regional. Se guarda como estilo para que los ajustes posteriores en la dieta la conserven.
+     */
+    public void fijarPreferenciaRegional(boolean activa) {
+        estilos.remove(ESTILO_REGIONAL);
+        if (activa) {
+            estilos.add(ESTILO_REGIONAL);
+        }
+    }
+
     /** Reemplaza el contenido por el de otro (para confirmar un ajuste que salió bien). */
     public void reemplazarCon(AjustesPlan otro) {
         excluidos.clear();

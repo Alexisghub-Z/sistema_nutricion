@@ -3,6 +3,7 @@ package com.nutricion.servicios;
 import com.nutricion.asistente.IaNoDisponibleException;
 import com.nutricion.asistente.ProveedorJson;
 import com.nutricion.entidades.PlanAlimenticio;
+import com.nutricion.entidades.Paciente;
 import com.nutricion.entidades.PlanTratamiento;
 import com.nutricion.entidades.PorcionPlan;
 import com.nutricion.entidades.TiempoComida;
@@ -218,6 +219,36 @@ public class DietaIaTest {
         rechaza(() -> servicio.generar(1L, 1L, new AjustesPlan()), "La IA no está configurada");
         comprobar(!servicio.iaConfigurada(), "Sin propiedades la IA figura como no configurada");
 
+        // ---- HU-29: ingredientes de la cocina oaxaqueña, medidas, restricciones y preferencia regional
+        comprobar(Alimento.values().length == 22 && Alimento.values().length - 16 == 6, "El catálogo amplía 6 alimentos regionales a los 16 base");
+        int regionales = 0;
+        for (Alimento a : Alimento.values()) {
+            if (a.regional()) {
+                regionales++;
+            }
+        }
+        comprobar(regionales == 6 && !Alimento.NOPAL.regional() && Alimento.MANGO.regional(), "Solo los alimentos oaxaqueños se marcan como regionales");
+        comprobar("1/2 taza".equals(Alimento.MANGO.medida(2)) && "1 taza".equals(Alimento.MANGO.medida(4)),
+                "Mango: 1/2 taza por equivalente y 1 taza por dos");
+        comprobar("1 taza".equals(Alimento.QUELITES.medida(2)) && "30 g".equals(Alimento.QUESO_OAXACA.medida(2))
+                && "10 g".equals(Alimento.CHAPULINES.medida(2)), "Medidas de quelites, queso Oaxaca y chapulines");
+        Paciente intolerante = new Paciente();
+        intolerante.setIntolerancias("lactosa");
+        comprobar(!CatalogoSmae.permitidos(intolerante, new ArrayList<com.nutricion.entidades.Alergia>()).contains(Alimento.QUESO_OAXACA)
+                && CatalogoSmae.permitidos(intolerante, new ArrayList<com.nutricion.entidades.Alergia>()).contains(Alimento.QUELITES),
+                "Sin lácteos se excluye el queso Oaxaca y no los quelites");
+        AjustesPlan preferencia = new AjustesPlan();
+        preferencia.fijarPreferenciaRegional(true);
+        comprobar(preferencia.getEstilos().contains(AjustesPlan.ESTILO_REGIONAL) && preferencia.getTotal() == 0,
+                "La preferencia regional es un estilo y no cuenta como ajuste del nutriólogo");
+        preferencia.fijarPreferenciaRegional(true);
+        comprobar(preferencia.getEstilos().size() == 1, "La preferencia regional no se duplica");
+        preferencia.fijarPreferenciaRegional(false);
+        comprobar(preferencia.getEstilos().isEmpty(), "Desactivar la preferencia regional la retira");
+        comprobar(DietaIa.peticion(base, pedido, Arrays.asList(AjustesPlan.ESTILO_REGIONAL)).contains("oaxaqueña"),
+                "La petición a la IA lleva la preferencia regional");
+        comprobar(DietaIa.sistema(sinRestricciones).contains("Queso Oaxaca") && DietaIa.sistema(sinRestricciones).contains("Chapulines"),
+                "La tabla de porciones que recibe la IA incluye los alimentos regionales");
         System.out.println("RESULTADO " + total + " comprobaciones de la dieta con IA correctas");
     }
 

@@ -79,7 +79,17 @@ final class CatalogoSmae {
         POLLO(Grupo.ANIMAL_MAGRO, "Pechuga de pollo sin piel", 30, 1, "g", "pollo", "pechuga de pollo"),
         ATUN(Grupo.ANIMAL_MAGRO, "Atún fresco", 30, 1, "g", "atún"),
         OLIVA(Grupo.GRASA, "Aceite de oliva", 1, 1, "cucharadita", "oliva", "aceituna"),
-        AGUACATE(Grupo.GRASA, "Aguacate", 1, 3, "pieza");
+        AGUACATE(Grupo.GRASA, "Aguacate", 1, 3, "pieza"),
+        // HU-29: ingredientes representativos de la cocina oaxaqueña. Las medidas son provisionales y deben validarse con el nutriólogo (ver README).
+        QUELITES(Grupo.VERDURA, "Quelites cocidos", 1, 1, "taza", "quelite", "quelites"),
+        CHAYOTE(Grupo.VERDURA, "Chayote cocido", 1, 1, "taza", "chayote"),
+        FLOR_CALABAZA(Grupo.VERDURA, "Flor de calabaza", 1, 1, "taza", "flor de calabaza", "flor de calabacita"),
+        MANGO(Grupo.FRUTA, "Mango", 1, 2, "taza", "mango"),
+        QUESO_OAXACA(Grupo.ANIMAL_MODERADO, "Queso Oaxaca", 30, 1, "g", "queso oaxaca", "quesillo", "queso"),
+        CHAPULINES(Grupo.ANIMAL_MAGRO, "Chapulines secos", 10, 1, "g", "chapulín", "chapulines");
+
+        /** Alimentos de la cocina regional oaxaqueña (HU-29): la IA los prefiere cuando el nutriólogo activa la preferencia regional. */
+        private static final Set<Alimento> REGIONALES = EnumSet.of(QUELITES, CHAYOTE, FLOR_CALABAZA, MANGO, QUESO_OAXACA, CHAPULINES);
 
         final Grupo grupo;
         final String etiqueta;
@@ -99,6 +109,11 @@ final class CatalogoSmae {
         /**
          * Crea la porción del plan para este alimento en un tiempo de comida con la cantidad en medios de equivalente.
          */
+        /** Indica si el alimento pertenece a la cocina regional oaxaqueña (HU-29). */
+        boolean regional() {
+            return REGIONALES.contains(this);
+        }
+
         PorcionPlan porcion(TiempoComida tiempo, int medios) {
             return new PorcionPlan(tiempo, name(), etiqueta, grupo.etiqueta, medios, medida(medios));
         }
@@ -246,10 +261,12 @@ final class CatalogoSmae {
             registrar(mapa, EnumSet.of(alimento), alimento.alias);
             registrar(mapa, EnumSet.of(alimento), alimento.etiqueta);
         }
-        registrar(mapa, EnumSet.of(Alimento.LECHE), "lácteos", "leche", "lactosa", "proteína de leche de vaca");
+        // El queso Oaxaca es lácteo: una restricción de lácteos o de leche también lo excluye.
+        registrar(mapa, EnumSet.of(Alimento.LECHE, Alimento.QUESO_OAXACA), "lácteos", "leche", "lactosa", "proteína de leche de vaca", "queso");
         registrar(mapa, EnumSet.of(Alimento.ATUN), "pescado", "pescados");
-        registrar(mapa, EnumSet.of(Alimento.NOPAL, Alimento.BROCOLI, Alimento.CALABACITA), "verduras");
-        registrar(mapa, EnumSet.of(Alimento.MANZANA, Alimento.PAPAYA, Alimento.MELON), "frutas");
+        registrar(mapa, EnumSet.of(Alimento.NOPAL, Alimento.BROCOLI, Alimento.CALABACITA, Alimento.QUELITES,
+                Alimento.CHAYOTE, Alimento.FLOR_CALABAZA), "verduras");
+        registrar(mapa, EnumSet.of(Alimento.MANZANA, Alimento.PAPAYA, Alimento.MELON, Alimento.MANGO), "frutas");
         registrar(mapa, EnumSet.of(Alimento.FRIJOL, Alimento.LENTEJA), "leguminosas");
         registrar(mapa, EnumSet.of(Alimento.TORTILLA, Alimento.ARROZ), "cereales");
         registrar(mapa, Collections.emptySet(), "cacahuate", "frutos secos (nuez, almendra)", "frutos secos", "nuez",

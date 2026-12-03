@@ -128,11 +128,14 @@
         <div class="acciones-form">
             <p:commandButton value="Atrás" action="#{expedienteBean.irAPaso('tiempos')}" process="@this" update="@form"
                              rendered="#{expedienteBean.borradorAlimenticio != null}" styleClass="btn-secundario" />
+            <p:selectBooleanCheckbox id="chkRegional" value="#{expedienteBean.preferirRegional}"
+                                     rendered="#{not empty expedienteBean.planesGuardados}" />
+            <h:outputLabel for="chkRegional" value="Preferir cocina oaxaqueña" rendered="#{not empty expedienteBean.planesGuardados}" />
             <p:commandButton id="btnDietaIa" value="Generar dieta con IA" icon="ui-icon-lightbulb"
                              action="#{expedienteBean.generarDietaIa}"
                              rendered="#{not empty expedienteBean.planesGuardados}"
                              disabled="#{not expedienteBean.iaConfigurada}"
-                             process="@this" update="@form :growl" styleClass="btn-primario" />
+                             process="chkRegional @this" update="@form :growl" styleClass="btn-primario" />
         </div>
         <ui:remove>
             Bloquea el formulario mientras la IA genera la dieta (la llamada puede tardar).

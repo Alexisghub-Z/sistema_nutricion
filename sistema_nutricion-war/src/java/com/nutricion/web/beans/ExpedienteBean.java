@@ -143,6 +143,8 @@ public class ExpedienteBean implements Serializable {
     private List<PlanTratamiento> planesGuardados = new ArrayList<>();
     private PlanAlimenticio borradorAlimenticio;
     private AjustesPlan ajustesPlan = new AjustesPlan();
+    // HU-29: el nutriólogo pide que la IA prefiera platillos de la cocina oaxaqueña al generar la dieta.
+    private boolean preferirRegional;
     private String instruccionAjuste;
     private PlanAlimenticio planAlimenticioAprobado;
     private RevisionCatalogoSmae revisionCatalogoSmae;
@@ -512,6 +514,8 @@ public class ExpedienteBean implements Serializable {
     public void generarDietaIa() {
         // Empieza de cero: se descarta cualquier borrador y ajuste previo para no mezclar dietas.
         descartarBorradorAlimenticio();
+        // La preferencia regional (HU-29) se fija después de descartar, porque descartar reinicia los ajustes.
+        ajustesPlan.fijarPreferenciaRegional(preferirRegional);
         try {
             borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
             avisarSegunCuadre();
@@ -707,6 +711,11 @@ public class ExpedienteBean implements Serializable {
 
     // Ajustes del plan (preferencias para la IA) e instrucción libre de ajuste en lenguaje natural.
     public AjustesPlan getAjustesPlan() { return ajustesPlan; }
+
+    /** Casilla «Preferir cocina oaxaqueña» del paso de dieta (HU-29). */
+    public boolean isPreferirRegional() { return preferirRegional; }
+
+    public void setPreferirRegional(boolean preferirRegional) { this.preferirRegional = preferirRegional; }
     public String getInstruccionAjuste() { return instruccionAjuste; }
     public void setInstruccionAjuste(String instruccionAjuste) { this.instruccionAjuste = instruccionAjuste; }
 

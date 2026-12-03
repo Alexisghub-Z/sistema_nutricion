@@ -12,6 +12,10 @@
         </ui:remove>
         <div role="status" aria-live="polite">
             <h:panelGroup id="avisos" layout="block">
+                <ui:remove>
+                    Marca leída por NutriVida.avisosWhatsapp (utilidades.js) para avisar en el navegador cuando aumentan las conversaciones pendientes (HU-36).
+                </ui:remove>
+                <span id="conteoWhatsapp" data-conteo="#{recordatoriosBean.conversacionesPendientes}" style="display:none"></span>
                 <h:panelGroup rendered="#{recordatoriosBean.conversacionesPendientes gt 0}" layout="block"
                               styleClass="tarjeta recordatorios aviso-conversaciones">
                     <h2 class="subtitulo-seccion">WhatsApp por atender</h2>
@@ -19,6 +23,9 @@
                         <h:outputText value="#{recordatoriosBean.conversacionesPendientes} #{recordatoriosBean.conversacionesPendientes eq 1 ? 'conversación espera' : 'conversaciones esperan'} a una persona. " />
                         <h:link outcome="/vistas/conversaciones/lista" value="Ver conversaciones" />
                     </p>
+                    <button type="button" id="btnAvisosWhatsapp" class="btn-secundario" style="display:none"
+                            onclick="NutriVida.avisosWhatsapp.activar(this)">Avisarme en este navegador</button>
+                    <script>NutriVida.avisosWhatsapp.mostrarBoton(document.getElementById('btnAvisosWhatsapp'));</script>
                 </h:panelGroup>
                 <h:panelGroup rendered="#{not empty recordatoriosBean.avisos}" layout="block"
                               styleClass="tarjeta recordatorios">
@@ -43,6 +50,7 @@
             Consulta cada 30 s recordatoriosBean.actualizar, sin indicador global de carga y solo con la pestaña visible.
         </ui:remove>
         <p:poll id="pollRecordatorios" interval="30" listener="#{recordatoriosBean.actualizar}"
-                process="@this" global="false" onstart="return !document.hidden;" />
+                process="@this" global="false" onstart="return !document.hidden;"
+                oncomplete="NutriVida.avisosWhatsapp.revisar();" />
     </h:form>
 </ui:composition>

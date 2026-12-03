@@ -1594,3 +1594,149 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 .dieta-aprobada.ui-fieldset { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; padding: 6px 16px 12px; }
 .dieta-aprobada .ui-fieldset-legend { border: 1px solid #d1fae5 !important; background: #ecfdf5 !important; color: #065f46; border-radius: 999px; padding: 6px 14px !important; font-weight: 600; }
 .estado-aviso { background: #fffbeb; border-left: 4px solid #f59e0b; color: #78350f; }
+
+/* =====================================================================================
+   TEMA MODERNO (capa final): notificaciones tipo "toast", botones, diálogos, campos,
+   tablas, pestañas y avisos con el mismo lenguaje visual. Solo CSS: no cambia la lógica.
+   ===================================================================================== */
+:root {
+    --mod-radio: 12px;
+    --mod-sombra: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --mod-sombra-alta: 0 12px 32px rgba(16,24,40,.16), 0 4px 8px rgba(16,24,40,.06);
+    --mod-transicion: 160ms cubic-bezier(.2,.7,.3,1);
+}
+
+/* ---------- Botones ---------- */
+.ui-button { border-radius: 10px !important; font-weight: 600 !important; letter-spacing: .01em;
+    transition: transform var(--mod-transicion), box-shadow var(--mod-transicion), background var(--mod-transicion), border-color var(--mod-transicion) !important; }
+.ui-button:not(.ui-state-disabled):active { transform: translateY(1px) scale(.99); }
+.ui-button.btn-primario { background: linear-gradient(180deg, #38a169 0%, #2f855a 100%) !important; border-color: #2f855a !important;
+    box-shadow: 0 1px 2px rgba(16,24,40,.12), inset 0 1px 0 rgba(255,255,255,.18) !important; }
+.ui-button.btn-primario.ui-state-hover { background: linear-gradient(180deg, #2f855a 0%, #276749 100%) !important;
+    box-shadow: 0 6px 16px rgba(47,133,90,.32) !important; transform: translateY(-1px); }
+.ui-button.btn-peligro { background: linear-gradient(180deg, #e25555 0%, #c53030 100%) !important; border-color: #c53030 !important; }
+.ui-button.btn-peligro.ui-state-hover { box-shadow: 0 6px 16px rgba(197,48,48,.3) !important; transform: translateY(-1px); }
+.ui-button.ui-state-default:not(.btn-primario):not(.btn-peligro):not(.slot-btn):not(.btn-chip) { box-shadow: var(--mod-sombra); }
+.ui-button.ui-state-hover:not(.btn-primario):not(.btn-peligro):not(.slot-btn):not(.btn-chip) {
+    background: #f0fdf4 !important; border-color: #86efac !important; transform: translateY(-1px); }
+.ui-button.ui-state-focus { box-shadow: 0 0 0 3px rgba(47,133,90,.25) !important; }
+.boton { border-radius: 10px; transition: transform var(--mod-transicion), box-shadow var(--mod-transicion); }
+.boton:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,24,40,.12); }
+
+/* Botones solo-ícono dentro de tablas (abrir, editar, borrar): suaves, y sólidos al pasar el ratón. */
+.ui-datatable .ui-button.ui-button-icon-only { width: 34px !important; height: 34px !important; border-radius: 10px !important; box-shadow: none !important; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-primario { background: #e3f4ea !important; border-color: #c6ead4 !important; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-primario .ui-icon { filter: none; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-peligro { background: #fdecec !important; border-color: #f8caca !important; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-peligro .ui-icon { filter: invert(23%) sepia(87%) saturate(2400%) hue-rotate(345deg) brightness(88%); }
+.ui-datatable .ui-button.ui-button-icon-only.btn-primario.ui-state-hover { background: #2f855a !important; border-color: #2f855a !important; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-peligro.ui-state-hover { background: #c53030 !important; border-color: #c53030 !important; }
+.ui-datatable .ui-button.ui-button-icon-only.btn-primario.ui-state-hover .ui-icon,
+.ui-datatable .ui-button.ui-button-icon-only.btn-peligro.ui-state-hover .ui-icon { filter: brightness(0) invert(1); }
+
+/* ---------- Notificaciones (p:growl) como tarjetas modernas ---------- */
+.ui-growl { top: 84px !important; right: 20px !important; width: 360px !important; }
+.ui-growl-item-container, .ui-growl-item-container.ui-state-highlight {
+    background: #fff !important; color: #1f2937 !important; border: 1px solid #e5e7eb !important;
+    border-left: 5px solid #10b981 !important; border-radius: 14px !important; box-shadow: var(--mod-sombra-alta) !important;
+    animation: nv-toast-entra .28s cubic-bezier(.2,.8,.3,1.2); margin-bottom: 10px !important; overflow: hidden; }
+.ui-growl-item { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px !important; position: relative; }
+.ui-growl-image { background: none !important; width: 28px !important; height: 28px !important; flex: 0 0 28px; border-radius: 50%;
+    display: flex !important; align-items: center; justify-content: center; margin: 0 !important; position: static !important; }
+.ui-growl-image::before { font: 700 15px/1 system-ui, sans-serif; color: #fff; }
+.ui-growl-image-info { background: #10b981 !important; } .ui-growl-image-info::before { content: "✓"; }
+.ui-growl-image-error { background: #ef4444 !important; } .ui-growl-image-error::before { content: "✕"; }
+.ui-growl-image-warn { background: #f59e0b !important; } .ui-growl-image-warn::before { content: "!"; }
+.ui-growl-image-fatal { background: #7f1d1d !important; } .ui-growl-image-fatal::before { content: "!"; }
+.ui-growl-item-container:has(.ui-growl-image-error) { border-left-color: #ef4444 !important; }
+.ui-growl-item-container:has(.ui-growl-image-warn) { border-left-color: #f59e0b !important; }
+.ui-growl-message { margin: 0 !important; padding: 2px 18px 0 0 !important; width: auto !important; flex: 1; float: none !important; }
+.ui-growl-item-container, .ui-growl-item-container * { text-shadow: none !important; }
+.ui-growl-title { font-weight: 600 !important; font-size: 14px !important; line-height: 1.45 !important; color: #111827 !important; }
+.ui-growl-icon-close { top: 10px !important; right: 10px !important; opacity: .45; }
+.ui-growl-icon-close:hover { opacity: 1; }
+/* Barra que se vacía mientras la notificación sigue visible (dura 5 s). */
+.ui-growl-item::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: currentColor;
+    opacity: .12; transform-origin: left; animation: nv-toast-tiempo 5s linear forwards; }
+@keyframes nv-toast-entra { from { opacity: 0; transform: translateX(24px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes nv-toast-tiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---------- Mensajes dentro de formularios (p:messages) ---------- */
+.ui-messages > div, .ui-message { border-radius: 12px !important; border-width: 1px !important; padding: 12px 14px 12px 46px !important; position: relative; }
+.ui-messages .ui-messages-error-icon, .ui-messages .ui-messages-info-icon, .ui-messages .ui-messages-warn-icon {
+    background: none !important; position: absolute; left: 14px; top: 12px; width: 22px !important; height: 22px !important; border-radius: 50%;
+    display: flex !important; align-items: center; justify-content: center; margin: 0 !important; }
+.ui-messages .ui-messages-error-icon { background: #ef4444 !important; } .ui-messages .ui-messages-error-icon::before { content: "!"; color: #fff; font-weight: 700; font-size: 13px; }
+.ui-messages .ui-messages-info-icon { background: #10b981 !important; } .ui-messages .ui-messages-info-icon::before { content: "✓"; color: #fff; font-weight: 700; font-size: 12px; }
+.ui-messages .ui-messages-warn-icon { background: #f59e0b !important; } .ui-messages .ui-messages-warn-icon::before { content: "!"; color: #fff; font-weight: 700; font-size: 13px; }
+.ui-messages ul li { padding: 1px 0; }
+.ui-messages .ui-messages-close { top: 10px !important; right: 10px !important; opacity: .5; }
+
+/* ---------- Campos ---------- */
+.ui-inputfield, .ui-widget input.ui-inputfield, .ui-inputtextarea, .ui-selectonemenu { border-radius: 10px !important;
+    transition: border-color var(--mod-transicion), box-shadow var(--mod-transicion), background var(--mod-transicion) !important; }
+.ui-inputfield.ui-state-focus, .ui-inputfield:focus, .ui-inputtextarea:focus, .ui-selectonemenu.ui-state-focus {
+    border-color: #38a169 !important; box-shadow: 0 0 0 4px rgba(56,161,105,.15) !important; background: #fff !important; }
+.ui-inputfield.ui-state-error, .ui-selectonemenu.ui-state-error { background: #fff7f7 !important; box-shadow: 0 0 0 3px rgba(239,68,68,.12) !important; }
+.ui-chkbox-box { border-radius: 6px !important; transition: background var(--mod-transicion), border-color var(--mod-transicion) !important; }
+.ui-selectonemenu-panel, .ui-datepicker { border-radius: 12px !important; box-shadow: var(--mod-sombra-alta) !important; border: 1px solid #e5e7eb !important; overflow: hidden; }
+.ui-selectonemenu-item.ui-state-highlight { background: #e3f4ea !important; color: #22543d !important; }
+
+/* ---------- Diálogos ---------- */
+.ui-widget-overlay { background: rgba(17,24,39,.45) !important; opacity: 1 !important; backdrop-filter: blur(3px); }
+.ui-dialog { border-radius: 18px !important; box-shadow: 0 24px 64px rgba(16,24,40,.28) !important; border: 0 !important;
+    animation: nv-dialogo-entra .22s cubic-bezier(.2,.8,.3,1.1); overflow: hidden; }
+.ui-dialog .ui-dialog-titlebar { padding: 18px 22px 10px !important; }
+.ui-dialog .ui-dialog-title { font-size: 19px !important; letter-spacing: -.01em; }
+.ui-dialog .ui-dialog-titlebar-icon { width: 32px !important; height: 32px !important; border-radius: 50% !important; display: inline-flex !important;
+    align-items: center; justify-content: center; border: 0 !important; background: #f3f4f6 !important; top: 14px !important; right: 14px !important; }
+.ui-dialog .ui-dialog-titlebar-icon:hover { background: #e5e7eb !important; }
+.ui-dialog .ui-dialog-content { padding: 8px 22px 22px !important; }
+@keyframes nv-dialogo-entra { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+/* Confirmaciones (p:confirmDialog) */
+.ui-confirm-dialog .ui-dialog-content { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+.ui-confirm-dialog .ui-dialog-buttonpane { background: #f9fafb; }
+
+/* ---------- Tablas ---------- */
+.ui-datatable .ui-datatable-data > tr { transition: background var(--mod-transicion); }
+.ui-datatable .ui-datatable-data > tr:hover > td { background: #f6fbf8 !important; }
+.ui-datatable thead th, .ui-datatable thead th.ui-state-default { background: #f8fafc !important; color: #64748b !important;
+    font-size: 11.5px !important; letter-spacing: .06em; }
+.ui-datatable .ui-datatable-empty-message td { padding: 28px !important; color: #6b7280; text-align: center; }
+
+/* ---------- Pestañas tipo "píldora" ---------- */
+.ui-tabs .ui-tabs-nav { gap: 4px; padding: 4px !important; background: #f3f4f6 !important; border-radius: 12px !important; display: flex; flex-wrap: wrap; }
+.ui-tabs .ui-tabs-nav li, .ui-tabs .ui-tabs-nav li.ui-state-default { border: 0 !important; border-radius: 9px !important; margin: 0 !important;
+    background: transparent !important; transition: background var(--mod-transicion); }
+.ui-tabs .ui-tabs-nav li.ui-state-hover { background: rgba(255,255,255,.7) !important; }
+.ui-tabs .ui-tabs-nav li.ui-tabs-selected, .ui-tabs .ui-tabs-nav li.ui-state-active { background: #fff !important; box-shadow: var(--mod-sombra) !important; }
+.ui-tabs .ui-tabs-nav li a { padding: 8px 14px !important; font-size: 14px; }
+.ui-tabs .ui-tabs-panel { padding: 18px 2px 0 !important; animation: nv-aparece .2s ease; }
+
+/* ---------- Tarjetas, insignias y entrada suave del contenido ---------- */
+.tarjeta { transition: box-shadow var(--mod-transicion); }
+.badge { border-radius: 999px !important; padding: 3px 10px !important; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+#content.center_content > * { animation: nv-aparece .25s ease both; }
+@keyframes nv-aparece { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Aviso "WhatsApp por atender": barra compacta en lugar de tarjeta grande ---------- */
+.aviso-conversaciones { display: flex !important; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px !important;
+    background: linear-gradient(90deg, #fffbeb 0%, #ffffff 70%) !important; border: 1px solid #fde68a !important; border-left: 5px solid #f59e0b !important;
+    border-radius: 14px !important; box-shadow: var(--mod-sombra); }
+.aviso-conversaciones .subtitulo-seccion { margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 15px !important;
+    display: inline-flex; align-items: center; gap: 8px; color: #92400e; }
+.aviso-conversaciones .subtitulo-seccion::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b;
+    box-shadow: 0 0 0 0 rgba(245,158,11,.6); animation: nv-pulso 1.8s infinite; }
+.aviso-conversaciones p a { display: inline-block; margin-left: 4px; padding: 4px 12px; border-radius: 999px; background: #f59e0b; color: #fff !important;
+    text-decoration: none !important; font-weight: 600; font-size: 13px; }
+.aviso-conversaciones p a:hover { background: #d97706; }
+@keyframes nv-pulso { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.55); } 70% { box-shadow: 0 0 0 10px rgba(245,158,11,0); } 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); } }
+
+/* ---------- Bloqueo de pantalla mientras trabaja la IA ---------- */
+.ui-blockui { background: rgba(255,255,255,.65) !important; backdrop-filter: blur(2px); opacity: 1 !important; }
+.ui-blockui-content { border: 0 !important; border-radius: 14px !important; box-shadow: var(--mod-sombra-alta) !important; background: #fff !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}

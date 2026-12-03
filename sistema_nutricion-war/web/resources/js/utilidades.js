@@ -45,3 +45,40 @@ NutriVida.copiar = function (boton) {
         alternativa();
     }
 };
+
+// HU-36: aviso en el navegador cuando llegan conversaciones de WhatsApp sin atender. Es una notificación del navegador
+// mientras el panel está abierto (no es Web Push con la pestaña cerrada). El sondeo de recordatorios llama a revisar().
+NutriVida.avisosWhatsapp = {
+    ultimo: null,
+
+    // Compara el número de conversaciones pendientes con el de la revisión anterior y avisa solo si aumentó.
+    revisar: function () {
+        var marca = document.getElementById('conteoWhatsapp');
+        if (!marca) { return; }
+        var actual = parseInt(marca.getAttribute('data-conteo'), 10) || 0;
+        var previo = this.ultimo;
+        this.ultimo = actual;
+        if (previo !== null && actual > previo && this.permitido()) {
+            var texto = actual === 1 ? 'Una conversación de WhatsApp espera a una persona.'
+                                     : actual + ' conversaciones de WhatsApp esperan a una persona.';
+            try { new Notification('NutriVida', { body: texto, tag: 'whatsapp-por-atender' }); } catch (e) { /* sin soporte */ }
+        }
+    },
+
+    permitido: function () {
+        return 'Notification' in window && Notification.permission === 'granted';
+    },
+
+    // Pide permiso al usuario; debe llamarse desde un clic para que el navegador lo acepte.
+    activar: function (boton) {
+        if (!('Notification' in window)) { return; }
+        Notification.requestPermission().then(function (estado) {
+            if (boton) { boton.style.display = estado === 'granted' ? 'none' : ''; }
+        });
+    },
+
+    // Muestra el botón solo si el navegador lo soporta y todavía no se decidió el permiso.
+    mostrarBoton: function (boton) {
+        if (boton && 'Notification' in window && Notification.permission === 'default') { boton.style.display = ''; }
+    }
+};

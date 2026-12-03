@@ -1,5 +1,8 @@
 package com.nutricion.servicios;
 
+import com.nutricion.asistente.ConfiguracionAsistente;
+import com.nutricion.asistente.TwilioClient;
+import com.nutricion.asistente.WhatsappClient;
 import com.nutricion.entidades.Cita;
 import com.nutricion.entidades.Consultorio;
 import java.io.StringReader;
@@ -49,6 +52,10 @@ import javax.ws.rs.core.Response;
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class NotificacionService {
 
+    /** Para guardar la confirmación en la conversación de WhatsApp del paciente. */
+    @javax.ejb.EJB
+    private ConversacionFacade conversaciones;
+
     private static final Logger LOG = Logger.getLogger(NotificacionService.class.getName());
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
@@ -56,6 +63,10 @@ public class NotificacionService {
 
     /** true solo si están configurados todos los datos para mandar plantillas de WhatsApp. */
     public boolean whatsappDisponible() {
+        // Con Twilio la confirmación va como texto libre (dentro de la ventana de conversación), sin plantilla.
+        if (ConfiguracionAsistente.usaTwilio()) {
+            return TwilioClient.listo();
+        }
         return endpointWhatsapp() != null && !propiedad("token").isEmpty()
                 && !propiedad("plantilla").isEmpty() && !propiedad("idioma").isEmpty();
     }
@@ -88,6 +99,9 @@ public class NotificacionService {
                 }
                 // La API de Meta espera el número sin el signo "+", por eso se quita el primer carácter.
                 String numero = PacienteFacade.normalizarTelefono(cita.getPaciente().getTelefono()).substring(1);
+                if (ConfiguracionAsistente.usaTwilio()) {
+                    return confirmarPorTwilio(consultorio, cita, numero, dia, hora, ubicacion);
+                }
                 JsonObject mensaje = crearWhatsapp(numero, propiedad("plantilla"), propiedad("idioma"),
                         dia, hora, ubicacion, cita.getCodigo());
                 return enviarWhatsapp(endpointWhatsapp(), propiedad("token"), mensaje);
@@ -112,6 +126,32 @@ public class NotificacionService {
      * toma el remitente configurado en la sesión de correo del servidor. El segundo argumento true de
      * InternetAddress activa la validación estricta de la dirección.
      */
+    /**
+     * Confirmación por Twilio como mensaje de texto libre. WhatsApp solo entrega texto libre si el paciente
+     * escribió en las últimas 24 h (ventana de conversación); fuera de ella haría falta una plantilla aprobada.
+     * El aviso se guarda en la conversación del paciente para que el consultorio lo vea en Mensajes.
+     */
+    private boolean confirmarPorTwilio(Consultorio consultorio, Cita cita, String numero, String dia, String hora,
+            String ubicacion) {
+        String destino = conversaciones.telefonoParaEscribir(consultorio, numero);
+        String texto = "¡Hola, " + primerNombre(cita.getPaciente().getNombre()) + "! Tu cita en " + consultorio.getNombre()
+                + " quedó registrada ✅\n\n📅 " + dia + "\n🕒 " + hora + "\n📍 " + ubicacion
+                + "\n🔑 Código: " + cita.getCodigo()
+                + "\n\nCon tu código puedes consultar o cancelar la cita en el portal. ¡Te esperamos!";
+        String id = WhatsappClient.enviarTexto(destino, texto);
+        boolean entregado = id != null;
+        if (entregado || ConfiguracionAsistente.modoDemo()) {
+            conversaciones.registrarAviso(consultorio, destino, cita.getPaciente().getNombre(), texto, id, entregado);
+        }
+        return entregado;
+    }
+
+    private static String primerNombre(String nombre) {
+        String n = nombre == null ? "" : nombre.trim();
+        int espacio = n.indexOf(' ');
+        return espacio > 0 ? n.substring(0, espacio) : n;
+    }
+
     static MimeMessage crearCorreo(Session sesion, String destinatario, String dia,
             String hora, String ubicacion, String codigo) throws MessagingException {
         MimeMessage mensaje = new MimeMessage(sesion);

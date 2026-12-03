@@ -81,6 +81,30 @@ public class PlanAlimenticioFacade extends AbstractFacade<PlanAlimenticio> {
     }
 
     /**
+     * Preferencias del expediente que la IA debe respetar al elegir alimentos (por ejemplo «vegetariano» o
+     * «no le gusta el hígado»). Son indicaciones de estilo: no cambian la meta ni los equivalentes, que siguen
+     * calculándose en Java. Las alergias van aparte, como términos prohibidos que Java revisa.
+     */
+    public java.util.List<String> preferenciasParaIa(Long pacienteId, Long usuarioId) {
+        Usuario usuario = usuarioClinico(usuarioId, LockModeType.NONE);
+        Paciente paciente = expediente(pacienteId, usuario, LockModeType.NONE);
+        java.util.List<String> r = new java.util.ArrayList<>();
+        if (paciente.getPreferencias() != null && !paciente.getPreferencias().trim().isEmpty()) {
+            r.add("Preferencias del paciente (respétalas siempre; si es vegetariano no uses carne, pollo, pescado ni mariscos): "
+                    + recortarTexto(paciente.getPreferencias(), 300));
+        }
+        if (paciente.getDisgustos() != null && !paciente.getDisgustos().trim().isEmpty()) {
+            r.add("Alimentos que al paciente no le gustan (evítalos): " + recortarTexto(paciente.getDisgustos(), 300));
+        }
+        return r;
+    }
+
+    private static String recortarTexto(String texto, int maximo) {
+        String t = texto.trim().replaceAll("\\s+", " ");
+        return t.length() > maximo ? t.substring(0, maximo) : t;
+    }
+
+    /**
      * Calcula TODO lo que no puede aparecer en texto para este paciente: alimentos que el catálogo excluye por
      * sus restricciones, más los que el nutriólogo pidió quitar, más los nombres de sus alergias registradas.
      */

@@ -1,5 +1,6 @@
 package com.nutricion.web.beans;
 
+import com.nutricion.asistente.ConfiguracionAsistente;
 import com.nutricion.entidades.ConversacionWhatsapp;
 import com.nutricion.entidades.EstadoConversacion;
 import com.nutricion.entidades.MensajeWhatsapp;
@@ -160,6 +161,24 @@ public class ConversacionesBean implements Serializable {
         } catch (Exception e) {
             Mensajes.error(e);
         }
+    }
+
+    /** true si el asistente pasa a una persona lo clínico y lo dudoso (HU-35); false si la IA contesta todo. */
+    public boolean isDerivacionActiva() {
+        return !ConfiguracionAsistente.siempreIa();
+    }
+
+    /** Interruptor del panel: activa o desactiva la derivación a una persona sin reiniciar el servidor. */
+    public void cambiarDerivacion() {
+        if (!login.isAdmin() && !login.isNutriologo()) {
+            Mensajes.error("Solo administración o nutrición pueden cambiar el asistente.");
+            return;
+        }
+        boolean activar = !isDerivacionActiva();
+        ConfiguracionAsistente.elegirSiempreIa(!activar);
+        Mensajes.info(activar
+                ? "Derivación activada: lo clínico y lo que pida una persona pasará a Por atender."
+                : "Derivación desactivada: la IA contestará todos los mensajes.");
     }
 
     /** Cambia entre "Todas" y "Por atender". */

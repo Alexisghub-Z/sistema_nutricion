@@ -39,6 +39,18 @@ public class FiltroAccesoTest {
         verificar("El sondeo del panel conserva el instante de actividad",
                 panel.permitida && !panel.invalidada && panel.actividad() == inicio);
 
+        Solicitud chat = new Solicitud(inicio);
+        chat.ruta = "/vistas/conversaciones/lista.xhtml";
+        chat.invocar(filtro, "frmChat:pollChat");
+        verificar("El sondeo de Mensajes conserva el instante de actividad",
+                chat.permitida && !chat.invalidada && chat.actividad() == inicio);
+
+        Solicitud chatManual = new Solicitud(inicio);
+        chatManual.ruta = "/vistas/conversaciones/lista.xhtml";
+        chatManual.invocar(filtro, "frmChat:j_idt40");
+        verificar("Abrir una conversación en Mensajes sí registra actividad",
+                chatManual.permitida && !chatManual.invalidada && chatManual.actividad() > inicio);
+
         Solicitud manual = new Solicitud(inicio);
         manual.invocar(filtro, "frmPanel:actualizar");
         verificar("Una acción de la interfaz registra actividad",
@@ -59,7 +71,7 @@ public class FiltroAccesoTest {
         revocada.atributos.put(LoginBean.ATRIBUTO_REVISION_CREDENCIAL, 8L);
         revocada.invocar(filtro, "frmPanel:actualizar");
         verificar("Una revisión de credencial revocada invalida la sesión", !revocada.permitida && revocada.invalidada);
-        System.out.println("RESULTADO 6 comprobaciones de actividad de sesion correctas");
+        System.out.println("RESULTADO 8 comprobaciones de actividad de sesion correctas");
     }
 
     private static void verificar(String nombre, boolean correcta) {
@@ -86,6 +98,9 @@ public class FiltroAccesoTest {
             atributos.put(LoginBean.ATRIBUTO_ULTIMA_ACTIVIDAD, ultimaActividad);
         }
 
+        /** Página desde la que se hace la petición simulada. */
+        String ruta = "/vistas/dashboard.xhtml";
+
         long actividad() {
             return (Long) atributos.get(LoginBean.ATRIBUTO_ULTIMA_ACTIVIDAD);
         }
@@ -104,7 +119,7 @@ public class FiltroAccesoTest {
                 switch (metodo.getName()) {
                     case "getSession": return sesion;
                     case "getContextPath": return "/nutricion";
-                    case "getServletPath": return "/vistas/dashboard.xhtml";
+                    case "getServletPath": return ruta;
                     case "getHeader": return "Faces-Request".equals(args[0]) ? "partial/ajax" : null;
                     case "getParameter": return "javax.faces.source".equals(args[0]) ? origen : null;
                     default: throw new AssertionError(metodo);

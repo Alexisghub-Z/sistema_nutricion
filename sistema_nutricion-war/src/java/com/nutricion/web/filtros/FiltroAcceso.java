@@ -104,7 +104,9 @@ public class FiltroAcceso implements Filter {
         if (!"partial/ajax".equals(req.getHeader("Faces-Request"))) return false;
         String origen = req.getParameter("javax.faces.source");
         return "frmRecordatorios:pollRecordatorios".equals(origen)
-                || ("/vistas/dashboard.xhtml".equals(ruta) && "frmPanel:pollPanel".equals(origen));
+                || ("/vistas/dashboard.xhtml".equals(ruta) && "frmPanel:pollPanel".equals(origen))
+                // El chat de Mensajes se actualiza solo cada 4 s; tampoco es actividad del usuario (HU-02).
+                || ("/vistas/conversaciones/lista.xhtml".equals(ruta) && "frmChat:pollChat".equals(origen));
     }
 
     /**

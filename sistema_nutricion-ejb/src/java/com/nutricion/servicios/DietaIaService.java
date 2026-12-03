@@ -80,7 +80,10 @@ public class DietaIaService {
         // 2) Java: términos prohibidos = alergias/restricciones del paciente + exclusiones del ajuste.
         Set<String> bloqueados = planes.terminosBloqueados(pacienteId, usuarioId, ajustes.getExcluidos());
         // 3) IA elige alimentos y Java valida (con un reintento). 4) Se arma el borrador con totales reales.
-        DietaIa.Resultado resultado = DietaIa.generar(ia, base, bloqueados, ajustes.getEstilos());
+        // 2b) Preferencias del expediente (vegetariano, disgustos) como indicaciones para la IA, junto a las del nutriólogo.
+        java.util.List<String> estilos = new java.util.ArrayList<>(planes.preferenciasParaIa(pacienteId, usuarioId));
+        estilos.addAll(ajustes.getEstilos());
+        DietaIa.Resultado resultado = DietaIa.generar(ia, base, bloqueados, estilos);
         PlanAlimenticio plan = DietaIa.armar(base, resultado);
         // Se dejan los platillos vacíos (se proponen en otro paso) y solo se guarda el resumen de los ajustes pedidos para registrarlo con el plan.
         plan.asignarPlatillos(Collections.<com.nutricion.entidades.PlatilloPlan>emptyList(), ajustes.getResumen());

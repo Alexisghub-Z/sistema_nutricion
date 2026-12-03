@@ -121,6 +121,48 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return new Entrada(conv.getId(), responder);
     }
 
+    /**
+     * Teléfono al que conviene escribirle a un paciente: el de su conversación de WhatsApp si ya existe (es el
+     * formato exacto con el que el proveedor lo entrega, p. ej. con el "1" de México) o, si no, el que se recibió.
+     * Se compara por los últimos 10 dígitos para reconocer el mismo número escrito de dos formas.
+     */
+    public String telefonoParaEscribir(Consultorio consultorio, String digitos) {
+        ConversacionWhatsapp conv = conversacionPorNumero(consultorio, digitos);
+        return conv == null ? digitos : conv.getTelefono();
+    }
+
+    /**
+     * Guarda en la conversación del paciente un aviso que mandó el sistema (por ejemplo, la confirmación de una
+     * reserva web), creando la conversación si no existía. Así el aviso se ve en Mensajes junto con el chat.
+     */
+    public void registrarAviso(Consultorio consultorio, String digitos, String nombre, String texto, String waId,
+            boolean entregado) {
+        ConversacionWhatsapp conv = conversacionPorNumero(consultorio, digitos);
+        if (conv == null) {
+            conv = new ConversacionWhatsapp();
+            conv.setConsultorio(consultorio);
+            conv.setTelefono(digitos);
+            conv.setNombreContacto(nombre);
+            conv.setPaciente(pacientePorTelefono(consultorio, digitos));
+            // La conversación nace con el aviso; aún no hay mensaje del paciente.
+            conv.setFechaUltimoEntrante(new Date());
+            em.persist(conv);
+            em.flush();
+        }
+        registrarSaliente(conv.getId(), texto, waId, true, entregado);
+    }
+
+    private ConversacionWhatsapp conversacionPorNumero(Consultorio consultorio, String digitos) {
+        if (consultorio == null || digitos == null || digitos.length() < 10) {
+            return null;
+        }
+        List<ConversacionWhatsapp> r = em.createQuery("SELECT c FROM ConversacionWhatsapp c WHERE c.consultorio = :c "
+                + "AND c.telefono LIKE :sufijo ORDER BY c.fechaUltimoEntrante DESC", ConversacionWhatsapp.class)
+                .setParameter("c", consultorio).setParameter("sufijo", "%" + digitos.substring(digitos.length() - 10))
+                .setMaxResults(1).getResultList();
+        return r.isEmpty() ? null : r.get(0);
+    }
+
     /** Últimos mensajes de la conversación en orden cronológico, para dar contexto a la IA. */
     public List<TurnoConversacion> historial(Long conversacionId, int maximo) {
         ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);

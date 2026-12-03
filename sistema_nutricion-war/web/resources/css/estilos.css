@@ -1349,3 +1349,4 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 .nombre-con-avatar { display: flex; align-items: center; }
 .acceso-dividido .tarjeta-acceso { margin: 0; height: 100%; box-sizing: border-box; }
 .acceso-marca-logo { background: none; padding: 0; width: 56px; height: 56px; }
+.acciones-encabezado { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

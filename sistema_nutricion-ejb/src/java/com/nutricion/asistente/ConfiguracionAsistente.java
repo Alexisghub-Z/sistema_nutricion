@@ -88,7 +88,19 @@ public final class ConfiguracionAsistente {
      * Sin la propiedad se mantiene el comportamiento normal de HU-35: lo clínico y lo dudoso pasan a una persona.
      */
     public static boolean siempreIa() {
-        return "true".equalsIgnoreCase(whatsapp("siempreIa"));
+        Boolean elegido = siempreIaElegido;
+        return elegido != null ? elegido : "true".equalsIgnoreCase(whatsapp("siempreIa"));
+    }
+
+    /**
+     * Valor elegido desde el panel (interruptor de Mensajes). Vive en memoria: al reiniciar Payara se vuelve a
+     * usar la propiedad. volatile para que todos los hilos (webhook, asistente, panel) vean el último valor.
+     */
+    private static volatile Boolean siempreIaElegido;
+
+    /** Cambia en caliente si el asistente deriva a una persona (false) o la IA contesta todo (true). */
+    public static void elegirSiempreIa(boolean valor) {
+        siempreIaElegido = valor;
     }
 
     /** ¿Hay lo necesario para ENVIAR mensajes (endpoint válido y token)? */

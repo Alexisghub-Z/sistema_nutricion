@@ -20,13 +20,26 @@
                 <p class="texto-ayuda">Todas las conversaciones del asistente en tiempo real. Las que necesitan a una persona
                     se marcan como <strong>Requiere atención</strong>; contéstalas desde tu WhatsApp y márcalas como atendidas.</p>
             </div>
-            <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
-                      styleClass="btn-secundario" />
+            <div class="acciones-encabezado">
+                <ui:remove>
+                    Interruptor de derivación (HU-35): activada, lo clínico o lo que pida una persona pasa a Por atender;
+                    desactivada, la IA contesta todo. Cambia en caliente, sin reiniciar el servidor.
+                </ui:remove>
+                <h:form id="frmDerivacion">
+                    <p:commandButton id="btnDerivacion" action="#{conversacionesBean.cambiarDerivacion}" process="@this"
+                                     update="@form :growl" icon="#{conversacionesBean.derivacionActiva ? 'ui-icon-person' : 'ui-icon-lightbulb'}"
+                                     value="#{conversacionesBean.derivacionActiva ? 'Derivación a una persona: activada' : 'La IA contesta todo'}"
+                                     styleClass="#{conversacionesBean.derivacionActiva ? 'btn-primario' : 'btn-secundario'}"
+                                     rendered="#{loginBean.admin or loginBean.nutriologo}" />
+                </h:form>
+                <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
+                          styleClass="btn-secundario" />
+            </div>
         </div>
 
         <h:form id="frmChat">
             <ui:remove>Sondeo: recarga la lista y el chat sin recargar la página ni mostrar el indicador de carga.</ui:remove>
-            <p:poll interval="4" listener="#{conversacionesBean.refrescar}" process="@this"
+            <p:poll id="pollChat" interval="4" listener="#{conversacionesBean.refrescar}" process="@this"
                     update="lista chat" global="false" oncomplete="nvChatAlFinal()" />
 
             <div class="chat-wa">

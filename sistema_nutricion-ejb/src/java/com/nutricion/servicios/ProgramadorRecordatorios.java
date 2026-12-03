@@ -28,6 +28,9 @@ public class ProgramadorRecordatorios {
     @EJB
     private CitaFacade citas;
 
+    @EJB
+    private AgendaWhatsapp agenda;
+
     /**
      * Cada minuto publica los recordatorios y libera las citas apartadas cuyo plazo venció.
      * persistent = false: si el servidor estuvo apagado no se recuperan ejecuciones perdidas (la siguiente
@@ -41,6 +44,13 @@ public class ProgramadorRecordatorios {
                 recordatorios.publicar(consultorio);
             } catch (RuntimeException e) {
                 LOG.warning("No se pudieron preparar los recordatorios del consultorio "
+                        + consultorio.getId() + " (" + e.getClass().getSimpleName() + ").");
+            }
+            // HU-33: recordatorios de 24 h y 1 h por WhatsApp. Un fallo aquí no impide liberar los apartados.
+            try {
+                agenda.recordatorios(consultorio);
+            } catch (RuntimeException e) {
+                LOG.warning("No se pudieron enviar los recordatorios por WhatsApp del consultorio "
                         + consultorio.getId() + " (" + e.getClass().getSimpleName() + ").");
             }
             try {

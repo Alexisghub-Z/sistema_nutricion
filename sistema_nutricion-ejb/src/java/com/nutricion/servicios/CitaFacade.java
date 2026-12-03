@@ -215,6 +215,21 @@ public class CitaFacade extends AbstractFacade<Cita> {
                 .getSingleResult() > 0;
     }
 
+    /**
+     * Marca que ya se envió un recordatorio por WhatsApp (HU-33) para que no se repita. Lo usa el temporizador,
+     * que ya validó el consultorio de la cita; por eso no pide el consultorio.
+     */
+    public void marcarAvisoWhatsapp(Long id, boolean veinticuatroHoras, Date cuando) {
+        Cita c = em.find(Cita.class, id);
+        if (c != null) {
+            if (veinticuatroHoras) {
+                c.setAvisoWa24(cuando);
+            } else {
+                c.setAvisoWa1(cuando);
+            }
+        }
+    }
+
     /** Cambia el estado de una cita del consultorio (confirmar, cancelar, completar...) revalidando empalmes si vuelve a ocupar horario. */
     public void cambiarEstado(Long id, EstadoCita estado, Consultorio consultorio) {
         bloquearConsultorio(consultorio);

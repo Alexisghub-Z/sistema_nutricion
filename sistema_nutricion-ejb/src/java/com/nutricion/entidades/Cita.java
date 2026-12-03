@@ -70,6 +70,13 @@ public class Cita implements Serializable {
     @Column(name = "expira_apartado")
     private Date expiraApartado;
 
+    // HU-33: marcas de los recordatorios enviados por WhatsApp (una vez por cita y tipo).
+    @Column(name = "aviso_wa_24")
+    private Date avisoWa24;
+
+    @Column(name = "aviso_wa_1")
+    private Date avisoWa1;
+
     // @Version: bloqueo optimista. JPA aumenta este número en cada modificación; si dos personas editan la
     // misma cita a la vez, la segunda falla en lugar de sobrescribir en silencio.
     @Version
@@ -116,6 +123,12 @@ public class Cita implements Serializable {
     public void setEstado(EstadoCita estado) { this.estado = estado; }
     public OrigenCita getOrigen() { return origen; }
     public void setOrigen(OrigenCita origen) { this.origen = origen; }
+    /** Momento en que se envió el recordatorio de 24 h por WhatsApp (HU-33); nulo si no se ha enviado. */
+    public Date getAvisoWa24() { return avisoWa24; }
+    public void setAvisoWa24(Date avisoWa24) { this.avisoWa24 = avisoWa24; }
+    /** Momento en que se envió el recordatorio de 1 h por WhatsApp (HU-33); nulo si no se ha enviado. */
+    public Date getAvisoWa1() { return avisoWa1; }
+    public void setAvisoWa1(Date avisoWa1) { this.avisoWa1 = avisoWa1; }
     public Date getExpiraApartado() { return expiraApartado; }
     public void setExpiraApartado(Date expiraApartado) { this.expiraApartado = expiraApartado; }
     public Long getVersion() { return version; }

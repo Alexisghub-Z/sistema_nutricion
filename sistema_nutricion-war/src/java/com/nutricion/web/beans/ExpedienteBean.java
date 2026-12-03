@@ -509,6 +509,7 @@ public class ExpedienteBean implements Serializable {
      */
     public void descartarBorradorAlimenticio() {
         borradorAlimenticio = null;
+        alergiasCambiaronTrasBorrador = false;
         revisionAlimenticiaConfirmada = false;
         ajustesPlan = new AjustesPlan();
         instruccionAjuste = null;
@@ -560,6 +561,8 @@ public class ExpedienteBean implements Serializable {
             if (borradorAlimenticio != null && borradorAlimenticio.isGeneradaConIa()) {
                 borradorAlimenticio = dietaIaService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
                         borradorAlimenticio, ajustesPlan);
+                // Rehacer la dieta con IA vuelve a leer las alergias vigentes, así que el aviso ya no aplica.
+                alergiasCambiaronTrasBorrador = false;
                 instruccionAjuste = null;
                 revisionAlimenticiaConfirmada = false;
                 avisarSegunCuadre(true);
@@ -694,6 +697,11 @@ public class ExpedienteBean implements Serializable {
     //   1 Cuadro (datos y meta calórica) -> 2 Grupos (equivalentes SMAE) -> 3 Tiempos (reparto del día)
     //   -> 4 Dieta (los platillos, con IA). El cálculo sigue siendo de Java; esto solo organiza la pantalla.
     // pasoDieta (más abajo) guarda cuál de los 4 pasos se muestra; las vistas lo leen con getPasoDieta().
+
+    /** true si se guardaron alergias después de generar el borrador actual (la vista muestra un aviso). */
+    private boolean alergiasCambiaronTrasBorrador;
+
+    public boolean isAlergiasCambiaronTrasBorrador() { return alergiasCambiaronTrasBorrador; }
 
     /** Paso visible: cuadro, grupos, tiempos o dieta. */
     private String pasoDieta = "cuadro";
@@ -1062,7 +1070,14 @@ public class ExpedienteBean implements Serializable {
             pacienteFacade.guardarAlergias(paciente, alergiasSeleccionadas, loginBean.getConsultorioActivo());
             revisionCatalogoSmae = null;
             cargarDatosPaciente();
-            Mensajes.info("Alergias e intolerancias actualizadas.");
+            if (borradorAlimenticio != null) {
+                // El borrador en pantalla se armó con las restricciones anteriores: se avisa y se pide revisar de nuevo.
+                alergiasCambiaronTrasBorrador = true;
+                revisionAlimenticiaConfirmada = false;
+                Mensajes.info("Alergias actualizadas. La dieta en borrador se armó con las anteriores: genera otra antes de aprobarla.");
+            } else {
+                Mensajes.info("Alergias e intolerancias actualizadas.");
+            }
         } catch (Exception e) {
             Mensajes.error(e);
         }

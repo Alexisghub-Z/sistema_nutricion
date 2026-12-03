@@ -151,18 +151,45 @@ final class CatalogoSmae {
         for (Map.Entry<String, Set<Alimento>> restriccion : evaluar(paciente, alergias).entrySet()) {
             // Valor nulo = el catálogo no tiene regla para esa restricción: no se puede garantizar seguridad, se detiene el proceso.
             if (restriccion.getValue() == null) {
-                throw new ReglaNegocioException("El catálogo SMAE inicial no puede verificar la restricción «"
-                        + restriccion.getKey() + "». Revisa su registro en Alergias e intolerancias antes de continuar.");
+                throw new ReglaNegocioException("El catálogo SMAE no reconoce la restricción «" + restriccion.getKey()
+                        + "», así que no puede garantizar una dieta segura. En Alergias e intolerancias escríbela como un "
+                        + "alimento (por ejemplo «fresa» o «mariscos») separada por comas, o quítala si no es de comida.");
             }
             permitidos.removeAll(restriccion.getValue());
         }
         return permitidos;
     }
 
+    /**
+     * Palabras extra que la IA no puede usar con ciertas restricciones, porque el alimento problemático no se llama
+     * igual que la restricción (por ejemplo, los sulfitos están en el vino o la fruta deshidratada). Java las revisa
+     * en cada alimento que proponga la IA, igual que los nombres de las alergias.
+     */
+    private static final Map<String, List<String>> TERMINOS_EXTRA = terminosExtra();
+
+    private static Map<String, List<String>> terminosExtra() {
+        Map<String, List<String>> mapa = new HashMap<>();
+        List<String> sulfitos = Arrays.asList("vino", "vinagre", "pasa", "orejon", "deshidratada", "deshidratado", "fruta seca",
+                "embutido", "salchicha", "jamon", "tocino", "chorizo", "mostaza", "encurtido", "encurtida");
+        List<String> fructosa = Arrays.asList("manzana", "mango", "pera", "sandia", "uva", "miel", "agave", "jarabe", "jugo",
+                "refresco", "datil", "higo");
+        for (String clave : Arrays.asList("sulfitos", "sulfito", "metabisulfito")) {
+            mapa.put(clave, sulfitos);
+        }
+        for (String clave : Arrays.asList("fructosa", "fructuosa", "intolerancia a la fructosa")) {
+            mapa.put(clave, fructosa);
+        }
+        return mapa;
+    }
+
     /** Nombres normalizados de las restricciones del paciente, partidos en frases ("frutos secos", "nuez"...). */
     static Set<String> nombresRestringidos(Paciente paciente, List<Alergia> alergias) {
         Set<String> nombres = new java.util.LinkedHashSet<>();
         for (String nombre : evaluar(paciente, alergias).keySet()) {
+            List<String> extra = TERMINOS_EXTRA.get(normalizar(nombre));
+            if (extra != null) {
+                nombres.addAll(extra);
+            }
             for (String parte : normalizar(nombre).split("[(),/;]| y ")) {
                 if (parte.trim().length() >= 3) {
                     nombres.add(parte.trim());
@@ -232,7 +259,7 @@ final class CatalogoSmae {
                 continue;
             }
             // Si todo el campo coincide con una regla conocida se usa completo; si no, se parte por comas, punto y coma o saltos de línea (sin cortar dentro de paréntesis).
-            if (RESTRICCIONES.containsKey(valor)) {
+            if (buscarRegla(valor) != null) {
                 evaluarNombre(restricciones, campo);
             } else {
                 for (String parte : campo.split("[,;\\r\\n]+(?![^()]*\\))")) {
@@ -249,7 +276,25 @@ final class CatalogoSmae {
     }
 
     private static void evaluarNombre(Map<String, Set<Alimento>> restricciones, String nombre) {
-        restricciones.put(nombre.trim(), RESTRICCIONES.get(normalizar(nombre)));
+        restricciones.put(nombre.trim(), buscarRegla(normalizar(nombre)));
+    }
+
+    /**
+     * Busca la regla de una restricción tolerando plurales escritos a mano: «huevos» → «huevo»,
+     * «nueces» → «nuez», «fresas» → «fresa». Devuelve null si ninguna forma tiene regla.
+     */
+    private static Set<Alimento> buscarRegla(String valor) {
+        Set<Alimento> regla = RESTRICCIONES.get(valor);
+        if (regla == null && valor.endsWith("ces")) {
+            regla = RESTRICCIONES.get(valor.substring(0, valor.length() - 3) + "z");
+        }
+        if (regla == null && valor.endsWith("es")) {
+            regla = RESTRICCIONES.get(valor.substring(0, valor.length() - 2));
+        }
+        if (regla == null && valor.endsWith("s")) {
+            regla = RESTRICCIONES.get(valor.substring(0, valor.length() - 1));
+        }
+        return regla;
     }
 
     /**
@@ -271,6 +316,26 @@ final class CatalogoSmae {
         registrar(mapa, EnumSet.of(Alimento.TORTILLA, Alimento.ARROZ), "cereales");
         registrar(mapa, Collections.emptySet(), "cacahuate", "frutos secos (nuez, almendra)", "frutos secos", "nuez",
                 "almendra", "mariscos y crustáceos", "mariscos", "crustáceos", "soya", "soja", "gluten / trigo", "gluten", "trigo");
+        // Opciones del catálogo de alergias que antes no tenían regla y detenían cualquier dieta del paciente.
+        // Fructosa: se quitan las frutas del catálogo con más fructosa (manzana y mango); papaya y melón tienen menos.
+        registrar(mapa, EnumSet.of(Alimento.MANZANA, Alimento.MANGO), "fructosa", "fructuosa", "intolerancia a la fructosa");
+        // Sulfitos: ningún alimento fresco del catálogo los contiene; el riesgo está en procesados, que la IA debe evitar
+        // (ver TERMINOS_EXTRA) y que el nutriólogo confirma en la revisión obligatoria.
+        registrar(mapa, Collections.emptySet(), "sulfitos", "sulfito", "metabisulfito");
+        // Sinónimos frecuentes de restricciones que ya existen.
+        registrar(mapa, Collections.emptySet(), "mani", "camaron", "langosta", "langostino", "pulpo", "calamar", "ostion",
+                "ostiones", "jaiba", "cangrejo", "almejas", "almeja", "mejillon", "nueces");
+        // Alimentos comunes que NO están en el catálogo fijo: no hay nada que quitar del catálogo, y la IA no puede
+        // usarlos porque su nombre queda prohibido en el texto de cada alimento que propone.
+        registrar(mapa, Collections.emptySet(), "fresa", "kiwi", "platano", "pina", "naranja", "mandarina", "toronja",
+                "limon", "durazno", "uva", "sandia", "pera", "chocolate", "cacao", "cafe", "cerdo", "puerco", "res",
+                "carne roja", "carne de res", "chile", "picante", "jitomate", "tomate", "cebolla", "ajo", "canela",
+                "avena", "cebada", "centeno", "linaza", "chia", "ajonjoli", "sesamo", "mostaza", "apio", "pimiento",
+                "colorantes", "colorante", "conservadores", "glutamato", "aspartame", "edulcorantes");
+        // Alergias que no son de comida (medicamentos, ambiente): se reconocen y no cambian la dieta.
+        registrar(mapa, Collections.emptySet(), "penicilina", "amoxicilina", "aspirina", "ibuprofeno", "naproxeno",
+                "sulfas", "sulfonamidas", "medicamentos", "polen", "acaros", "polvo", "latex", "picadura de abeja",
+                "abejas", "gatos", "perros", "pelo de gato", "niquel", "yodo");
         return mapa;
     }
 

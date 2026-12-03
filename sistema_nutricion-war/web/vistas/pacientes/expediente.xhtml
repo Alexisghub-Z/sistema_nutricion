@@ -485,10 +485,10 @@
                         </div>
                         <div class="acciones-form">
                             <ui:remove>
-                                Al guardar se refresca también la revisión del catálogo SMAE de la pestaña Plan alimenticio.
+                                Al guardar se refresca también la pestaña Plan alimenticio (revisión del catálogo, restricciones para la IA y aviso si había un borrador).
                             </ui:remove>
                             <p:commandButton value="Guardar alergias y preferencias" action="#{expedienteBean.guardarAlergias}"
-                                             process="@form" update="@form :resumenExpediente :tabsExpediente:frmPlanAlimenticio:revisionCatalogoSmae :growl"
+                                             process="@form" update="@form :resumenExpediente :tabsExpediente:frmPlanAlimenticio :growl"
                                              icon="ui-icon-check" styleClass="btn-primario" />
                         </div>
                     </h:form>

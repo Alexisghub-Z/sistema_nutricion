@@ -189,6 +189,12 @@
                 </span>
             </div>
 
+            <ui:remove>Aviso si las alergias cambiaron después de generar este borrador.</ui:remove>
+            <h:panelGroup rendered="#{expedienteBean.alergiasCambiaronTrasBorrador}" layout="block" styleClass="estado-dieta estado-aviso" role="alert">
+                <strong>⚠ Cambiaron las alergias o preferencias después de armar este borrador.</strong>
+                Genera otra versión para que se apliquen. Al aprobar, Java vuelve a revisar las alergias vigentes y rechaza
+                cualquier alimento restringido.
+            </h:panelGroup>
             <ui:remove>Estado general en una frase: verde si cuadra (se puede aprobar) o rojo con las diferencias.</ui:remove>
             <h:panelGroup rendered="#{expedienteBean.borradorAlimenticio.cuadra}" layout="block" styleClass="estado-dieta estado-ok">
                 <strong>✓ La dieta cumple la meta.</strong> Revisa los alimentos y, si estás de acuerdo, apruébala abajo.

@@ -12,6 +12,7 @@ import com.nutricion.util.ReglaNegocioException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -58,24 +59,60 @@ public class GeneradorPlanesTest {
                 && !codigos.contains(Alimento.LECHE.name()) && !codigos.contains(Alimento.HUEVO.name()),
                 "Preserva los objetivos con alimentos alternativos.");
         rechaza(() -> GeneradorPlanes.validar(plan, permitidos), "alimento restringido");
-        paciente.setAlergiasOtras("Fructosa o alguna fruta pendiente de identificar");
-        rechaza(() -> CatalogoSmae.permitidos(paciente, Collections.emptyList()), "no puede verificar la restricción");
+        paciente.setAlergiasOtras("Tamarindo o alguna fruta pendiente de identificar");
+        rechaza(() -> CatalogoSmae.permitidos(paciente, Collections.emptyList()), "no reconoce la restricción");
 
-        paciente.setAlergiasOtras("Frutos secos (nuez, almendra); Fructosa; Sulfitos");
+        paciente.setAlergiasOtras("Frutos secos (nuez, almendra); Tamarindo; Sulfitos");
         RevisionCatalogoSmae revision = CatalogoSmae.revisar(paciente, Collections.singletonList(huevo));
         comprobar(revision.getAlimentos().size() == catalogo.size()
                 && revision.getAlimentos().stream().anyMatch(ficha ->
                     ficha.getNombre().equals("Arroz cocido") && ficha.getMedida().equals("1/4 taza")),
                 "La revisión incluye el catálogo completo con la medida por equivalente.");
-        comprobar(revision.getSinVerificar().equals(Arrays.asList("Fructosa", "Sulfitos"))
-                && revision.getSinCoincidencia().equals(Collections.singletonList("Frutos secos (nuez, almendra)")),
+        comprobar(revision.getSinVerificar().equals(Collections.singletonList("Tamarindo"))
+                && revision.getSinCoincidencia().equals(Arrays.asList("Frutos secos (nuez, almendra)", "Sulfitos")),
                 "Las restricciones pendientes se distinguen de los ingredientes ausentes.");
         comprobar(revision.getAlimentos().stream().anyMatch(ficha ->
                     ficha.getNombre().equals("Leche descremada") && ficha.getMotivoExclusion().equals("Lactosa"))
                 && revision.getAlimentos().stream().anyMatch(ficha ->
                     ficha.getNombre().equals("Huevo") && ficha.getMotivoExclusion().equals("Huevo")),
                 "La consulta refleja exclusiones guardadas por catálogo y texto.");
-        rechaza(() -> CatalogoSmae.permitidos(paciente, Collections.emptyList()), "«Fructosa»");
+        rechaza(() -> CatalogoSmae.permitidos(paciente, Collections.emptyList()), "«Tamarindo»");
+
+        // Todas las opciones del catálogo de alergias del sistema deben poder verificarse (antes Sulfitos y
+        // Fructosa detenían cualquier dieta del paciente).
+        Paciente conCatalogo = new Paciente();
+        List<Alergia> todas = new java.util.ArrayList<>();
+        for (String nombre : Arrays.asList("Lactosa", "Mariscos y crustáceos", "Sulfitos", "Cacahuate", "Gluten / Trigo",
+                "Fructosa", "Pescado", "Soya", "Proteína de leche de vaca", "Frutos secos (nuez, almendra)", "Huevo")) {
+            todas.add(new Alergia(nombre, com.nutricion.entidades.TipoAlergia.ALERGIA, "Prueba"));
+        }
+        Set<Alimento> conTodas = CatalogoSmae.permitidos(conCatalogo, todas);
+        comprobar(CatalogoSmae.revisar(conCatalogo, todas).getSinVerificar().isEmpty(),
+                "Todas las opciones del catálogo de alergias se pueden verificar.");
+        comprobar(!conTodas.contains(Alimento.MANZANA) && !conTodas.contains(Alimento.MANGO)
+                && conTodas.contains(Alimento.PAPAYA), "La fructosa quita manzana y mango, pero conserva otras frutas.");
+        Set<String> terminos = CatalogoSmae.nombresRestringidos(conCatalogo, todas);
+        comprobar(terminos.contains("vino") && terminos.contains("embutido") && terminos.contains("miel"),
+                "Sulfitos y fructosa bloquean para la IA alimentos que no se llaman igual (vino, embutidos, miel).");
+
+        // Texto libre habitual: plurales, sinónimos, alimentos fuera del catálogo y alergias que no son de comida.
+        for (String texto : Arrays.asList("nueces", "huevos", "cacahuates", "maní", "camarones", "fresas", "chocolate",
+                "carne roja", "penicilina", "polen")) {
+            Paciente libre = new Paciente();
+            libre.setAlergiasOtras(texto);
+            boolean acepta;
+            try {
+                CatalogoSmae.permitidos(libre, Collections.<Alergia>emptyList());
+                acepta = true;
+            } catch (ReglaNegocioException e) {
+                acepta = false;
+            }
+            comprobar(acepta, "Reconoce la restricción escrita a mano «" + texto + "».");
+        }
+        Paciente conHuevos = new Paciente();
+        conHuevos.setAlergiasOtras("huevos");
+        comprobar(!CatalogoSmae.permitidos(conHuevos, Collections.<Alergia>emptyList()).contains(Alimento.HUEVO),
+                "«huevos» en plural excluye el huevo del catálogo.");
 
         rechaza(() -> GeneradorPlanes.generar(tratamiento, EnumSet.of(Alimento.OLIVA)), "No se encontró una combinación");
         rechaza(() -> GeneradorPlanes.generar(tratamiento(1800, 0, 0, 100), catalogo), "No se encontró una combinación");

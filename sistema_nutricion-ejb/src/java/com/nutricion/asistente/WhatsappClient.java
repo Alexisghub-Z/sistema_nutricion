@@ -42,6 +42,41 @@ public final class WhatsappClient {
         return enviarTexto(ConfiguracionAsistente.endpointMensajes(), ConfiguracionAsistente.whatsapp("token"), numero, texto);
     }
 
+    /**
+     * Envía una plantilla aprobada en Meta (HU-33): fuera de la ventana de 24 h el texto libre no llega. {@code plantilla}
+     * es el nombre aprobado en Meta (o el ContentSid HX… si el proveedor es Twilio) y {@code parametro} llena {{1}}.
+     */
+    public static String enviarPlantilla(String numero, String plantilla, String parametro) {
+        if (ConfiguracionAsistente.usaTwilio()) {
+            return TwilioClient.enviarPlantilla(numero, plantilla, parametro);
+        }
+        if (!ConfiguracionAsistente.whatsappListo()) {
+            LOG.warning("WhatsApp no está configurado; no se envió la plantilla.");
+            return null;
+        }
+        String idioma = ConfiguracionAsistente.whatsapp("idiomaPlantilla");
+        return enviarPlantilla(ConfiguracionAsistente.endpointMensajes(), ConfiguracionAsistente.whatsapp("token"), numero,
+                plantilla, idioma.isEmpty() ? "es_MX" : idioma, parametro);
+    }
+
+    /** Versión con endpoint explícito para plantillas; la usan las pruebas. */
+    static String enviarPlantilla(URI endpoint, String token, String numero, String plantilla, String idioma, String parametro) {
+        JsonObject mensaje = Json.createObjectBuilder()
+                .add("messaging_product", "whatsapp")
+                .add("recipient_type", "individual")
+                .add("to", numero)
+                .add("type", "template")
+                .add("template", Json.createObjectBuilder()
+                        .add("name", plantilla)
+                        .add("language", Json.createObjectBuilder().add("code", idioma))
+                        .add("components", Json.createArrayBuilder().add(Json.createObjectBuilder()
+                                .add("type", "body")
+                                .add("parameters", Json.createArrayBuilder().add(Json.createObjectBuilder()
+                                        .add("type", "text").add("text", parametro))))))
+                .build();
+        return publicar(endpoint, token, mensaje);
+    }
+
     /** Versión con endpoint explícito (permite probar contra un servidor falso sin tocar la configuración). */
     static String enviarTexto(URI endpoint, String token, String numero, String texto) {
         // Cuerpo que exige la API de WhatsApp: destinatario, tipo "text" y sin vista previa de enlaces.
@@ -52,6 +87,11 @@ public final class WhatsappClient {
                 .add("type", "text")
                 .add("text", Json.createObjectBuilder().add("preview_url", false).add("body", texto))
                 .build();
+        return publicar(endpoint, token, mensaje);
+    }
+
+    /** POST a la Cloud API. Devuelve el id del mensaje creado, o null si Meta lo rechaza o no responde. */
+    private static String publicar(URI endpoint, String token, JsonObject mensaje) {
         // Tiempos cortos: si Meta no responde no se deja colgado el hilo; el llamador deriva a una persona.
         Client cliente = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS)
                 .readTimeout(8, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();

@@ -4,6 +4,47 @@
 
 El informe detallado y su resumen de exposición están en `C:\Users\yaxti_cm5rg3t\Downloads\NutriVida - Avance y resumen.docx`. Después de cada avance, actualizar ese mismo archivo con la fecha, el cambio y sus pruebas antes de «Resumen para exponer». Mantener el resumen al final con el estado vigente.
 
+## Validación clínica del nutriólogo y ajustes del 3 de diciembre de 2026
+
+El nutriólogo respondió la lista de validación. Se revisó cada afirmación contra el código antes de cambiar nada.
+
+- **Confirmado sin cambio:** nombres y orden de los siete apartados; Mifflin-St Jeor por defecto; coeficientes de Harris-Benedict, Katch-McArdle, Cunningham y FAO/OMS; factores de actividad 1.2, 1.375, 1.55, 1.725 y 1.9; ajustes −500 / 0 / +300 kcal; reparto 25/25/50, 20/30/50 y 25/25/50; tolerancias de energía (5 %).
+- **Corregido:** `PlanTratamientoFacade.guardar` exige ahora piso de 1500 kcal para hombres y 1200 para mujeres (sin sexo, 1200), con tope de 8000. Antes el piso era 500. `PlanAlimenticio.margenMacro` pasa de 10 % a 5 % (mínimo 2 g). `ConsultaFacade` ajusta los rangos de medidas para adultos: peso 20–300 kg, talla 1.00–2.30 m, grasa 3–60 %, masa muscular menor que el peso y ≤ 300 kg, grasa visceral 1–59, agua 40–75 %, cintura y cadera 40–200 cm. Chayote y flor de calabaza pasan a 1/2 taza cocida. Una alergia a «calabaza» excluye calabacita, chayote y flor de calabaza.
+- **Derivación del asistente:** se agregan urgencias (dolor de pecho, no puedo respirar, desmayo, sangrado, fiebre), celiaquía, gastritis, reflujo, acidez, anemia, insulina, hipoglucemia, azúcar en la sangre, ayuno y adelgazar o bajar de peso rápido. La gestión de citas reconoce «adelantar mi cita» y «posponer». **«Estrenimiento» no estaba mal:** la normalización quita la ñ y el término ya coincide con «estreñimiento».
+- **Ya existía:** la advertencia de restricciones sin alimento en el catálogo (gluten, mariscos, frutos secos) aparece en la revisión del catálogo SMAE (HU-26).
+- **Nuevo, sin pantalla:** `CalculosNutricion.advertenciasMacros` devuelve los macros fuera de AMDR (proteína 10–35 %, lípidos 20–35 %, hidratos 45–65 %). Falta mostrar la advertencia en el plan.
+- **Pruebas.** `probar-validaciones.ps1` (con `-ServletApi` de Payara): 22, 5, 22, 21 y 8 comprobaciones correctas. `probar-asistente-whatsapp.ps1`: 102. `probar-dieta-ia.ps1`: 66. `probar-platillos-ia.ps1`: 60. `GeneradorPlanesTest` cambió sus valores de margen de 10 % a 5 %, y sus nuevas comprobaciones son de calabaza y AMDR.
+- **Pendiente con el nutriólogo:** medidas de nopal, brócoli, quelites y arroz (1/4 taza) contra la tabla IMSS; si el queso Oaxaca se libera para intolerancia a la lactosa; la lista de preparaciones regionales (todavía no hay recetario); respuesta de urgencia con «llame al 911» (hoy solo deriva a una persona); validación del cierre de consulta con los apartados obligatorios; ajustes adicionales en lenguaje natural.
+- **Riesgos de este cambio:** los planes guardados con meta entre 500 y el nuevo piso ya no se pueden volver a guardar; las mediciones existentes fuera de los nuevos rangos se rechazan al editarse. Conviene revisarlos antes del despliegue.
+- **Límites declarados por el nutriólogo:** rangos pensados para adultos. Niños requieren otros estándares.
+
+## Pendientes de la validación clínica, segunda ronda (3 de diciembre de 2026)
+
+- **Urgencias en el asistente.** `DetectorTemasClinicos.esUrgencia` y `DecisionAsistente.derivarUrgencia` responden primero con «llama al 911 o acude a urgencias» y luego derivan a una persona. La regla corre antes que cualquier otra, también en modo siempreIa, que antes nunca derivaba. Pruebas: dos comprobaciones nuevas en `AsistenteWhatsappTest` (modo normal y siempreIa).
+- **Cierre de consulta.** `ConsultaFacade.guardar` no cierra una consulta sin motivo, diagnóstico, intervención y monitoreo; actividad física y signos pueden decir «sin datos». Se verificó por compilación, no con una prueba Java, porque requiere base; falta comprobarlo en navegador.
+- **Aviso AMDR en el plan.** Al guardar el plan, `ExpedienteBean.guardarPlanTratamiento` muestra una advertencia por macro fuera de rango. Es una advertencia, no un bloqueo. Se agregó `Mensajes.advertencia` (severidad WARN).
+- **Medidas SMAE (nopal, brócoli, quelites, arroz).** No cambiadas. Intenté leer la tabla del IMSS: el PDF de la Cartera supera el límite de descarga y la guía 225GRR redirige a una página de mantenimiento. No hay copia local. Falta la fuente o un archivo del consultorio para confirmarlas.
+- **Queso Oaxaca para intolerancia a la lactosa.** Sin cambio. El nutriólogo propuso liberarlo caso por caso; no hay mecanismo por paciente. Pendiente de decisión suya.
+- **Recetario de preparaciones regionales.** Sin cambio. Requiere contenido validado por el nutriólogo y un modelo nuevo; no se inventó contenido.
+- **Despliegue local.** `desplegar-local.ps1` compiló, desplegó en Payara y verificó la página pública. Copia: `.cache/despliegues/20261203-080417-797`. No se hizo recorrido de navegador de la advertencia AMDR ni del cierre de consulta.
+- **Pruebas.** Validaciones 22, 5, 22, 21 y 8 correctas. Asistente WhatsApp: 104. EJB y WAR compilados con JDK 17 sin errores.
+
+## Plantillas de WhatsApp para recordatorios (HU-33) del 3 de diciembre de 2026
+
+- **Cambio.** `AgendaWhatsapp.enviarRecordatorio` manda el recordatorio de 24 h y 1 h como texto libre si el paciente escribió en las últimas 24 h. Fuera de esa ventana usa una plantilla aprobada: `WhatsappClient.enviarPlantilla` (Meta, tipo `template` con idioma y una variable `{{1}}`) o `TwilioClient.enviarPlantilla` (ContentSid y ContentVariables). Nuevas claves: `nutricion.whatsapp.plantillaRecordatorio24`, `plantillaRecordatorio1` e `idiomaPlantilla` (por omisión `es_MX`).
+- **Pruebas.** `scripts/probar-asistente-whatsapp.ps1`: 99 comprobaciones correctas, incluidas dos de plantilla contra servidores HTTP ficticios. `scripts/probar-agenda-whatsapp.ps1`: 26 comprobaciones del flujo de citas correctas. Compilación con JDK 17.
+- **Pendiente.** Aprobar las dos plantillas en Meta o Twilio y probarlas con cuenta real. Mientras no existan, los recordatorios fuera de la ventana no llegan, como antes.
+
+## Revisión de aislamiento (HU-05) del 3 de diciembre de 2026
+
+- **Código.** Se revisaron las consultas y búsquedas por id de los servicios. Los métodos que la web expone reciben el consultorio o el paciente ya acotado (`ConversacionFacade.marcarAtendida` y `mensajes`, `PacienteFacade.eliminar`, `UsuarioFacade.desbloquear`). `PlanTratamientoFacade.eliminar` no tiene llamadas. No se encontró un camino sin filtro desde la interfaz.
+- **Recorrido en navegador.** `alcance-20261129/recorrido.js` quedó desfasado: el enlace de registro ahora dice «Registra tu consultorio» y la tabla de horarios cambió. Con esos dos ajustes en una copia de prueba, pasaron 7 comprobaciones y se detuvo en «La tabla de horarios ofrece el segundo bloque». No se llegó a la prueba de aislamiento.
+- **Limpieza.** Se retiraron por SQL solo los consultorios ficticios creados por las corridas (`QA Consultorio 1796304459974`, `QA Intrusion` ×2) con sus cuentas de administración. Antes se contaron sus filas: solo había cuentas. La base quedó con el consultorio principal. `FixtureNutricion` no está en el repositorio.
+- **Prueba de intrusión.** Con un consultorio B ficticio registrado desde la interfaz, su administrador abrió `expediente.xhtml?id=1`, `?id=5`, `lista.xhtml` y `agenda.xhtml` en el puerto 8080. Las cuatro respondieron HTTP 200 sin datos del consultorio principal: la comparación del HTML completo con los nombres de esos pacientes dio `false`. El expediente queda vacío porque `ExpedienteBean` carga al paciente solo si pertenece al consultorio activo. Una lectura inicial marcó falsamente un fallo al comprobar un texto genérico; se corrigió con la comparación de datos.
+- **Segunda corrida.** Mismo consultorio B ficticio, en el puerto 8080: `pagos/pendientes`, `conversaciones/lista`, `expediente?id=1&cita=1`, `expediente?id=5&cita=1` y `dashboard` respondieron HTTP 200 sin datos del consultorio principal. Después se borró el consultorio B con su cuenta.
+- **Archivos adjuntos.** Con datos ficticios insertados por SQL (un adjunto por consultorio, en la carpeta de adjuntos del dominio), el administrador del consultorio B abrió `/archivo` de su propio adjunto (HTTP 200, `text/plain`) y recibió 404 por el del consultorio principal. Después se retiraron ambos adjuntos, sus archivos, el paciente, la cuenta y el consultorio ficticios. La base no tiene adjuntos.
+- **Pendiente de HU-05.** Ninguno en código ni en QA local: las rutas de expediente, agenda, pagos, mensajes, dashboard y adjuntos quedaron verificadas en el puerto 8080.
+
 ## Rediseño de las cinco pantallas públicas del 3 de diciembre de 2026
 
 - **Inicio** conserva el diseño aprobado, con los accesos a la reserva y a Mi cita, el recorrido en tres pasos y la fotografía optimizada en WebP. **Agendar cita** organiza la elección de horario, los datos y el código de reserva. **Portal del paciente** distingue su código del de la cita y presenta las acciones y la evolución. **Mi cita** reúne el código, el estado y sus acciones. **Acceso del nutriólogo** mantiene visibles la recuperación y el registro.

@@ -67,6 +67,10 @@ public final class DecisionAsistente {
      */
     public static Decision decidir(String texto, DatosConsultorio datos, List<TurnoConversacion> historial,
             ProveedorIa ia, double umbral, boolean siempreIa) {
+        // 0) Urgencia médica: antes de cualquier otra regla o de la IA, se indica llamar al 911 y se deriva.
+        if (DetectorTemasClinicos.esUrgencia(texto)) {
+            return derivarUrgencia(datos);
+        }
         if (siempreIa) {
             return siempreResponder(texto, datos, historial, ia);
         }
@@ -135,6 +139,13 @@ public final class DecisionAsistente {
             }
         }
         return new Decision(Accion.RESPONDER, BaseConocimiento.respuestaGenerica(datos), null, "generica");
+    }
+
+    /** Urgencia: mensaje con el número de emergencias y derivación a una persona. Siempre se deriva, aun en modo siempreIa. */
+    private static Decision derivarUrgencia(DatosConsultorio datos) {
+        String texto = "Si es una urgencia (dolor de pecho, dificultad para respirar, desmayo o sangrado), llama al 911 "
+                + "o acude a urgencias ahora. " + BaseConocimiento.mensajeDerivacion(datos, MotivoDerivacion.CLINICO);
+        return new Decision(Accion.DERIVAR, texto, MotivoDerivacion.CLINICO, "urgencia");
     }
 
     private static Decision derivar(DatosConsultorio datos, MotivoDerivacion motivo, String origen) {

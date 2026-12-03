@@ -178,10 +178,10 @@ public class PlanAlimenticio implements Serializable {
         return porciones.stream().filter(p -> p.getTiempo() == tiempo).collect(Collectors.toList());
     }
 
-    // Tolerancias para considerar que el plan cuadra: 5 % en energía y 10 % en cada macronutriente, con un
-    // mínimo de 2 g (si la meta es 0, no hay margen).
+    // Tolerancias para considerar que el plan cuadra: 5 % en energía y 5 % en cada macronutriente, con un
+    // mínimo de 2 g (si la meta es 0, no hay margen). El 5 % en macros lo propuso el nutriólogo.
     public static double margenEnergia(double meta) { return meta * 0.05; }
-    public static double margenMacro(double meta) { return meta == 0 ? 0 : Math.max(2, meta * 0.10); }
+    public static double margenMacro(double meta) { return meta == 0 ? 0 : Math.max(2, meta * 0.05); }
 
     // Getters: los márgenes se calculan al vuelo y las listas se devuelven de solo lectura.
     public Long getId() { return id; }

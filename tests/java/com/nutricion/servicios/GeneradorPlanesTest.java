@@ -8,6 +8,7 @@ import com.nutricion.entidades.PorcionPlan;
 import com.nutricion.entidades.TiempoComida;
 import com.nutricion.entidades.TipoAlergia;
 import com.nutricion.servicios.CatalogoSmae.Alimento;
+import com.nutricion.util.CalculosNutricion;
 import com.nutricion.util.ReglaNegocioException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,15 +30,20 @@ public class GeneradorPlanesTest {
         comprobar(plan.coincideCon(tratamiento), "El borrador conserva el cálculo guardado.");
         comprobar(Arrays.stream(TiempoComida.values()).allMatch(t -> !plan.porcionesDe(t).isEmpty()),
                 "Los cinco tiempos tienen porciones.");
-        comprobar(Math.abs(plan.getKcal() - 1800) <= 90 && Math.abs(plan.getProteinas() - 90) <= 9
-                && Math.abs(plan.getLipidos() - 60) <= 6 && Math.abs(plan.getCarbohidratos() - 225) <= 22.5,
+        // Tolerancias de 5 % en energía y en cada macro (propuesta del nutriólogo), con mínimo de 2 g.
+        comprobar(Math.abs(plan.getKcal() - 1800) <= 90 && Math.abs(plan.getProteinas() - 90) <= 4.5
+                && Math.abs(plan.getLipidos() - 60) <= 3 && Math.abs(plan.getCarbohidratos() - 225) <= 11.25,
                 "La energía y los tres macros quedan en sus tolerancias.");
-        comprobar(plan.getMargenKcal() == 90 && plan.getMargenProteinas() == 9
-                && plan.getMargenLipidos() == 6 && plan.getMargenCarbohidratos() == 22.5,
+        comprobar(plan.getMargenKcal() == 90 && plan.getMargenProteinas() == 4.5
+                && plan.getMargenLipidos() == 3 && plan.getMargenCarbohidratos() == 11.25,
                 "Los márgenes de revisión corresponden a la meta guardada.");
         comprobar(PlanAlimenticio.margenMacro(0) == 0 && PlanAlimenticio.margenMacro(15) == 2
-                && PlanAlimenticio.margenMacro(30) == 3,
+                && PlanAlimenticio.margenMacro(30) == 2 && PlanAlimenticio.margenMacro(60) == 3,
                 "Para macros se conserva cero estricto, el mínimo de 2 g y el margen proporcional.");
+        comprobar(CalculosNutricion.advertenciasMacros(25, 25, 50).isEmpty()
+                && CalculosNutricion.advertenciasMacros(40, 25, 35).size() == 2
+                && CalculosNutricion.advertenciasMacros(20, 40, 50).size() == 1,
+                "Las advertencias AMDR señalan solo los macros fuera de rango.");
         comprobar(plan.getPorciones().stream().allMatch(p -> p.getMediosEquivalentes() > 0),
                 "Las porciones son múltiplos positivos de medio equivalente.");
         comprobar(Alimento.ARROZ.porcion(TiempoComida.COMIDA, 1).getMedida().equals("1/8 taza")
@@ -61,6 +67,10 @@ public class GeneradorPlanesTest {
         rechaza(() -> GeneradorPlanes.validar(plan, permitidos), "alimento restringido");
         paciente.setAlergiasOtras("Tamarindo o alguna fruta pendiente de identificar");
         rechaza(() -> CatalogoSmae.permitidos(paciente, Collections.emptyList()), "no reconoce la restricción");
+        paciente.setAlergiasOtras("Calabaza");
+        Set<Alimento> sinCalabaza = CatalogoSmae.permitidos(paciente, Collections.emptyList());
+        comprobar(!sinCalabaza.contains(Alimento.CHAYOTE) && !sinCalabaza.contains(Alimento.FLOR_CALABAZA)
+                && !sinCalabaza.contains(Alimento.CALABACITA), "La alergia a calabaza excluye chayote, flor y calabacita");
 
         paciente.setAlergiasOtras("Frutos secos (nuez, almendra); Tamarindo; Sulfitos");
         RevisionCatalogoSmae revision = CatalogoSmae.revisar(paciente, Collections.singletonList(huevo));

@@ -127,6 +127,24 @@ public final class CalculosNutricion {
         return redondear((metaKcal * (porcentaje / 100.0)) / kcalPorGramo, 1);
     }
 
+    /**
+     * Advertencias si un reparto de macronutrientes sale de los rangos AMDR para adultos (proteína 10–35 %,
+     * lípidos 20–35 %, hidratos 45–65 %). Es una advertencia para el nutriólogo, no un bloqueo. Lista vacía si el reparto cae en rango.
+     */
+    public static java.util.List<String> advertenciasMacros(Integer proteinas, Integer lipidos, Integer carbohidratos) {
+        java.util.List<String> avisos = new java.util.ArrayList<>();
+        if (proteinas != null && (proteinas < 10 || proteinas > 35)) {
+            avisos.add("Proteínas " + proteinas + " %: fuera del rango 10–35 %.");
+        }
+        if (lipidos != null && (lipidos < 20 || lipidos > 35)) {
+            avisos.add("Lípidos " + lipidos + " %: fuera del rango 20–35 %.");
+        }
+        if (carbohidratos != null && (carbohidratos < 45 || carbohidratos > 65)) {
+            avisos.add("Hidratos de carbono " + carbohidratos + " %: fuera del rango 45–65 %.");
+        }
+        return avisos;
+    }
+
     /** Variación porcentual entre valor anterior y actual. */
     public static Double variacionPorcentual(Double actual, Double anterior) {
         if (actual == null || anterior == null || anterior == 0) {

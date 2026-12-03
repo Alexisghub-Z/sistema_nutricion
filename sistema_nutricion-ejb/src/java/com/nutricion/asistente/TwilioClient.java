@@ -52,8 +52,31 @@ public final class TwilioClient {
 
     /** Envía con la configuración del dominio. Devuelve el SID del mensaje o null si no se pudo enviar. */
     public static String enviarTexto(String numero, String texto) {
+        URI endpoint = endpointCuenta();
+        if (endpoint == null) {
+            return null;
+        }
+        return enviarTexto(endpoint, ConfiguracionAsistente.whatsapp("twilioSid"), ConfiguracionAsistente.whatsapp("twilioToken"),
+                ConfiguracionAsistente.whatsapp("twilioNumero"), numero, texto);
+    }
+
+    /**
+     * Envía una plantilla aprobada de Twilio (ContentSid HX…), necesaria fuera de la ventana de 24 h.
+     * {@code parametro} rellena la variable {{1}} de la plantilla.
+     */
+    public static String enviarPlantilla(String numero, String contentSid, String parametro) {
+        URI endpoint = endpointCuenta();
+        if (endpoint == null) {
+            return null;
+        }
+        return enviarPlantilla(endpoint, ConfiguracionAsistente.whatsapp("twilioSid"), ConfiguracionAsistente.whatsapp("twilioToken"),
+                ConfiguracionAsistente.whatsapp("twilioNumero"), numero, contentSid, parametro);
+    }
+
+    /** URL de Messages.json de la cuenta configurada, o null si Twilio no está listo o la URL base no es segura. */
+    private static URI endpointCuenta() {
         if (!listo()) {
-            LOG.warning("Twilio no está configurado; no se envió la respuesta.");
+            LOG.warning("Twilio no está configurado; no se envió el mensaje.");
             return null;
         }
         String sid = ConfiguracionAsistente.whatsapp("twilioSid");
@@ -62,9 +85,7 @@ public final class TwilioClient {
         if (raiz == null) {
             return null;
         }
-        URI endpoint = URI.create(raiz.toString().replaceAll("/+$", "") + "/2010-04-01/Accounts/" + sid + "/Messages.json");
-        return enviarTexto(endpoint, sid, ConfiguracionAsistente.whatsapp("twilioToken"),
-                ConfiguracionAsistente.whatsapp("twilioNumero"), numero, texto);
+        return URI.create(raiz.toString().replaceAll("/+$", "") + "/2010-04-01/Accounts/" + sid + "/Messages.json");
     }
 
     /** Versión con todos los datos explícitos; la usan las pruebas con un servidor HTTP local. */
@@ -77,6 +98,26 @@ public final class TwilioClient {
                 .param("From", "whatsapp:+" + digitos(remitente))
                 .param("To", "whatsapp:+" + destino)
                 .param("Body", texto);
+        return publicar(endpoint, sid, token, formulario);
+    }
+
+    /** Plantilla aprobada: Twilio la identifica por ContentSid y rellena sus variables con ContentVariables (JSON). */
+    static String enviarPlantilla(URI endpoint, String sid, String token, String remitente, String numero, String contentSid,
+            String parametro) {
+        String destino = digitos(numero);
+        if (destino.isEmpty()) {
+            return null;
+        }
+        Form formulario = new Form()
+                .param("From", "whatsapp:+" + digitos(remitente))
+                .param("To", "whatsapp:+" + destino)
+                .param("ContentSid", contentSid)
+                .param("ContentVariables", Json.createObjectBuilder().add("1", parametro).build().toString());
+        return publicar(endpoint, sid, token, formulario);
+    }
+
+    /** POST de formulario a Messages.json. Devuelve el SID del mensaje creado, o null si Twilio no lo acepta. */
+    private static String publicar(URI endpoint, String sid, String token, Form formulario) {
         String credencial = Base64.getEncoder().encodeToString((sid + ":" + token).getBytes(StandardCharsets.UTF_8));
         Client cliente = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS)
                 .readTimeout(8, TimeUnit.SECONDS).property("jersey.config.client.followRedirects", false).build();

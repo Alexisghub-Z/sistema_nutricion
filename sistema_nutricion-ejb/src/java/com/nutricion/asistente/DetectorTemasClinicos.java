@@ -25,6 +25,10 @@ public final class DetectorTemasClinicos {
             "medicamento", "medicamentos", "medicina", "receta medica", "tratamiento medico", "interpreta",
             "mis analisis", "mis estudios", "mis resultados", "examen de sangre", "glucosa", "colesterol",
             "trigliceridos", "alergia", "alergico", "alergica", "intolerancia",
+            // Señales de urgencia y condiciones que el nutriólogo pidió derivar siempre a una persona.
+            "dolor de pecho", "no puedo respirar", "desmayo", "desmayarme", "sangrado", "fiebre", "celiaco",
+            "celiaca", "celiaquia", "gastritis", "reflujo", "acidez", "anemia", "insulina", "hipoglucemia",
+            "azucar en la sangre", "ayuno", "adelgazar rapido", "bajar de peso rapido",
             "suplemento", "suplementos", "creatina", "quemador", "pastilla", "pastillas", "proteina en polvo");
 
     /** Frases con las que el paciente pide hablar con un humano. */
@@ -34,10 +38,21 @@ public final class DetectorTemasClinicos {
             "un humano", "un asesor", "asesor", "agente", "operador", "quiero que me llamen",
             "llamenme", "pasame con", "comunicame con");
 
+    /** Señales de urgencia: el asistente indica llamar al 911 o acudir a urgencias antes de cualquier otra respuesta. */
+    private static final List<String> URGENCIAS = Arrays.asList(
+            "dolor de pecho", "no puedo respirar", "me falta el aire", "desmayo", "desmayarme", "sangrado",
+            "sangra mucho", "fiebre alta", "convulsion", "convulsiones");
+
+    /** true si el mensaje describe una posible urgencia médica. */
+    public static boolean esUrgencia(String mensaje) {
+        return contiene(mensaje, URGENCIAS);
+    }
+
     /** Frases de agendar/cambiar/cancelar cita: aún no se automatizan, las atiende una persona. */
     private static final List<String> GESTION_CITA = Arrays.asList(
             "cancelar", "cancela", "cancelacion", "reagendar", "reprogramar", "cambiar mi cita", "cambiar la cita",
-            "mover mi cita", "mover la cita", "cambiar de dia", "cambiar de hora", "no puedo asistir", "no voy a poder ir");
+            "mover mi cita", "mover la cita", "cambiar de dia", "cambiar de hora", "no puedo asistir", "no voy a poder ir",
+            "adelantar mi cita", "adelantar la cita", "posponer", "posponer mi cita");
 
     // Solo métodos estáticos: no se instancia.
     private DetectorTemasClinicos() {

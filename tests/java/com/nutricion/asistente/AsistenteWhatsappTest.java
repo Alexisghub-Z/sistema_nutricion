@@ -40,6 +40,7 @@ public class AsistenteWhatsappTest {
         decisiones();
         clienteDeWhatsapp();
         twilio();
+        plantillas();
         clienteDeIa();
         clienteDeIaJson();
         System.out.println("Pruebas del asistente de WhatsApp: " + total + " comprobaciones correctas.");
@@ -50,6 +51,13 @@ public class AsistenteWhatsappTest {
         comprobar(DetectorTemasClinicos.esClinico("tengo MUCHO dolor de estómago"), "Dolor se deriva sin importar mayúsculas");
         comprobar(DetectorTemasClinicos.esClinico("¿Cuántas calorías tiene esto?"), "Calorías con acento se deriva");
         comprobar(DetectorTemasClinicos.esClinico("puedo tomar creatina?"), "Suplementos se derivan");
+        comprobar(DetectorTemasClinicos.esClinico("tengo dolor de pecho desde ayer"), "Señal de urgencia se deriva");
+        comprobar(DetectorTemasClinicos.esClinico("soy celiaco, ¿qué puedo comer?"), "Celiaquía se deriva");
+        comprobar(DetectorTemasClinicos.pideGestionarCita("quiero adelantar mi cita"), "Adelantar cita se gestiona");
+        comprobar(DecisionAsistente.decidir("tengo dolor de pecho fuerte", DATOS, Collections.emptyList(), null, 0.7, false)
+                .getTexto().contains("911"), "Urgencia indica llamar al 911 (modo normal)");
+        comprobar(DecisionAsistente.decidir("tengo dolor de pecho fuerte", DATOS, Collections.emptyList(), null, 0.7, true)
+                .getTexto().contains("911"), "Urgencia indica llamar al 911 (modo siempreIa)");
         comprobar(!DetectorTemasClinicos.esClinico("¿a qué hora abren?"), "Pregunta de horario no es clínica");
         comprobar(!DetectorTemasClinicos.esClinico("el dolorido no cuenta"), "Se compara por palabra completa");
         comprobar(DetectorTemasClinicos.pidePersona("quiero hablar con una persona"), "Pide una persona");
@@ -271,6 +279,57 @@ public class AsistenteWhatsappTest {
         }
         comprobar(WhatsappClient.enviarTexto(URI.create("http://127.0.0.1:1/v21.0/1/messages"), "t", "5210000000001", "x") == null,
                 "Servidor inalcanzable devuelve null");
+    }
+
+    /** Plantillas aprobadas (HU-33): fuera de la ventana de 24 h los recordatorios salen por plantilla. */
+    private static void plantillas() throws Exception {
+        final AtomicReference<JsonObject> recibido = new AtomicReference<>();
+        HttpServer meta = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        meta.createContext("/v21.0/123/messages", solicitud -> {
+            recibido.set(Json.createReader(new java.io.StringReader(leer(solicitud.getRequestBody()))).readObject());
+            byte[] r = "{\"messages\":[{\"id\":\"wamid.TPL\"}]}".getBytes(StandardCharsets.UTF_8);
+            solicitud.getResponseHeaders().add("Content-Type", "application/json");
+            solicitud.sendResponseHeaders(200, r.length);
+            solicitud.getResponseBody().write(r);
+            solicitud.close();
+        });
+        meta.start();
+        try {
+            URI destino = URI.create("http://127.0.0.1:" + meta.getAddress().getPort() + "/v21.0/123/messages");
+            String id = WhatsappClient.enviarPlantilla(destino, "token-qa", "5210000000001", "recordatorio_24h", "es_MX",
+                    "martes 3 de diciembre");
+            JsonObject m = recibido.get();
+            JsonObject t = m.getJsonObject("template");
+            String parametro = t.getJsonArray("components").getJsonObject(0).getJsonArray("parameters").getJsonObject(0)
+                    .getString("text");
+            comprobar("wamid.TPL".equals(id) && "template".equals(m.getString("type")) && "recordatorio_24h".equals(t.getString("name"))
+                    && "es_MX".equals(t.getJsonObject("language").getString("code")) && "martes 3 de diciembre".equals(parametro),
+                    "Plantilla de Meta con nombre, idioma y parámetro");
+        } finally {
+            meta.stop(0);
+        }
+
+        final AtomicReference<String> cuerpo = new AtomicReference<>();
+        HttpServer twilio = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        twilio.createContext("/2010-04-01/Accounts/ACqa/Messages.json", solicitud -> {
+            cuerpo.set(java.net.URLDecoder.decode(leer(solicitud.getRequestBody()), "UTF-8"));
+            byte[] r = "{\"sid\":\"SMtpl\"}".getBytes(StandardCharsets.UTF_8);
+            solicitud.getResponseHeaders().add("Content-Type", "application/json");
+            solicitud.sendResponseHeaders(201, r.length);
+            solicitud.getResponseBody().write(r);
+            solicitud.close();
+        });
+        twilio.start();
+        try {
+            URI destino = URI.create("http://127.0.0.1:" + twilio.getAddress().getPort() + "/2010-04-01/Accounts/ACqa/Messages.json");
+            String sid = TwilioClient.enviarPlantilla(destino, "ACqa", "token-qa", "14155238886", "5210000000001", "HXqa",
+                    "lunes 2 de diciembre");
+            String c = cuerpo.get();
+            comprobar("SMtpl".equals(sid) && c.contains("ContentSid=HXqa") && !c.contains("Body=")
+                    && c.contains("ContentVariables={\"1\":\"lunes 2 de diciembre\"}"), "Plantilla de Twilio con ContentSid y variable");
+        } finally {
+            twilio.stop(0);
+        }
     }
 
     /** Proveedor Twilio: firma X-Twilio-Signature (valor calculado aparte con Python) y envío por formulario. */

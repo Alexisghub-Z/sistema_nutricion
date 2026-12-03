@@ -473,6 +473,11 @@ public class ExpedienteBean implements Serializable {
             planActual = planTratamientoFacade.guardar(planActual);
             planesGuardados = planTratamientoFacade.porPaciente(paciente);
             Mensajes.info("Plan de tratamiento guardado en el expediente.");
+            // Aviso AMDR (propuesta del nutriólogo): no bloquea el guardado, solo pide revisar el reparto.
+            for (String aviso : CalculosNutricion.advertenciasMacros(planActual.getPctProteinas(),
+                    planActual.getPctLipidos(), planActual.getPctCarbohidratos())) {
+                Mensajes.advertencia(aviso + " Revisa el reparto antes de usarlo.");
+            }
         } catch (Exception e) {
             Mensajes.error(e);
         }

@@ -15,6 +15,10 @@ import java.util.Locale;
  * nutricion.whatsapp.appSecret    secreto de la app de Meta (firma de los mensajes entrantes)
  * nutricion.whatsapp.consultorio  slug del consultorio que atiende este número (opcional)
  * nutricion.whatsapp.baseUrl      solo pruebas; por omisión https://graph.facebook.com
+ * nutricion.whatsapp.idiomaPlantilla          idioma de las plantillas de Meta (por omisión es_MX)
+ * nutricion.whatsapp.plantillaRecordatorio24  plantilla de recordatorio de 24 h: nombre en Meta o ContentSid HX… en Twilio
+ * nutricion.whatsapp.plantillaRecordatorio1   plantilla de recordatorio de 1 h, mismo formato
+ *                                             (cada plantilla lleva una variable {{1}}: fecha u hora)
  * nutricion.ia.endpoint           URL completa del endpoint de chat compatible con OpenAI
  * nutricion.ia.apiKey             llave del proveedor
  * nutricion.ia.modelo             nombre del modelo

@@ -123,7 +123,8 @@ public class AgendaWhatsapp {
                 if (cita.getAvisoWa24() == null && minutos <= 24 * 60 && minutos > 60 && etapa == EtapaWa.NINGUNA) {
                     String texto = "Recordatorio: tienes cita el " + fmtFecha(cita.getFechaHora())
                             + ". Responde SÍ para confirmarla o NO para cancelarla.";
-                    if (enviar(conv, texto)) {
+                    if (enviarRecordatorio(conv, texto, ConfiguracionAsistente.whatsapp("plantillaRecordatorio24"),
+                            fmtFecha(cita.getFechaHora()))) {
                         conversaciones.fijarEtapa(conv.getId(), EtapaWa.RECORDATORIO_24, cita.getId(), null,
                                 cita.getFechaHora());
                         citas.marcarAvisoWhatsapp(cita.getId(), true, ahora);
@@ -132,7 +133,8 @@ public class AgendaWhatsapp {
                 if (cita.getAvisoWa1() == null && minutos <= 60 && minutos > 0
                         && cita.getEstado() == EstadoCita.CONFIRMADA) {
                     String texto = "Tu cita es en una hora, a las " + fmtHora(cita.getFechaHora()) + ". Te esperamos.";
-                    if (enviar(conv, texto)) {
+                    if (enviarRecordatorio(conv, texto, ConfiguracionAsistente.whatsapp("plantillaRecordatorio1"),
+                            fmtHora(cita.getFechaHora()))) {
                         citas.marcarAvisoWhatsapp(cita.getId(), false, ahora);
                     }
                 }
@@ -422,6 +424,32 @@ public class AgendaWhatsapp {
         }
         if (waId == null) {
             LOG.warning("No se pudo enviar un mensaje del flujo de citas por WhatsApp.");
+            return false;
+        }
+        conversaciones.registrarSaliente(conv.getId(), texto, waId, true);
+        return true;
+    }
+
+    /** Ventana de conversación de WhatsApp: el texto libre solo llega dentro de 24 h del último mensaje del paciente. */
+    private static final long VENTANA_MS = 24L * 60 * 60 * 1000;
+
+    /**
+     * Recordatorio (HU-33): texto libre si el paciente escribió en las últimas 24 h; fuera de esa ventana, la plantilla
+     * aprobada con su parámetro. Sin plantilla configurada se intenta el texto, que puede no llegar.
+     */
+    private boolean enviarRecordatorio(ConversacionWhatsapp conv, String texto, String plantilla, String parametro) {
+        Date ultimo = conv.getFechaUltimoEntrante();
+        boolean dentroVentana = ultimo != null && System.currentTimeMillis() - ultimo.getTime() < VENTANA_MS;
+        if (dentroVentana || plantilla.isEmpty()) {
+            return enviar(conv, texto);
+        }
+        String waId = WhatsappClient.enviarPlantilla(conv.getTelefono(), plantilla, parametro);
+        if (waId == null && ConfiguracionAsistente.modoDemo()) {
+            conversaciones.registrarSaliente(conv.getId(), texto, null, true, false);
+            return true;
+        }
+        if (waId == null) {
+            LOG.warning("No se pudo enviar un recordatorio con plantilla por WhatsApp.");
             return false;
         }
         conversaciones.registrarSaliente(conv.getId(), texto, waId, true);

@@ -19,6 +19,11 @@ public final class Mensajes {
         agregar(FacesMessage.SEVERITY_INFO, texto);
     }
 
+    // Advertencia: la operación se completó, pero conviene revisar algo (por ejemplo, un reparto fuera de rango).
+    public static void advertencia(String texto) {
+        agregar(FacesMessage.SEVERITY_WARN, texto);
+    }
+
     // Mensaje de error con texto ya redactado para el usuario.
     public static void error(String texto) {
         agregar(FacesMessage.SEVERITY_ERROR, texto);

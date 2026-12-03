@@ -120,6 +120,10 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getResultList();
     }
 
+    private static boolean vacio(String texto) {
+        return texto == null || texto.trim().isEmpty();
+    }
+
     /** Registra o edita la consulta, con opción de cerrarla en solo lectura. */
     public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio) {
         return guardar(c, cerrar, consultorio, null);
@@ -147,6 +151,13 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         if (cerrar && !tienePago(c)) {
             throw new ReglaNegocioException("Para cerrar la consulta registra su cobro: captura el monto y marca "
                     + "el estado de pago como Pagado.");
+        }
+        // Apartados mínimos para cerrar (propuesta del nutriólogo): motivo, diagnóstico, intervención y monitoreo.
+        // Actividad física y signos pueden escribirse «sin datos».
+        if (cerrar && (vacio(c.getMotivo()) || vacio(c.getDiagnostico()) || vacio(c.getIntervencion())
+                || vacio(c.getMonitoreo()))) {
+            throw new ReglaNegocioException("Para cerrar la consulta captura al menos el motivo, el diagnóstico, la "
+                    + "intervención y el monitoreo. Si un apartado no aplica, escribe «sin datos».");
         }
         c.setCita(cita);
         // La fecha de pago se fija una sola vez (se conserva la original si ya estaba pagada).
@@ -299,28 +310,32 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
             throw new ReglaNegocioException("La fecha de la consulta no puede ser futura.");
         }
         // Rangos plausibles para detectar errores de captura (por ejemplo talla en cm en lugar de metros).
-        if (fueraDeRango(c.getPeso(), 2, 400)) {
-            throw new ReglaNegocioException("El peso debe estar entre 2 y 400 kg.");
+        // Límites para adultos (revisados con el nutriólogo). Los niños necesitan otros estándares de crecimiento.
+        if (fueraDeRango(c.getPeso(), 20, 300)) {
+            throw new ReglaNegocioException("El peso debe estar entre 20 y 300 kg.");
         }
-        if (fueraDeRango(c.getTalla(), 0.4, 2.5)) {
-            throw new ReglaNegocioException("La talla debe estar entre 0.40 y 2.50 metros (ej. 1.65).");
+        if (fueraDeRango(c.getTalla(), 1.0, 2.3)) {
+            throw new ReglaNegocioException("La talla debe estar entre 1.00 y 2.30 metros (ej. 1.65).");
         }
-        if (fueraDeRango(c.getGrasaCorporal(), 1, 75)) {
-            throw new ReglaNegocioException("El porcentaje de grasa debe estar entre 1% y 75%.");
+        if (fueraDeRango(c.getGrasaCorporal(), 3, 60)) {
+            throw new ReglaNegocioException("El porcentaje de grasa debe estar entre 3% y 60%.");
         }
-        if (fueraDeRango(c.getMasaMuscular(), 1, 200)) {
-            throw new ReglaNegocioException("La masa muscular debe estar entre 1 y 200 kg.");
+        if (fueraDeRango(c.getMasaMuscular(), 1, 300)) {
+            throw new ReglaNegocioException("La masa muscular debe estar entre 1 y 300 kg.");
         }
-        if (fueraDeRango(c.getGrasaVisceral(), 1, 30)) {
-            throw new ReglaNegocioException("La grasa visceral debe estar entre nivel 1 y 30.");
+        if (c.getMasaMuscular() != null && c.getPeso() != null && c.getMasaMuscular() >= c.getPeso()) {
+            throw new ReglaNegocioException("La masa muscular debe ser menor que el peso.");
         }
-        if (fueraDeRango(c.getPorcentajeAgua(), 10, 85)) {
-            throw new ReglaNegocioException("El porcentaje de agua debe estar entre 10% y 85%.");
+        if (fueraDeRango(c.getGrasaVisceral(), 1, 59)) {
+            throw new ReglaNegocioException("La grasa visceral debe estar entre nivel 1 y 59.");
         }
-        if (fueraDeRango(c.getCintura(), 30, 250)) {
-            throw new ReglaNegocioException("La cintura debe estar entre 30 y 250 cm.");
+        if (fueraDeRango(c.getPorcentajeAgua(), 40, 75)) {
+            throw new ReglaNegocioException("El porcentaje de agua debe estar entre 40% y 75%.");
         }
-        if (fueraDeRango(c.getCadera(), 30, 250)) {
+        if (fueraDeRango(c.getCintura(), 40, 200)) {
+            throw new ReglaNegocioException("La cintura debe estar entre 40 y 200 cm.");
+        }
+        if (fueraDeRango(c.getCadera(), 40, 200)) {
             throw new ReglaNegocioException("La cadera debe estar entre 30 y 250 cm.");
         }
         if (c.getMontoConsulta() != null && c.getMontoConsulta().signum() < 0) {

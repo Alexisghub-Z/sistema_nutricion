@@ -2,6 +2,7 @@ package com.nutricion.servicios;
 
 import com.nutricion.entidades.Paciente;
 import com.nutricion.entidades.PlanTratamiento;
+import com.nutricion.entidades.Sexo;
 import com.nutricion.util.ReglaNegocioException;
 import java.util.List;
 import javax.ejb.Stateless;
@@ -33,15 +34,17 @@ public class PlanTratamientoFacade extends AbstractFacade<PlanTratamiento> {
     }
 
     /**
-     * Valida y guarda un plan de tratamiento: paciente obligatorio, meta entre 500 y 8000 kcal,
+     * Valida y guarda un plan de tratamiento: paciente obligatorio, meta entre 1200 kcal (mujeres; 1500 hombres) y 8000 kcal,
      * porcentajes de macros entre 0 y 100 y suma exacta de 100%. Es la base de cálculo de la dieta SMAE.
      */
     public PlanTratamiento guardar(PlanTratamiento plan) {
         if (plan == null || plan.getPaciente() == null) {
             throw new ReglaNegocioException("El plan debe pertenecer a un paciente.");
         }
-        if (plan.getMetaKcal() == null || plan.getMetaKcal() < 500 || plan.getMetaKcal() > 8000) {
-            throw new ReglaNegocioException("La meta calórica debe estar entre 500 y 8000 kcal.");
+        // Piso de seguridad propuesto por el nutriólogo: 1500 kcal para hombres y 1200 para mujeres (y sin sexo registrado).
+        int piso = plan.getPaciente().getSexo() == Sexo.MASCULINO ? 1500 : 1200;
+        if (plan.getMetaKcal() == null || plan.getMetaKcal() < piso || plan.getMetaKcal() > 8000) {
+            throw new ReglaNegocioException("La meta calórica debe estar entre " + piso + " y 8000 kcal.");
         }
         Integer proteinas = plan.getPctProteinas();
         Integer lipidos = plan.getPctLipidos();

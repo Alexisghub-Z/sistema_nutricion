@@ -82,8 +82,9 @@ final class CatalogoSmae {
         AGUACATE(Grupo.GRASA, "Aguacate", 1, 3, "pieza"),
         // HU-29: ingredientes representativos de la cocina oaxaqueña. Las medidas son provisionales y deben validarse con el nutriólogo (ver README).
         QUELITES(Grupo.VERDURA, "Quelites cocidos", 1, 1, "taza", "quelite", "quelites"),
-        CHAYOTE(Grupo.VERDURA, "Chayote cocido", 1, 1, "taza", "chayote"),
-        FLOR_CALABAZA(Grupo.VERDURA, "Flor de calabaza", 1, 1, "taza", "flor de calabaza", "flor de calabacita"),
+        // 1/2 taza cocida: medida de referencia de verdura que propuso el nutriólogo (1 taza duplicaría los hidratos).
+        CHAYOTE(Grupo.VERDURA, "Chayote cocido", 1, 2, "taza", "chayote"),
+        FLOR_CALABAZA(Grupo.VERDURA, "Flor de calabaza", 1, 2, "taza", "flor de calabaza", "flor de calabacita"),
         MANGO(Grupo.FRUTA, "Mango", 1, 2, "taza", "mango"),
         QUESO_OAXACA(Grupo.ANIMAL_MODERADO, "Queso Oaxaca", 30, 1, "g", "queso oaxaca", "quesillo", "queso"),
         CHAPULINES(Grupo.ANIMAL_MAGRO, "Chapulines secos", 10, 1, "g", "chapulín", "chapulines");
@@ -309,6 +310,8 @@ final class CatalogoSmae {
         // El queso Oaxaca es lácteo: una restricción de lácteos o de leche también lo excluye.
         registrar(mapa, EnumSet.of(Alimento.LECHE, Alimento.QUESO_OAXACA), "lácteos", "leche", "lactosa", "proteína de leche de vaca", "queso");
         registrar(mapa, EnumSet.of(Alimento.ATUN), "pescado", "pescados");
+        // Alergia a calabaza: excluye las cucurbitáceas del catálogo (calabacita, chayote y flor de calabaza).
+        registrar(mapa, EnumSet.of(Alimento.CALABACITA, Alimento.CHAYOTE, Alimento.FLOR_CALABAZA), "calabaza", "calabazas");
         registrar(mapa, EnumSet.of(Alimento.NOPAL, Alimento.BROCOLI, Alimento.CALABACITA, Alimento.QUELITES,
                 Alimento.CHAYOTE, Alimento.FLOR_CALABAZA), "verduras");
         registrar(mapa, EnumSet.of(Alimento.MANZANA, Alimento.PAPAYA, Alimento.MELON, Alimento.MANGO), "frutas");

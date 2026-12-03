@@ -22,7 +22,7 @@
         <ui:remove>
             Recursos globales: estilos del sistema, js/graficas.js (ajuste de gráficas) y js/utilidades.js.
         </ui:remove>
-        <h:outputStylesheet name="css/estilos.css" />
+        <link rel="stylesheet" href="#{request.contextPath}/resources/css/estilos.css?v=#{applicationScope.versionEstilos}" />
         <h:outputScript name="js/graficas.js" target="head" />
         <h:outputScript name="js/utilidades.js" target="head" />
         <link rel="icon" href="#{request.contextPath}/resources/img/logo.svg" type="image/svg+xml" />
@@ -40,8 +40,8 @@
             </ui:remove>
             <div id="menu">
                 <div class="menu-logo">
-                    <span class="menu-logo-pastilla"><h:graphicImage name="img/logo.svg" alt="" /></span>
-                    <span class="menu-logo-texto">NUTRIVIDA</span>
+                    <span class="menu-logo-pastilla"><h:graphicImage name="img/logo.svg" alt="" width="34" height="34" /></span>
+                    <span class="menu-logo-texto">NutriVida</span>
                 </div>
                 <ui:remove>
                     Menú por defecto (reemplazable). Cada enlace usa h:link con outcome, se oculta con rendered según el rol del usuario (loginBean) y marca la clase activo si el viewId coincide con la vista actual.
@@ -49,7 +49,7 @@
                 <ui:insert name="menu">
                     <nav class="menu-lateral" aria-label="Menú principal">
                         <h:link outcome="/vistas/dashboard" rendered="#{loginBean.puedeVerExpedientes}" styleClass="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'activo' : ''}" pt:aria-current="#{view.viewId eq '/vistas/dashboard.xhtml' ? 'page' : 'false'}">
-                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg> <span class="txt">Dashboard</span>
+                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg> <span class="txt">Inicio</span>
                         </h:link>
                         <h:link outcome="/vistas/pacientes/lista" rendered="#{loginBean.puedeVerExpedientes}" styleClass="#{view.viewId.startsWith('/vistas/pacientes') ? 'activo' : ''}" pt:aria-current="#{view.viewId.startsWith('/vistas/pacientes') ? 'page' : 'false'}">
                             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg> <span class="txt">Pacientes</span>

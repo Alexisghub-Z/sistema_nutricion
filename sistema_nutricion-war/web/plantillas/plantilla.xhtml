@@ -22,7 +22,7 @@
         <ui:remove>
             Recursos globales: estilos y js/graficas.js.
         </ui:remove>
-        <h:outputStylesheet name="css/estilos.css" />
+        <link rel="stylesheet" href="#{request.contextPath}/resources/css/estilos.css?v=#{applicationScope.versionEstilos}" />
         <h:outputScript name="js/graficas.js" target="head" />
         <link rel="icon" href="#{request.contextPath}/resources/img/logo.svg" type="image/svg+xml" />
         <title><ui:insert name="titulo">Consultorio de Nutrición</ui:insert></title>

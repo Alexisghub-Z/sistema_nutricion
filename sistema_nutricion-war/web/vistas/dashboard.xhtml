@@ -41,8 +41,8 @@
             <div class="indicador">
                 <span id="pacientesActivos" class="indicador-valor">#{dashboardBean.pacientesActivos}</span>
                 <span class="indicador-nombre">Pacientes activos</span>
-                <span class="indicador-detalle">Últimos #{dashboardBean.diasPacienteActivo} días</span>
-                <span class="indicador-detalle">#{dashboardBean.totalPacientes} expedientes registrados</span>
+                <span class="indicador-detalle">Atendidos en los últimos #{dashboardBean.diasPacienteActivo} días</span>
+                <span class="indicador-detalle">#{dashboardBean.totalPacientes} #{dashboardBean.totalPacientes eq 1 ? 'expediente registrado' : 'expedientes registrados'}</span>
             </div>
             <div class="indicador">
                 <span class="indicador-valor">#{dashboardBean.citasPorAtenderHoy}</span>

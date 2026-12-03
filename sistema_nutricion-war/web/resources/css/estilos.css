@@ -1200,11 +1200,11 @@ body.panel #menu {
     box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
 }
 .menu-logo-pastilla img { width: 34px; height: 34px; }
-.menu-logo-texto { color: #fff; font-size: 18px; font-weight: 700; letter-spacing: .08em; }
+.menu-logo-texto { color: #fff; font-size: 18px; font-weight: 700; }
 
 body.panel .menu-lateral { flex: 1; padding: 24px; gap: 4px; overflow-y: auto; }
 body.panel .menu-lateral a {
-    position: relative; gap: 16px; padding: 14px 16px; border-radius: 8px;
+    position: relative; gap: 12px; min-height: 44px; padding: 10px 16px; border-radius: 8px;
     color: rgba(255, 255, 255, .9); font-size: 14px; font-weight: 500;
     transition: background-color .15s, color .15s;
 }
@@ -1217,11 +1217,7 @@ body.panel .menu-lateral a.activo::before {
 }
 body.panel .menu-lateral .ico { color: #fff; opacity: .75; transition: opacity .15s; }
 body.panel .menu-lateral a:hover .ico { opacity: 1; }
-body.panel .menu-lateral a.activo .ico {
-    opacity: 1; box-sizing: content-box; padding: 5px; margin: -5px -5px -5px -5px;
-    border-radius: 9px; background: rgba(255, 255, 255, .22);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
-}
+body.panel .menu-lateral a.activo .ico { opacity: 1; }
 .menu-pie {
     padding: 16px 24px; border-top: 1px solid rgba(255, 255, 255, .14);
     text-align: center; font-size: 11px; color: rgba(255, 255, 255, .6);
@@ -1237,14 +1233,14 @@ body.panel #top {
     padding: 0 32px; background: #fff; border-bottom: 1px solid var(--borde);
 }
 .titulo-pagina { margin: 0; font-size: 18px; font-weight: 600; color: var(--texto); }
-.sesion { display: flex; align-items: center; gap: 12px; }
+.sesion { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .sesion-consultorio { font-size: 12px; color: var(--texto-suave); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sesion-avatar {
     width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     background: linear-gradient(135deg, #2d9f5d, #247a47); color: #fff; font-size: 13px; font-weight: 700;
 }
-.sesion-datos { display: flex; flex-direction: column; line-height: 1.2; }
-.sesion-nombre { font-size: 13px; font-weight: 600; color: var(--texto); }
+.sesion-datos { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.2; }
+.sesion-nombre { font-size: 13px; font-weight: 600; color: var(--texto); overflow-wrap: anywhere; }
 .sesion-rol { font-size: 11px; color: var(--texto-suave); text-transform: capitalize; }
 body.panel #content.center_content { padding: 32px; max-width: none; }
 
@@ -1257,7 +1253,9 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
     #principal { margin-left: 0; }
     body.panel #top { position: static; padding: 0 16px; }
     body.panel #content.center_content { padding: 20px 16px; }
-    .sesion-datos, .sesion-consultorio { display: none; }
+    .sesion-consultorio, .sesion-avatar { display: none; }
+    body.panel .sesion { gap: 8px; }
+    body.panel .sesion-nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Estado de la conexión con Google Calendar */

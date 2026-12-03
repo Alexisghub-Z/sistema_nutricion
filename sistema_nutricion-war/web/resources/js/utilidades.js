@@ -49,6 +49,7 @@ NutriVida.copiar = function (boton) {
 // HU-36: aviso en el navegador cuando llegan conversaciones de WhatsApp sin atender. Es una notificación del navegador
 // mientras el panel está abierto (no es Web Push con la pestaña cerrada). El sondeo de recordatorios llama a revisar().
 NutriVida.avisosWhatsapp = {
+    // Número de conversaciones pendientes en la revisión anterior (null hasta la primera revisión).
     ultimo: null,
 
     // Compara el número de conversaciones pendientes con el de la revisión anterior y avisa solo si aumentó.
@@ -65,6 +66,7 @@ NutriVida.avisosWhatsapp = {
         }
     },
 
+    // true si el navegador soporta notificaciones y el usuario ya las permitió.
     permitido: function () {
         return 'Notification' in window && Notification.permission === 'granted';
     },

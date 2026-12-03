@@ -32,6 +32,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
     @EJB
     private PagoFacade pagoFacade;
 
+    // Indica a la fachada genérica (AbstractFacade) que esta fachada maneja la entidad Consulta.
     public ConsultaFacade() {
         super(Consulta.class);
     }
@@ -128,6 +129,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
     public Consulta guardar(Consulta c, boolean cerrar, Consultorio consultorio, Long citaId) {
         // validar() revisa pertenencia, estado y rangos; devuelve la versión guardada (bloqueada) si se está editando.
         Consulta existente = validar(c, consultorio);
+        // Cita que ya tenía la consulta guardada y cita que pide el formulario: no pueden ser distintas.
         Long idGuardado = existente != null && existente.getCita() != null ? existente.getCita().getId() : null;
         Long idSolicitado = c.getCita() != null ? c.getCita().getId() : citaId;
         if (idGuardado != null && idSolicitado != null && !idGuardado.equals(idSolicitado)) {
@@ -255,6 +257,7 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         if (consulta == null) {
             throw new ReglaNegocioException("El pago no está disponible en este consultorio.");
         }
+        // Vuelve a leer la consulta con bloqueo, para decidir con su estado más reciente.
         em.refresh(consulta, LockModeType.PESSIMISTIC_WRITE);
         if (consulta.getEstadoPago() == EstadoPago.PAGADO) return false;
         consulta.setEstadoPago(EstadoPago.PAGADO);
@@ -333,6 +336,10 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
         return existente;
     }
 
+    /**
+     * Verifica que la cita sea del paciente, esté activa, no sea de un día futuro y no tenga ya otra consulta.
+     * La bloquea para escritura mientras se registra la consulta.
+     */
     private Cita validarCita(Long id, Consulta consulta) {
         if (id == null) {
             return null;

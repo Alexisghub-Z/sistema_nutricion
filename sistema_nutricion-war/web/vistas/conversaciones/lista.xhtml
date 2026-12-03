@@ -32,6 +32,7 @@
                                      styleClass="#{conversacionesBean.derivacionActiva ? 'btn-primario' : 'btn-secundario'}"
                                      rendered="#{loginBean.admin or loginBean.nutriologo}" />
                 </h:form>
+                <ui:remove>Enlace al simulador del asistente, para probar sus respuestas sin enviar mensajes por WhatsApp.</ui:remove>
                 <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
                           styleClass="btn-secundario" />
             </div>
@@ -58,6 +59,7 @@
                     <h:panelGroup layout="block" styleClass="chat-wa-vacio" rendered="#{empty conversacionesBean.filas}">
                         #{conversacionesBean.filtro eq 'pendientes' ? 'No hay conversaciones esperando atención.' : 'Aún no hay conversaciones. Escribe al número de WhatsApp para empezar.'}
                     </h:panelGroup>
+                    <ui:remove>Una fila por conversación: nombre, vista previa, hora y, si espera a una persona, la etiqueta Requiere atención con el tiempo de espera.</ui:remove>
                     <ui:repeat value="#{conversacionesBean.filas}" var="fila">
                         <p:commandLink action="#{conversacionesBean.ver(fila)}" process="@this" update=":frmChat:lista :frmChat:chat"
                                        oncomplete="nvChatAlFinal(true)"
@@ -100,6 +102,7 @@
                             </div>
                         </div>
                         <div id="nvMensajes" class="chat-wa-mensajes" role="log" data-n="#{conversacionesBean.mensajes.size()}">
+                            <ui:remove>Burbujas del chat: las del paciente a la izquierda; las del asistente o del consultorio a la derecha, con la marca de no entregado cuando WhatsApp no aceptó el envío.</ui:remove>
                             <ui:repeat value="#{conversacionesBean.mensajes}" var="m">
                                 <div class="burbuja #{m.direccion eq 'ENTRANTE' ? 'burbuja-entrante' : 'burbuja-saliente'} #{m.noEntregado ? 'burbuja-no-entregada' : ''}">
                                     <div class="burbuja-texto"><h:outputText value="#{m.texto}" /></div>

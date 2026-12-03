@@ -119,6 +119,7 @@ public class AgendaWhatsapp {
             long minutos = (cita.getFechaHora().getTime() - ahora.getTime()) / 60000L;
             try {
                 EtapaWa etapa = conv.getEtapa() == null ? EtapaWa.NINGUNA : conv.getEtapa();
+                // Recordatorio de 24 h: entre 24 h y 1 h antes, una sola vez, y sin interrumpir otro flujo del paciente.
                 if (cita.getAvisoWa24() == null && minutos <= 24 * 60 && minutos > 60 && etapa == EtapaWa.NINGUNA) {
                     String texto = "Recordatorio: tienes cita el " + fmtFecha(cita.getFechaHora())
                             + ". Responde SÍ para confirmarla o NO para cancelarla.";
@@ -145,6 +146,7 @@ public class AgendaWhatsapp {
 
     // ---------- inicio de cada flujo ----------
 
+    /** Inicia el flujo de agendar: ofrece los días con horario libre y guarda el paso AGENDA_DIA. */
     private void iniciarAgendar(Consultorio consultorio, ConversacionWhatsapp conv) {
         List<Date> dias = diasConHorario(consultorio);
         if (dias.isEmpty()) {
@@ -155,6 +157,7 @@ public class AgendaWhatsapp {
         enviar(conv, "¿Qué día te gustaría? Responde con el número:\n" + menu(dias, true));
     }
 
+    /** Inicia reagendar o cambiar la próxima cita: ofrece los días libres y guarda esa cita en el paso indicado. */
     private void iniciarCambio(Consultorio consultorio, ConversacionWhatsapp conv, EtapaWa etapa, String encabezado) {
         Cita actual = citas.siguienteDePaciente(conv.getPaciente());
         if (actual == null) {
@@ -171,6 +174,7 @@ public class AgendaWhatsapp {
                 + ". ¿Qué día prefieres? Responde con el número:\n" + menu(dias, true));
     }
 
+    /** Pide confirmación SÍ/NO para cancelar la próxima cita del paciente. */
     private void iniciarCancelar(Consultorio consultorio, ConversacionWhatsapp conv) {
         Cita proxima = citas.siguienteDePaciente(conv.getPaciente());
         if (proxima == null) {
@@ -185,6 +189,10 @@ public class AgendaWhatsapp {
 
     // ---------- continuar un flujo ----------
 
+    /**
+     * Enruta la respuesta del paciente según el paso en curso. Si una regla de negocio falla (horario ocupado,
+     * cita no válida), termina el flujo y le envía el mensaje de la regla.
+     */
     private void continuar(Consultorio consultorio, ConversacionWhatsapp conv, EtapaWa etapa, String texto) {
         try {
             switch (etapa) {
@@ -222,6 +230,7 @@ public class AgendaWhatsapp {
         }
     }
 
+    /** Procesa el número del día elegido, busca sus horarios libres y ofrece hasta MAX_HORAS opciones. */
     private void elegirDia(Consultorio consultorio, ConversacionWhatsapp conv, String texto, EtapaWa siguiente) {
         List<Date> dias = opciones(conv);
         int n = FlujoCitasWa.opcion(texto, dias.size());
@@ -241,6 +250,7 @@ public class AgendaWhatsapp {
         enviar(conv, "Horarios libres el " + fmtDia(dia) + ". Responde con el número:\n" + menu(ofrecidas, false));
     }
 
+    /** Crea la cita apartada con el horario elegido (con plazo de confirmación) y pide la confirmación SÍ/NO. */
     private void elegirHoraAgendar(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         List<Date> horas = opciones(conv);
         int n = FlujoCitasWa.opcion(texto, horas.size());
@@ -265,6 +275,7 @@ public class AgendaWhatsapp {
                 + "Tienes " + minutosRestantes(apartada.getExpiraApartado()) + " minutos para confirmar.");
     }
 
+    /** Guarda el nuevo horario elegido para el cambio y pide la confirmación SÍ/NO. Aún no mueve la cita. */
     private void elegirHoraCambiar(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         List<Date> horas = opciones(conv);
         int n = FlujoCitasWa.opcion(texto, horas.size());
@@ -278,6 +289,7 @@ public class AgendaWhatsapp {
         enviar(conv, "¿Cambiamos tu cita al " + fmtFecha(hora) + "? Responde SÍ para confirmar o NO para conservar la anterior.");
     }
 
+    /** Segundo paso de una cita apartada: SÍ la confirma, NO la cancela; cualquier otro texto vuelve a preguntar. */
     private void confirmarAgendar(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         Long citaId = conv.getCitaEnCurso();
         Cita cita = citas.delConsultorio(citaId, consultorio);
@@ -300,10 +312,12 @@ public class AgendaWhatsapp {
         }
     }
 
+    /** Aplica el cambio de horario si el paciente responde SÍ; con NO conserva la cita como estaba. */
     private void confirmarCambiar(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         Long citaId = conv.getCitaEnCurso();
         if (FlujoCitasWa.esSi(texto)) {
             Cita cita = citas.delConsultorio(citaId, consultorio);
+            // La única opción guardada en el paso anterior es el nuevo horario que se eligió.
             Date nueva = opciones(conv).get(0);
             if (cita == null) {
                 conversaciones.limpiarEtapa(conv.getId());
@@ -326,6 +340,7 @@ public class AgendaWhatsapp {
         }
     }
 
+    /** Cancela la próxima cita si el paciente responde SÍ; con NO la conserva. */
     private void confirmarCancelar(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         Long citaId = conv.getCitaEnCurso();
         Cita cita = citas.delConsultorio(citaId, consultorio);
@@ -344,6 +359,7 @@ public class AgendaWhatsapp {
         }
     }
 
+    /** Respuesta al recordatorio de 24 h: SÍ confirma la cita y NO la cancela. */
     private void respuestaRecordatorio(Consultorio consultorio, ConversacionWhatsapp conv, String texto) {
         Long citaId = conv.getCitaEnCurso();
         if (FlujoCitasWa.esSi(texto)) {
@@ -387,6 +403,7 @@ public class AgendaWhatsapp {
         return lista;
     }
 
+    /** Arma la lista numerada (1., 2., ...) de días u horas que se envía al paciente. */
     private static String menu(List<Date> opciones, boolean esDia) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < opciones.size(); i++) {
@@ -416,6 +433,7 @@ public class AgendaWhatsapp {
         return new Date(System.currentTimeMillis() + minutos * 60000L);
     }
 
+    /** Minutos que faltan para que venza un apartado (mínimo 1), para avisárselos al paciente. */
     private static long minutosRestantes(Date expira) {
         if (expira == null) {
             return MINUTOS_RESPUESTA;
@@ -423,14 +441,17 @@ public class AgendaWhatsapp {
         return Math.max(1L, (expira.getTime() - System.currentTimeMillis()) / 60000L);
     }
 
+    /** Fecha y hora en español de México, por ejemplo «lunes 5 de enero a las 10:00». */
     private static String fmtFecha(Date d) {
         return new SimpleDateFormat("EEEE d 'de' MMMM 'a las' HH:mm", new Locale("es", "MX")).format(d);
     }
 
+    /** Solo el día en español de México, por ejemplo «lunes 5 de enero», para los menús de días. */
     private static String fmtDia(Date d) {
         return new SimpleDateFormat("EEEE d 'de' MMMM", new Locale("es", "MX")).format(d);
     }
 
+    /** Solo la hora (HH:mm), para los menús de horarios. */
     private static String fmtHora(Date d) {
         return new SimpleDateFormat("HH:mm", new Locale("es", "MX")).format(d);
     }

@@ -62,6 +62,10 @@ public final class ConfiguracionGoogle {
         }
     }
 
+    /**
+     * Reúne los datos de Google: primero las propiedades JVM del servidor; si no hay ninguna, lee el archivo
+     * nutrivida-calendar.properties de la carpeta config del dominio Payara. Devuelve vacío si no hay nada.
+     */
     private static Properties leerPropiedades() {
         Properties datos = new Properties();
         for (String campo : CAMPOS) {

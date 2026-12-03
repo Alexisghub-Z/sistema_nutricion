@@ -122,11 +122,6 @@ public class NotificacionService {
     }
 
     /**
-     * Arma el correo de confirmación (asunto y cuerpo en UTF-8 para conservar acentos). setFrom() sin argumento
-     * toma el remitente configurado en la sesión de correo del servidor. El segundo argumento true de
-     * InternetAddress activa la validación estricta de la dirección.
-     */
-    /**
      * Confirmación por Twilio como mensaje de texto libre. WhatsApp solo entrega texto libre si el paciente
      * escribió en las últimas 24 h (ventana de conversación); fuera de ella haría falta una plantilla aprobada.
      * El aviso se guarda en la conversación del paciente para que el consultorio lo vea en Mensajes.
@@ -146,12 +141,18 @@ public class NotificacionService {
         return entregado;
     }
 
+    /** Primer nombre del paciente para saludarlo; si el nombre tiene una sola palabra, la devuelve completa. */
     private static String primerNombre(String nombre) {
         String n = nombre == null ? "" : nombre.trim();
         int espacio = n.indexOf(' ');
         return espacio > 0 ? n.substring(0, espacio) : n;
     }
 
+    /**
+     * Arma el correo de confirmación (asunto y cuerpo en UTF-8 para conservar acentos). setFrom() sin argumento
+     * toma el remitente configurado en la sesión de correo del servidor. El segundo argumento true de
+     * InternetAddress activa la validación estricta de la dirección.
+     */
     static MimeMessage crearCorreo(Session sesion, String destinatario, String dia,
             String hora, String ubicacion, String codigo) throws MessagingException {
         MimeMessage mensaje = new MimeMessage(sesion);

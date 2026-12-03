@@ -23,7 +23,21 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 </style></head><body>
 
 <h1>NutriVida — Guía sencilla</h1>
-<p class="sub">Dónde está cada función del sistema y cómo están organizadas las carpetas, sin tecnicismos de más.</p>
+<p class="sub">Dónde está cada función del sistema y cómo están organizadas las carpetas, sin tecnicismos de más. <b>Versión actualizada:</b> incluye WhatsApp con Twilio, la pantalla Mensajes en tiempo real, agendar por WhatsApp y las mejoras recientes.</p>
+
+<h2>Novedades de esta versión</h2>
+<table><tr><th>Qué hay de nuevo</th><th>Para qué sirve</th><th>Dónde está</th></tr>
+<tr><td>WhatsApp con <b>Twilio</b></td><td>Recibir y contestar mensajes reales, igual que el proyecto de Paul (además de Meta)</td><td><code>TwilioClient</code>, <code>WebhookTwilio</code></td></tr>
+<tr><td>Pantalla <b>Mensajes</b> en tiempo real</td><td>Todas las conversaciones a la izquierda y el chat a la derecha; se actualiza sola cada 4 s</td><td><code>vistas/conversaciones/lista.xhtml</code>, <code>ConversacionesBean</code></td></tr>
+<tr><td>Interruptor de <b>derivación</b></td><td>Elegir en vivo si lo clínico pasa a una persona o si la IA contesta todo</td><td>Botón en Mensajes → <code>ConfiguracionAsistente</code></td></tr>
+<tr><td><b>Agendar, cambiar y cancelar</b> por WhatsApp</td><td>El paciente elige día y hora con números y confirma con SÍ/NO</td><td><code>AgendaWhatsapp</code>, <code>FlujoCitasWa</code></td></tr>
+<tr><td><b>Recordatorios</b> de 24 h y 1 h</td><td>Avisan al paciente; con SÍ confirma y con NO cancela</td><td><code>ProgramadorRecordatorios</code> → <code>AgendaWhatsapp</code></td></tr>
+<tr><td><b>Confirmación de reserva</b> por WhatsApp</td><td>Al reservar en la web, llega un WhatsApp con fecha, hora, lugar y código</td><td><code>NotificacionService</code></td></tr>
+<tr><td>Dietas con <b>preferencias</b></td><td>La IA respeta "vegetariano" y lo que no le gusta al paciente; opción de cocina oaxaqueña</td><td><code>PlanAlimenticioFacade</code>, <code>AjustesPlan</code></td></tr>
+<tr><td><b>Gráficas de evolución</b></td><td>Siete gráficas del avance del paciente</td><td>Pestaña "Evolución y gráficas" del expediente, <code>graficas.js</code></td></tr>
+<tr><td><b>Restablecer contraseña</b></td><td>Llega un enlace por correo que dura 30 minutos</td><td><code>RecuperacionCorreo</code></td></tr>
+<tr><td>Mejoras visuales</td><td>Login en dos paneles, tarjetas con íconos, avatares y menú lateral como el de Paul</td><td><code>estilos.css</code>, <code>plantillamenu.xhtml</code></td></tr>
+</table>
 
 <h2>1. La idea en una frase</h2>
 <div class="caja">NutriVida es un sistema web para un consultorio de nutrición: el nutriólogo registra pacientes, agenda citas, arma dietas (con ayuda de IA), cobra, y el paciente puede reservar su cita desde un portal público. Además se conecta con <b>Google Calendar</b> y con un <b>asistente de WhatsApp</b>.</div>
@@ -57,15 +71,15 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 │   │   └── resources/             ← estilos (css) y scripts (js)
 │   └── src/java/.../web/
 │       ├── beans/                 ← los "meseros" de cada pantalla
-│       ├── api/                   ← la puerta por donde entra WhatsApp
-│       ├── servlets/              ← descargas de archivos y regreso de Google
+│       ├── api/                   ← la puerta por donde entra WhatsApp (Meta y Twilio)
+│       ├── servlets/              ← descargas de archivos, regreso de Google y versión de estilos
 │       └── filtros/               ← el "guardia": no entras sin sesión
 │
 ├── sistema_nutricion-ejb/         ← MÓDULO DE NEGOCIO (la cocina)
 │   └── src/java/com/nutricion/
 │       ├── entidades/             ← las tablas de la base de datos
 │       ├── servicios/             ← las reglas: citas, dietas, pagos, Google…
-│       ├── asistente/             ← el cerebro del asistente de WhatsApp
+│       ├── asistente/             ← el cerebro de WhatsApp: reglas, IA, Twilio y menú de citas
 │       └── util/                  ← herramientas: seguridad, fórmulas, cifrado
 │
 ├── docs/                          ← documentación, diagramas y estas guías
@@ -95,6 +109,7 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
 <tr><td>Lista, alta y búsqueda de pacientes</td><td><code>vistas/pacientes/lista.xhtml</code></td><td><code>PacienteBean</code></td><td><code>PacienteFacade</code></td></tr>
 <tr><td>Expediente: datos, consultas, mediciones, alergias</td><td><code>vistas/pacientes/expediente.xhtml</code></td><td><code>ExpedienteBean</code> (el más grande)</td><td><code>ConsultaFacade</code>, <code>AlergiaFacade</code></td></tr>
+<tr><td>Gráficas de evolución (peso, medidas, composición)</td><td>pestaña "Evolución y gráficas"</td><td><code>ExpedienteBean</code></td><td><code>ConsultaFacade</code>; dibujo en <code>graficas.js</code></td></tr>
 <tr><td>Cálculo de calorías (GEB/GET) y macros</td><td>pestaña del expediente</td><td><code>ExpedienteBean</code></td><td><code>CalculosNutricion</code>, <code>PlanTratamientoFacade</code></td></tr>
 <tr><td>Subir y descargar archivos (estudios, fotos)</td><td><code>fragmentos/archivos.xhtml</code></td><td><code>ExpedienteBean</code>, <code>ArchivoServlet</code></td><td><code>ArchivoFacade</code>, <code>AlmacenArchivos</code></td></tr>
 </table>
@@ -104,6 +119,8 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <tr><td>Asistente de 4 pasos: Cuadro → Grupos → Tiempos → Dieta</td><td><code>fragmentos/plan-alimenticio.xhtml</code> (dentro del expediente)</td><td><code>ExpedienteBean</code></td><td><code>PlanAlimenticioFacade</code></td></tr>
 <tr><td>Calcular equivalentes del SMAE</td><td>—</td><td>—</td><td><code>GeneradorPlanes</code>, <code>CatalogoSmae</code> (lista de alimentos y grupos)</td></tr>
 <tr><td>Generar la dieta con IA</td><td>botón en el paso "Dieta"</td><td><code>ExpedienteBean</code></td><td><code>DietaIa</code>, <code>DietaIaService</code>; platillos: <code>PlatillosIa</code></td></tr>
+<tr><td>Respetar preferencias (vegetariano, lo que no le gusta)</td><td>datos del expediente</td><td>—</td><td><code>PlanAlimenticioFacade.preferenciasParaIa</code> (se las pasa a la IA)</td></tr>
+<tr><td>Preferir cocina oaxaqueña</td><td>casilla en el paso "Dieta"</td><td><code>ExpedienteBean</code></td><td><code>AjustesPlan</code>, ingredientes regionales en <code>CatalogoSmae</code></td></tr>
 <tr><td>Revisar el catálogo y aprobar</td><td><code>fragmentos/revision-catalogo-smae.xhtml</code></td><td><code>ExpedienteBean</code></td><td><code>PlanAlimenticioFacade.aprobar</code>, <code>RevisionCatalogoSmae</code></td></tr>
 </table>
 <div class="caja"><b>Regla clave para defender:</b> <i>"La IA propone, Java valida."</i> Java calcula las calorías y los equivalentes; la IA solo elige los alimentos; después Java vuelve a sumar todo y revisa alergias. Si no cuadra, reintenta una vez y, si sigue mal, no deja aprobar la dieta.</div>
@@ -114,6 +131,7 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <tr><td>Saber qué horarios están libres (sin empalmes)</td><td>—</td><td>—</td><td><code>DisponibilidadService</code></td></tr>
 <tr><td>Configurar horario de trabajo</td><td><code>vistas/agenda/configuracion.xhtml</code></td><td><code>ConfigAgendaBean</code></td><td><code>DisponibilidadService</code>; cuadrícula en <code>horario-semanal.js</code></td></tr>
 <tr><td>Recordatorios automáticos de cita</td><td><code>fragmentos/recordatorios.xhtml</code></td><td><code>RecordatoriosBean</code></td><td><code>RecordatorioFacade</code>, <code>ProgramadorRecordatorios</code> (revisa cada minuto)</td></tr>
+<tr><td>Liberar citas apartadas que nadie confirmó</td><td>—</td><td>—</td><td><code>ProgramadorRecordatorios</code> → <code>CitaFacade.liberarApartadosVencidos</code> (plazo de 15 min)</td></tr>
 </table>
 
 <h3>Google Calendar</h3>
@@ -129,15 +147,19 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <tr><td>Reservar una cita sin cuenta</td><td><code>reservar.xhtml</code></td><td><code>ReservaPublicaBean</code></td><td><code>CitaFacade</code>, <code>LimiteIntentos</code> (evita abusos)</td></tr>
 <tr><td>Consultar o cancelar con el código de la cita</td><td><code>mi-cita.xhtml</code></td><td><code>MiCitaBean</code></td><td><code>CitaFacade</code></td></tr>
 <tr><td>Botón "Agregar a mi Google Calendar"</td><td>en <code>reservar</code> y <code>mi-cita</code></td><td>los dos beans anteriores</td><td><code>EnlaceCalendario</code> (arma el enlace)</td></tr>
+<tr><td>Recibir la confirmación por WhatsApp</td><td>casilla en <code>reservar</code></td><td><code>ReservaPublicaBean</code></td><td><code>NotificacionService</code> (texto libre por Twilio; queda en Mensajes)</td></tr>
 <tr><td>Ver su dieta entregada</td><td><code>portal.xhtml</code></td><td><code>PortalPacienteBean</code></td><td><code>PlanAlimenticioFacade</code></td></tr>
 </table>
 
 <h3>Asistente de WhatsApp</h3>
 <table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
-<tr><td>Recibir mensajes de WhatsApp</td><td>—</td><td><code>WebhookWhatsapp</code> (puerta de entrada)</td><td><code>FirmaWebhook</code> (verifica que venga de Meta)</td></tr>
+<tr><td>Recibir mensajes de WhatsApp (Meta)</td><td>—</td><td><code>WebhookWhatsapp</code> (puerta de entrada)</td><td><code>FirmaWebhook</code> (verifica que venga de Meta)</td></tr>
+<tr><td>Recibir y enviar con Twilio (como Paul)</td><td>—</td><td><code>WebhookTwilio</code></td><td><code>TwilioClient</code> (envía y verifica la firma de Twilio)</td></tr>
 <tr><td>Decidir qué responder</td><td>—</td><td>—</td><td><code>AsistenteWhatsapp</code> → <code>DecisionAsistente</code>: primero reglas fijas, al final IA</td></tr>
 <tr><td>Detectar temas médicos y pasarlo a una persona</td><td>—</td><td>—</td><td><code>DetectorTemasClinicos</code></td></tr>
-<tr><td>Bandeja de conversaciones</td><td><code>vistas/conversaciones/lista.xhtml</code></td><td><code>ConversacionesBean</code></td><td><code>ConversacionFacade</code></td></tr>
+<tr><td>Activar o desactivar la derivación en vivo</td><td>botón en Mensajes</td><td><code>ConversacionesBean</code></td><td><code>ConfiguracionAsistente.siempreIa</code></td></tr>
+<tr><td>Agendar, cambiar y cancelar citas por chat</td><td>—</td><td>—</td><td><code>AgendaWhatsapp</code> (menús de días y horas), <code>FlujoCitasWa</code> (entiende "agendar", números, SÍ/NO)</td></tr>
+<tr><td>Ver todas las conversaciones en tiempo real</td><td><code>vistas/conversaciones/lista.xhtml</code></td><td><code>ConversacionesBean</code></td><td><code>ConversacionFacade</code></td></tr>
 <tr><td>Probar el asistente sin WhatsApp</td><td><code>vistas/conversaciones/simulador.xhtml</code></td><td><code>SimuladorBean</code></td><td>mismo cerebro que el real</td></tr>
 </table>
 
@@ -156,7 +178,8 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <tr><td><code>PlanAlimenticio</code> / <code>PorcionPlan</code> / <code>PlatilloPlan</code></td><td>La dieta: porciones por tiempo de comida y los platillos.</td></tr>
 <tr><td><code>Cita</code> / <code>HorarioLaboral</code> / <code>BloqueoCalendario</code></td><td>Las citas, el horario de trabajo y lo ocupado en Google.</td></tr>
 <tr><td><code>Pago</code></td><td>Cobros de cada consulta.</td></tr>
-<tr><td><code>ConversacionWhatsapp</code> / <code>MensajeWhatsapp</code></td><td>Las pláticas del asistente.</td></tr>
+<tr><td><code>ConversacionWhatsapp</code> / <code>MensajeWhatsapp</code></td><td>Las pláticas del asistente; cada mensaje dice si lo escribió el paciente, el asistente o el consultorio, y si no se pudo entregar.</td></tr>
+<tr><td><code>EtapaWa</code></td><td>En qué paso del menú de citas va el paciente (eligiendo día, hora, confirmando…).</td></tr>
 <tr><td><code>VinculoGoogleCalendar</code></td><td>La conexión con Google (permiso cifrado y correo vinculado).</td></tr>
 </table>
 
@@ -170,12 +193,25 @@ pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 1
 <li>El paciente puede pulsar "Agregar a mi Google Calendar" y, con su código, consultarla o cancelarla en <code>mi-cita.xhtml</code>.</li>
 </ol>
 
-<h2>7. Respuestas rápidas para la exposición</h2>
+<h2>7. Otro recorrido: un paciente agenda por WhatsApp</h2>
+<ol>
+<li>El paciente escribe "quiero agendar una cita". Twilio lo manda a <code>WebhookTwilio</code>, que revisa la firma.</li>
+<li><code>AsistenteWhatsapp</code> guarda el mensaje y, como es de citas, se lo pasa a <code>AgendaWhatsapp</code>.</li>
+<li><code>AgendaWhatsapp</code> pregunta a <code>DisponibilidadService</code> los días y horas libres y responde con un menú numerado.</li>
+<li>Al elegir la hora, la cita se guarda como <b>APARTADA</b> por 15 minutos; nadie más puede tomar ese turno, ni por la web.</li>
+<li>Si responde <b>SÍ</b>, queda <b>CONFIRMADA</b>; si responde <b>NO</b> o no contesta, se cancela y el turno vuelve a estar libre.</li>
+<li>Todo se ve en vivo en <b>Mensajes</b>, y un día antes le llega el recordatorio de 24 h.</li>
+</ol>
+
+<h2>8. Respuestas rápidas para la exposición</h2>
 <table><tr><th>Si te preguntan…</th><th>Responde</th></tr>
 <tr><td>¿Qué tecnologías usa?</td><td>Java EE 8: JSF con PrimeFaces para las pantallas, EJB para la lógica, JPA para la base de datos MySQL, en el servidor Payara.</td></tr>
 <tr><td>¿Por qué dos módulos?</td><td>Para separar lo que se ve (WAR) de las reglas del negocio (EJB). Las reglas no dependen de la pantalla.</td></tr>
 <tr><td>¿La IA puede dar una dieta mala?</td><td>No llega al paciente: Java recalcula todo y bloquea la aprobación si no cuadra o tiene un alimento con alergia.</td></tr>
 <tr><td>¿Es seguro?</td><td>Contraseñas cifradas, bloqueo por intentos, sesión que expira, permisos de Google cifrados, mensajes de WhatsApp verificados con firma.</td></tr>
+<tr><td>¿Cómo evitan que dos personas tomen la misma hora?</td><td>Al guardar, <code>CitaFacade</code> bloquea el consultorio y vuelve a revisar el horario; lo probamos con dos pacientes a la vez y solo uno se quedó el turno.</td></tr>
+<tr><td>¿Un consultorio ve los datos de otro?</td><td>No: cada consulta filtra por el consultorio de la sesión; ni abriendo un expediente por URL se ve el de otro.</td></tr>
+<tr><td>¿Por qué Twilio y no Meta?</td><td>El sistema soporta los dos; Twilio permite probar rápido con su Sandbox, igual que el proyecto de referencia.</td></tr>
 <tr><td>¿Dónde está explicado el código?</td><td>Cada archivo tiene comentarios en español que explican qué hace y por qué.</td></tr>
 </table>
 

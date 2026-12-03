@@ -42,6 +42,7 @@ public class CitaFacade extends AbstractFacade<Cita> {
     // Servicio que sabe los horarios laborales, los bloqueos de Google Calendar y los huecos libres.
     private DisponibilidadService disponibilidadService;
 
+    // Indica a la fachada genérica (AbstractFacade) que esta fachada maneja la entidad Cita.
     public CitaFacade() {
         super(Cita.class);
     }
@@ -253,6 +254,7 @@ public class CitaFacade extends AbstractFacade<Cita> {
         Date ahora = new Date();
         int minutos = minutosApartado(consultorio);
         List<Cita> apartadas = apartadasDe(consultorio);
+        // Revisión previa sin bloqueo: si no hay nada vencido, no se bloquea la agenda del consultorio.
         if (apartadas.stream().noneMatch(c -> apartadoVencido(c, ahora, minutos))) {
             return 0;
         }

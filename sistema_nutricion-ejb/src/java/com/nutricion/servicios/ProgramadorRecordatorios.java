@@ -19,6 +19,7 @@ public class ProgramadorRecordatorios {
 
     private static final Logger LOG = Logger.getLogger(ProgramadorRecordatorios.class.getName());
 
+    // Dependencias que usa cada pasada del temporizador (consultorios activos, recordatorios, citas y WhatsApp).
     @EJB
     private ConsultorioFacade consultorios;
 

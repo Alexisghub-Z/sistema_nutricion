@@ -1550,3 +1550,46 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 .flujo-portal .indicadores .indicador::before { background: var(--portada-verde); height: 2px; }
 .flujo-portal .indicadores .indicador::after { display: none; }
 .flujo-portal .indicadores .indicador:hover { box-shadow: none; transform: none; }
+
+/* ===== Plan alimenticio más claro (pestaña Plan alimenticio del expediente) ===== */
+/* Explicación corta de los 4 pasos, siempre visible arriba. */
+.como-funciona { background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+.como-funciona ol { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 2px; }
+/* Paso 2: equivalentes por grupo como fichas grandes en lugar de tabla. */
+.grupos-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.grupo-chip { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #fafafa; display: flex; flex-direction: column; }
+.grupo-chip strong { font-size: 24px; color: var(--verde-oscuro); }
+.grupo-chip span { color: #4b5563; font-size: 13px; }
+/* Paso 4: tarjeta de generación con IA. */
+.generar-ia { border: 1px solid #c4b5fd; background: linear-gradient(180deg, #faf5ff 0%, #fff 60%); }
+.restricciones-ia { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.opcion-regional { display: inline-flex; align-items: center; gap: 6px; }
+.espera-ia { padding: 14px 18px; background: #fff; border-radius: 10px; line-height: 1.5; text-align: center; }
+/* Borrador: encabezado con etiqueta, estado en una frase y barras de cumplimiento. */
+.borrador-encabezado { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.borrador-encabezado h2 { margin: 0; }
+.estado-dieta { border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.estado-dieta ul { margin: 6px 0 6px 18px; }
+.estado-ok { background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; }
+.estado-mal { background: #fef2f2; border-left: 4px solid #ef4444; color: #7f1d1d; }
+.cumplimiento { display: grid; gap: 8px; margin: 6px 0 14px; }
+.cumplimiento-fila { display: grid; grid-template-columns: 120px 1fr 220px; align-items: center; gap: 10px; font-size: 14px; }
+.cumplimiento-barra { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+.cumplimiento-barra span { display: block; height: 100%; background: #10b981; border-radius: 999px; }
+.cumplimiento-fila.fuera .cumplimiento-barra span { background: #f59e0b; }
+.cumplimiento-valor small { color: #6b7280; }
+/* Ajustes rápidos como píldoras. */
+.ajustes-rapidos { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn-chip.ui-button { border-radius: 999px !important; background: #fff !important; border: 1px solid #9ae6b4 !important; color: var(--verde-oscuro) !important; font-size: 13px !important; }
+.btn-chip.ui-button:hover { background: #f0fff4 !important; }
+/* Ruta Revisar → Aprobar → Entregar. */
+.aprobacion-dieta { border-top: 1px solid #e5e7eb; margin-top: 12px; padding-top: 12px; }
+.ruta-aprobacion { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; counter-reset: ruta; font-size: 13px; }
+.ruta-aprobacion li { counter-increment: ruta; padding: 4px 10px; border-radius: 999px; background: #f3f4f6; color: #4b5563; }
+.ruta-aprobacion li::before { content: counter(ruta) ". "; font-weight: 700; }
+.ruta-aprobacion li.hecho { background: #ecfdf5; color: #065f46; }
+.dieta-aprobada { margin-top: 16px; }
+@media (max-width: 700px) { .cumplimiento-fila { grid-template-columns: 1fr; } }
+/* Encabezado plegable de la última dieta aprobada. */
+.dieta-aprobada.ui-fieldset { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; padding: 6px 16px 12px; }
+.dieta-aprobada .ui-fieldset-legend { border: 1px solid #d1fae5 !important; background: #ecfdf5 !important; color: #065f46; border-radius: 999px; padding: 6px 14px !important; font-weight: 600; }

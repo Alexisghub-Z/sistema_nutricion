@@ -76,6 +76,7 @@ public class ConversacionWhatsapp implements Serializable {
     @Column(name = "fecha_ultimo_saliente")
     private Date fechaUltimoSaliente;
 
+    // Cuándo se abrió la conversación; se asigna en alCrear() al insertar el registro.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "fecha_creacion", nullable = false)
     private Date fechaCreacion;

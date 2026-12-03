@@ -54,6 +54,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         private final Long conversacionId;
         private final boolean responder;
 
+        /** Solo lo crea registrarEntrante. */
         Entrada(Long conversacionId, boolean responder) {
             this.conversacionId = conversacionId;
             this.responder = responder;
@@ -152,6 +153,10 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         registrarSaliente(conv.getId(), texto, waId, true, entregado);
     }
 
+    /**
+     * Conversación del consultorio cuyo teléfono termina en los mismos 10 dígitos; nula si no hay ninguna
+     * o si el número tiene menos de 10 dígitos.
+     */
     private ConversacionWhatsapp conversacionPorNumero(Consultorio consultorio, String digitos) {
         if (consultorio == null || digitos == null || digitos.length() < 10) {
             return null;
@@ -245,7 +250,6 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
                 .setParameter("consultorio", consultorio).getSingleResult();
     }
 
-    /** Retira la conversación de la bandeja. Verifica que sea del consultorio del usuario y la bloquea para escribir. */
     /**
      * Fija el paso del flujo de cita en curso (HU-30 a HU-34): la etapa, la cita que se maneja, las opciones
      * numeradas ofrecidas y hasta cuándo sigue vigente. Las opciones se guardan como instantes en milisegundos.
@@ -279,6 +283,10 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return r.isEmpty() ? null : r.get(0);
     }
 
+    /**
+     * Retira la conversación de la bandeja: la marca como atendida, sale de Por atender y el asistente vuelve a
+     * contestar. Verifica que sea del consultorio del usuario y la bloquea para escribir.
+     */
     public void marcarAtendida(Long conversacionId, Consultorio consultorio) {
         ConversacionWhatsapp conv = delConsultorio(conversacionId, consultorio, true);
         if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO) {
@@ -293,7 +301,6 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
                 MensajeWhatsapp.class).setParameter("c", conv).setMaxResults(200).getResultList();
     }
 
-    /** Texto del último mensaje del paciente, para la vista previa de la bandeja. */
     /**
      * Todas las conversaciones del consultorio (las que contestó el asistente, las derivadas y las atendidas),
      * con la de actividad más reciente primero. La usa la vista "Todas" de Mensajes.
@@ -314,6 +321,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return r.isEmpty() ? null : r.get(0);
     }
 
+    /** Texto del último mensaje que envió el paciente; cadena vacía si todavía no ha escrito. */
     public String ultimoMensajeDelPaciente(ConversacionWhatsapp conv) {
         List<MensajeWhatsapp> r = em.createQuery("SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :c "
                 + "AND m.direccion = com.nutricion.entidades.DireccionMensaje.ENTRANTE ORDER BY m.fecha DESC, m.id DESC",
@@ -326,6 +334,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         return derivadaEn != null && ahora.getTime() - derivadaEn.getTime() < HORAS_DERIVACION * 3_600_000L;
     }
 
+    /** Busca una conversación por id y lanza error si no pertenece al consultorio indicado. */
     // Seguridad multiconsultorio: busca la conversación y comprueba que pertenezca al consultorio de quien la
     // pide; así un usuario no puede leer ni modificar chats de otro consultorio cambiando el id en la petición.
     private ConversacionWhatsapp delConsultorio(Long id, Consultorio consultorio, boolean bloquear) {

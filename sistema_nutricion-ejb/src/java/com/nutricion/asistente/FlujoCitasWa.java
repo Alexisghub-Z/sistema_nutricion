@@ -16,14 +16,18 @@ public final class FlujoCitasWa {
     private static final List<String> REAGENDAR = Arrays.asList(
             "reagendar", "reprogramar", "cambiar mi cita", "cambiar la cita", "mover mi cita", "mover la cita",
             "cambiar de dia", "cambiar de hora", "cambiar fecha", "otro dia", "otra hora");
+    // Frases de cancelación (la lista de reagendar se revisa antes, como se indicó arriba).
     private static final List<String> CANCELAR = Arrays.asList(
             "cancelar", "cancela", "cancelacion", "ya no voy", "no puedo asistir", "no voy a poder ir");
+    // Frases para pedir una cita nueva.
     private static final List<String> AGENDAR = Arrays.asList(
             "agendar", "agendo", "agenda una", "reservar", "reserva una", "apartar", "quiero una cita",
             "necesito una cita", "pedir cita", "programar una cita", "nueva cita", "sacar cita", "dar cita");
+    // Respuestas cortas de sí y no; se comparan con el texto ya normalizado (ver DetectorTemasClinicos.normalizar).
     private static final List<String> SI = Arrays.asList("si", "s", "confirmo", "confirmar", "ok", "claro", "acepto");
     private static final List<String> NO = Arrays.asList("no", "n", "no gracias");
 
+    // Constructor privado: la clase solo tiene métodos estáticos y no se instancia.
     private FlujoCitasWa() { }
 
     /** Intención de cita del mensaje, o NINGUNA si no pide nada relacionado con citas. */

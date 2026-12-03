@@ -34,6 +34,7 @@ public class ConversacionesBean implements Serializable {
     @EJB
     private ConversacionFacade conversaciones;
 
+    // Sesión del usuario: de aquí sale el consultorio cuyas conversaciones se muestran.
     @Inject
     private LoginBean login;
 
@@ -52,6 +53,7 @@ public class ConversacionesBean implements Serializable {
         private final String ultimoMensaje;
         private final Date fecha;
 
+        /** Solo la crea cargar(). */
         Fila(ConversacionWhatsapp conversacion, String ultimoMensaje, Date fecha) {
             this.conversacion = conversacion;
             this.ultimoMensaje = ultimoMensaje;
@@ -98,6 +100,7 @@ public class ConversacionesBean implements Serializable {
                 : conversaciones.todas(login.getConsultorioActivo());
         List<Fila> nuevas = new ArrayList<>();
         for (ConversacionWhatsapp c : lista) {
+            // Vista previa: último mensaje en cualquier dirección. Si lo escribió el consultorio, se antepone «Tú:».
             MensajeWhatsapp ultimo = conversaciones.ultimoMensaje(c);
             String texto = ultimo == null ? "" : (ultimo.getDireccion().name().equals("SALIENTE") ? "Tú: " : "") + ultimo.getTexto();
             nuevas.add(new Fila(c, recortar(texto.replace('\n', ' '), 90), ultimo == null ? c.getFechaUltimoEntrante() : ultimo.getFecha()));
@@ -140,6 +143,7 @@ public class ConversacionesBean implements Serializable {
         mensajes = nuevos;
     }
 
+    /** Busca en la lista cargada la conversación con ese id; si no aparece, devuelve la que ya estaba abierta. */
     private ConversacionWhatsapp buscarEnLista(Long id) {
         for (Fila f : filas) {
             if (f.getConversacion().getId().equals(id)) {
@@ -187,6 +191,7 @@ public class ConversacionesBean implements Serializable {
         cargar();
     }
 
+    /** Corta el texto a un máximo de caracteres y agrega puntos suspensivos si fue necesario. */
     private static String recortar(String texto, int maximo) {
         return texto.length() > maximo ? texto.substring(0, maximo - 1) + "…" : texto;
     }
@@ -197,6 +202,7 @@ public class ConversacionesBean implements Serializable {
     public Long getAbiertaId() { return abiertaId; }
     public List<MensajeWhatsapp> getMensajes() { return mensajes; }
     public String getFiltro() { return filtro; }
+    /** Cuántas conversaciones de la lista esperan a una persona; alimenta el contador del filtro «Por atender». */
     public int getTotalPorAtender() {
         int n = 0;
         for (Fila f : filas) {

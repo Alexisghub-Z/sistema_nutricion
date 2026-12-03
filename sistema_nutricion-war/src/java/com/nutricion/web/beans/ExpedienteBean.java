@@ -270,6 +270,10 @@ public class ExpedienteBean implements Serializable {
         prepararCitasParaConsulta();
     }
 
+    /**
+     * Abre la cita que llega en la URL (?cita=): si ya tiene consulta la muestra; si está pendiente o confirmada,
+     * prepara su consulta en la pestaña de captura. Valida que la cita sea de este paciente y consultorio.
+     */
     private void abrirCita(String parametro) {
         if (parametro == null) {
             return;
@@ -294,6 +298,7 @@ public class ExpedienteBean implements Serializable {
         }
     }
 
+    /** Carga las citas del día de la consulta que aún no tienen consulta asociada y sugiere una si es la única. */
     private void prepararCitasParaConsulta() {
         citaConsultaId = null;
         citasParaConsulta = Collections.emptyList();
@@ -518,7 +523,7 @@ public class ExpedienteBean implements Serializable {
         ajustesPlan.fijarPreferenciaRegional(preferirRegional);
         try {
             borradorAlimenticio = dietaIaService.generar(pacienteId, usuarioClinicoId(), ajustesPlan);
-            avisarSegunCuadre();
+            avisarSegunCuadre(false);
             pasoDieta = "dieta";
         } catch (Exception e) {
             Mensajes.error(e);
@@ -526,9 +531,10 @@ public class ExpedienteBean implements Serializable {
     }
 
     /** Mensaje verde si la dieta cuadra; rojo si no (y entonces el botón Aprobar queda deshabilitado en la vista). */
-    private void avisarSegunCuadre() {
+    private void avisarSegunCuadre(boolean esAjuste) {
         if (borradorAlimenticio.isCuadra()) {
-            Mensajes.info("Dieta generada con IA. Revisa los alimentos y las porciones antes de aprobar.");
+            Mensajes.info(esAjuste ? "Cambio aplicado. Revisa los alimentos antes de aprobar."
+                    : "Dieta generada con IA. Revisa los alimentos y las porciones antes de aprobar.");
         } else {
             Mensajes.error("La IA no logró cuadrar los equivalentes. Revisa el aviso del borrador: no se podrá aprobar hasta que cuadren.");
         }
@@ -556,7 +562,7 @@ public class ExpedienteBean implements Serializable {
                         borradorAlimenticio, ajustesPlan);
                 instruccionAjuste = null;
                 revisionAlimenticiaConfirmada = false;
-                avisarSegunCuadre();
+                avisarSegunCuadre(true);
                 return;
             }
             borradorAlimenticio = platillosService.ajustar(pacienteId, usuarioClinicoId(), instruccionAjuste,
@@ -566,6 +572,115 @@ public class ExpedienteBean implements Serializable {
             Mensajes.info("Ajuste aplicado. Revisa el borrador antes de aprobar.");
         } catch (Exception e) {
             Mensajes.error(e);
+        }
+    }
+
+    /**
+     * Botones de ajuste rápido (por ejemplo «Sin lácteos»): llenan la instrucción y la aplican igual que si
+     * el nutriólogo la hubiera escrito. Solo se aceptan los textos de la lista, nunca uno que llegue de fuera.
+     */
+    public void aplicarAjusteRapido(String texto) {
+        if (texto == null || !getAjustesRapidos().contains(texto)) {
+            return;
+        }
+        instruccionAjuste = texto;
+        aplicarAjusteIa();
+    }
+
+    /** Sugerencias de ajuste que se muestran como botones en el paso Dieta. */
+    public List<String> getAjustesRapidos() {
+        // Solo cambios que la IA puede cumplir: cambian QUÉ alimentos se usan, no cuántas porciones (eso lo fija Java).
+        return java.util.Arrays.asList("Sin lácteos", "Más variedad en la cena", "Desayunos rápidos de preparar",
+                "Cambiar la tortilla por otros cereales", "Opciones económicas", "Sin pescado ni mariscos");
+    }
+
+    /**
+     * Una barra de la tarjeta «¿Cumple la meta?»: cuánto aporta el borrador frente a la meta de un nutriente
+     * y si queda dentro del margen que acepta Java (la misma tolerancia con la que se decide si cuadra).
+     */
+    public static final class FilaCumplimiento implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String nombre;
+        private final String unidad;
+        private final double meta;
+        private final double aporte;
+        private final double margen;
+
+        FilaCumplimiento(String nombre, String unidad, double meta, double aporte, double margen) {
+            this.nombre = nombre;
+            this.unidad = unidad;
+            this.meta = meta;
+            this.aporte = aporte;
+            this.margen = margen;
+        }
+
+        public String getNombre() { return nombre; }
+        public String getUnidad() { return unidad; }
+        public long getMeta() { return Math.round(meta); }
+        public long getAporte() { return Math.round(aporte); }
+        /** Porcentaje de la meta que cubre el borrador (para el ancho de la barra, tope visual de 100 %). */
+        public long getPorcentaje() { return meta <= 0 ? 0 : Math.round(aporte * 100 / meta); }
+        public long getAnchoBarra() { return Math.min(100, getPorcentaje()); }
+        /** true si la diferencia con la meta está dentro del margen permitido. */
+        public boolean isDentro() { return Math.abs(aporte - meta) <= margen + 1e-6; }
+        /** Diferencia con signo, redondeada, para el texto «+51 kcal» o «-3 g». */
+        public String getDiferencia() {
+            long d = Math.round(aporte - meta);
+            return (d > 0 ? "+" : "") + d + " " + unidad;
+        }
+    }
+
+    /** Las cuatro barras de cumplimiento del borrador actual (vacío si no hay borrador). */
+    public List<FilaCumplimiento> getCumplimiento() {
+        List<FilaCumplimiento> filas = new ArrayList<>();
+        PlanAlimenticio b = borradorAlimenticio;
+        if (b != null) {
+            filas.add(new FilaCumplimiento("Energía", "kcal", b.getMetaKcal(), b.getKcal(), b.getMargenKcal()));
+            filas.add(new FilaCumplimiento("Proteína", "g", b.getMetaProteinas(), b.getProteinas(), b.getMargenProteinas()));
+            filas.add(new FilaCumplimiento("Grasa", "g", b.getMetaLipidos(), b.getLipidos(), b.getMargenLipidos()));
+            filas.add(new FilaCumplimiento("Carbohidratos", "g", b.getMetaCarbohidratos(), b.getCarbohidratos(),
+                    b.getMargenCarbohidratos()));
+        }
+        return filas;
+    }
+
+    /**
+     * Lo que la IA debe respetar de este paciente, en frases cortas para mostrarlo antes de generar:
+     * alergias e intolerancias (Java las bloquea) y preferencias o disgustos (indicaciones para la IA).
+     */
+    public List<String> getRestriccionesParaIa() {
+        List<String> r = new ArrayList<>();
+        if (paciente == null) {
+            return r;
+        }
+        List<String> alergias = new ArrayList<>();
+        if (paciente.getAlergiasCatalogo() != null) {
+            for (com.nutricion.entidades.Alergia a : paciente.getAlergiasCatalogo()) {
+                alergias.add(a.getNombre());
+            }
+        }
+        agregarSiHay(alergias, paciente.getAlergias());
+        agregarSiHay(alergias, paciente.getAlergiasOtras());
+        if (!alergias.isEmpty()) {
+            r.add("Alergias (Java las bloquea): " + String.join(", ", alergias));
+        }
+        List<String> intolerancias = new ArrayList<>();
+        agregarSiHay(intolerancias, paciente.getIntolerancias());
+        if (!intolerancias.isEmpty()) {
+            r.add("Intolerancias: " + String.join(", ", intolerancias));
+        }
+        if (paciente.getPreferencias() != null && !paciente.getPreferencias().trim().isEmpty()) {
+            r.add("Preferencias: " + paciente.getPreferencias().trim());
+        }
+        if (paciente.getDisgustos() != null && !paciente.getDisgustos().trim().isEmpty()) {
+            r.add("No le gusta: " + paciente.getDisgustos().trim());
+        }
+        return r;
+    }
+
+    private static void agregarSiHay(List<String> lista, String texto) {
+        if (texto != null && !texto.trim().isEmpty() && !lista.contains(texto.trim())) {
+            lista.add(texto.trim());
         }
     }
 
@@ -590,6 +705,7 @@ public class ExpedienteBean implements Serializable {
         private final String grupo;
         private final double equivalentes;
 
+        /** Solo la crea getFilasGrupos. */
         FilaGrupo(String grupo, double equivalentes) {
             this.grupo = grupo;
             this.equivalentes = equivalentes;
@@ -605,6 +721,7 @@ public class ExpedienteBean implements Serializable {
         private final String etiqueta;
         private final List<String> grupos;
 
+        /** Solo la crea getFilasTiempos. */
         FilaTiempo(String etiqueta, List<String> grupos) {
             this.etiqueta = etiqueta;
             this.grupos = grupos;
@@ -806,6 +923,8 @@ public class ExpedienteBean implements Serializable {
         if (!hayComparativo) return Collections.emptyList();
         Consulta reciente = getUltimaConsulta();
         ObjetivoTratamiento objetivo = getObjetivoComparativo();
+        // Sentido esperado del peso según el objetivo: PERDIDA debe bajar (-1) y MANTENIMIENTO no cambiar (0).
+        // En GANANCIA el peso no se evalúa aquí (null).
         Integer sentidoPeso = null;
         if (objetivo == ObjetivoTratamiento.PERDIDA) sentidoPeso = -1;
         if (objetivo == ObjetivoTratamiento.MANTENIMIENTO) sentidoPeso = 0;
@@ -832,6 +951,7 @@ public class ExpedienteBean implements Serializable {
         private final Double anterior;
         private final Integer sentidoObjetivo;
 
+        /** Solo la crea getMedicionesComparadas. */
         MedicionComparada(String nombre, String unidad, Double actual, Double anterior, Integer sentidoObjetivo) {
             this.nombre = nombre;
             this.unidad = unidad;
@@ -852,6 +972,7 @@ public class ExpedienteBean implements Serializable {
             if (sentido == sentidoObjetivo) return "badge-exito";
             return sentido == 0 ? "badge-neutro" : "badge-alerta";
         }
+        /** Texto del resultado frente al objetivo: a favor, en contra o sin cambio (o faltan mediciones). */
         public String getResultadoObjetivo() {
             if (!isEvaluaObjetivo()) return "";
             if (actual == null || anterior == null) return "Faltan mediciones";
@@ -1054,6 +1175,7 @@ public class ExpedienteBean implements Serializable {
     // Getters y setters de los datos generales del expediente.
     public Paciente getPaciente() { return paciente; }
     public List<Consulta> getHistorial() { return historial; }
+    /** Consulta más reciente del historial (la primera de la lista), o null si el paciente no tiene consultas. */
     public Consulta getUltimaConsulta() { return historial.isEmpty() ? null : historial.get(0); }
     public com.nutricion.entidades.Cita getProximaCita() { return proximaCita; }
     public List<Alergia> getCatalogoAlergias() { return catalogoAlergias; }
@@ -1092,6 +1214,7 @@ public class ExpedienteBean implements Serializable {
     public List<Cita> getCitasParaConsulta() { return citasParaConsulta; }
     public Long getCitaConsultaId() { return citaConsultaId; }
     public void setCitaConsultaId(Long citaConsultaId) { this.citaConsultaId = citaConsultaId; }
+    /** Texto de una cita para el selector: fecha, hora y estado (por ejemplo «10/12/2026 10:00 · Confirmada»). */
     public String etiquetaCita(Cita cita) {
         return new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(cita.getFechaHora()) + " · " + cita.getEstado().getEtiqueta();
     }

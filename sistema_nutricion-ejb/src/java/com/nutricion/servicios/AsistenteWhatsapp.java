@@ -91,7 +91,8 @@ public class AsistenteWhatsapp {
         //    y el asistente guarda silencio (no le contesta al paciente encima del nutriólogo).
         ConversacionFacade.Entrada entrada = registrar(consultorio, mensaje);
         // entrada == null: el mensaje es un reenvío duplicado de Meta y ya se atendió antes.
-        if (entrada == null || !entrada.isResponder()) {
+        // En modo siempreIa se contesta aunque la conversación se hubiera derivado antes.
+        if (entrada == null || (!entrada.isResponder() && !ConfiguracionAsistente.siempreIa())) {
             return;
         }
         Long id = entrada.getConversacionId();
@@ -108,7 +109,7 @@ public class AsistenteWhatsapp {
         // 4) Decidir (reglas primero, IA al final). IaClient.configurado() es null si no hay API key:
         //    en ese caso solo responden reglas/FAQ y lo demás se deriva.
         Decision decision = DecisionAsistente.decidir(mensaje.getTexto(), datos, historial,
-                IaClient.configurado(), ConfiguracionAsistente.umbral());
+                IaClient.configurado(), ConfiguracionAsistente.umbral(), ConfiguracionAsistente.siempreIa());
         // 5) Si hay que pasar con una persona, se marca ANTES de enviar: aunque el envío falle, queda en la bandeja.
         if (decision.getAccion() == Accion.DERIVAR) {
             conversaciones.derivar(id, decision.getMotivo());
@@ -135,7 +136,7 @@ public class AsistenteWhatsapp {
      */
     public Decision simular(Consultorio consultorio, List<TurnoConversacion> historial, String texto) {
         return DecisionAsistente.decidir(texto, datosDe(consultorio), historial,
-                IaClient.configurado(), ConfiguracionAsistente.umbral());
+                IaClient.configurado(), ConfiguracionAsistente.umbral(), ConfiguracionAsistente.siempreIa());
     }
 
     /** Indica a la interfaz si hay proveedor de IA configurado (para avisar que solo funcionan reglas y FAQ). */

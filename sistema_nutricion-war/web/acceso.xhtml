@@ -13,7 +13,7 @@
     <ui:define name="titulo">Acceso · NutriVida</ui:define>
 
     <ui:define name="content">
-        <div class="acceso">
+        <div class="acceso acceso-dividido">
             <ui:remove>
                 Formulario de acceso con correo y contraseña. El botón usa ajax=false porque el inicio de sesión necesita una petición completa para redirigir.
             </ui:remove>
@@ -39,6 +39,20 @@
                 <h:link outcome="/recuperar" value="¿Olvidaste tu contraseña?" styleClass="acceso-enlace" />
                 <h:link outcome="/registro" value="¿Tu consultorio aún no usa NutriVida? Regístralo" styleClass="acceso-enlace" />
             </h:form>
+            <ui:remove>
+                Panel de marca decorativo (como el login de paulnutriologo): dice qué hay dentro del sistema.
+                Se oculta en pantallas angostas para no empujar el formulario.
+            </ui:remove>
+            <aside class="acceso-marca" aria-hidden="true">
+                <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-marca-logo" />
+                <dl>
+                    <div><dt>Expediente</dt><dd>Medidas, consultas, alergias, gráficas de evolución y archivos de cada paciente en un solo historial.</dd></div>
+                    <div><dt>Agenda</dt><dd>Citas desde el portal público y por WhatsApp, sincronizadas con Google Calendar.</dd></div>
+                    <div><dt>Dietas</dt><dd>Planes por equivalentes SMAE con ayuda de IA; Java valida calorías y alergias.</dd></div>
+                    <div><dt>Asistente</dt><dd>Responde por WhatsApp horarios, ubicación y citas, y muestra cada conversación en tiempo real.</dd></div>
+                </dl>
+                <p class="acceso-marca-pie">Gestión para consultorios de nutrición</p>
+            </aside>
         </div>
     </ui:define>
 

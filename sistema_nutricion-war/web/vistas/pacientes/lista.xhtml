@@ -42,12 +42,16 @@
                 </ui:remove>
                 <p:dataTable id="tabla" value="#{pacienteBean.pacientes}" var="p" rows="10" paginator="true"
                              paginatorAlwaysVisible="false" emptyMessage="No hay pacientes que coincidan. Registra uno con «Nuevo paciente».">
-                    <p:column headerText="Nombre" sortBy="#{p.nombre}">
+                    <p:column headerText="Nombre" sortBy="#{p.nombre}" style="width:24%">
+                        <ui:remove>Avatar con la inicial del paciente, como en la lista de paulnutriologo.</ui:remove>
+                        <span class="nombre-con-avatar">
+                        <span class="avatar-paciente" aria-hidden="true">#{empty p.nombre ? '?' : p.nombre.substring(0, 1)}</span>
                         <h:link outcome="/vistas/pacientes/expediente" value="#{p.nombre}" styleClass="enlace-paciente"
                                 rendered="#{loginBean.puedeVerExpedientes}">
                             <f:param name="id" value="#{p.id}" />
                         </h:link>
                         <h:outputText value="#{p.nombre}" rendered="#{not loginBean.puedeVerExpedientes}" />
+                        </span>
                     </p:column>
                     <p:column headerText="Edad" style="width:70px" styleClass="col-sec-movil">#{p.edad}</p:column>
                     <p:column headerText="Correo" styleClass="col-sec">#{p.email}</p:column>

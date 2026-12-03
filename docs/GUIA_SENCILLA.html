@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>NutriVida — Guía sencilla: dónde está cada cosa</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;color:#1f2937;font-size:11.5pt;line-height:1.5}
+h1{color:#065f46;font-size:24pt;margin:0 0 4px}
+h2{color:#047857;border-bottom:3px solid #a7f3d0;padding-bottom:4px;margin-top:26px;page-break-after:avoid}
+h3{color:#065f46;margin:16px 0 6px;page-break-after:avoid}
+.sub{color:#6b7280;margin:0 0 18px}
+.caja{background:#ecfdf5;border-left:5px solid #10b981;padding:10px 14px;border-radius:6px;margin:10px 0}
+.idea{background:#eff6ff;border-left:5px solid #3b82f6;padding:10px 14px;border-radius:6px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:10.5pt;page-break-inside:auto}
+tr{page-break-inside:avoid}
+th{background:#047857;color:#fff;text-align:left;padding:6px 8px}
+td{border-bottom:1px solid #e5e7eb;padding:6px 8px;vertical-align:top}
+tr:nth-child(even) td{background:#f9fafb}
+code{background:#f3f4f6;padding:1px 4px;border-radius:3px;font-size:9.8pt;color:#065f46}
+pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;font-size:9.6pt;line-height:1.35}
+.capas{display:flex;gap:8px;margin:12px 0}
+.capa{flex:1;border-radius:8px;padding:10px;color:#fff;font-size:10pt}
+.c1{background:#3b82f6}.c2{background:#8b5cf6}.c3{background:#10b981}.c4{background:#f59e0b}
+.capa b{display:block;font-size:11.5pt;margin-bottom:4px}
+.salto{page-break-before:always}
+</style></head><body>
+
+<h1>NutriVida — Guía sencilla</h1>
+<p class="sub">Dónde está cada función del sistema y cómo están organizadas las carpetas, sin tecnicismos de más.</p>
+
+<h2>1. La idea en una frase</h2>
+<div class="caja">NutriVida es un sistema web para un consultorio de nutrición: el nutriólogo registra pacientes, agenda citas, arma dietas (con ayuda de IA), cobra, y el paciente puede reservar su cita desde un portal público. Además se conecta con <b>Google Calendar</b> y con un <b>asistente de WhatsApp</b>.</div>
+
+<h2>2. Cómo está armado (la analogía del restaurante)</h2>
+<p>El proyecto se divide en <b>dos módulos</b> que viajan juntos en un solo paquete (el <b>EAR</b>, <code>sistema_nutricion</code>):</p>
+<div class="capas">
+ <div class="capa c1"><b>1. Lo que ves</b>Las pantallas (<code>.xhtml</code>), estilos y scripts. Es el <i>salón</i> del restaurante.</div>
+ <div class="capa c2"><b>2. Los "meseros"</b>Los <i>beans</i> (<code>...Bean.java</code>): reciben lo que haces en la pantalla y se lo pasan a la cocina.</div>
+ <div class="capa c3"><b>3. La cocina</b>Los <i>servicios</i> del módulo EJB: aquí están las reglas del negocio (calcular la dieta, validar la cita, cobrar).</div>
+ <div class="capa c4"><b>4. La despensa</b>La base de datos MySQL. Las <i>entidades</i> describen cada tabla (Paciente, Cita, Pago…).</div>
+</div>
+<div class="idea"><b>Para explicarlo:</b> "La pantalla no hace cálculos ni guarda nada; solo le pide al bean. El bean llama al servicio, el servicio aplica las reglas y guarda en la base de datos." Así, las reglas importantes están en un solo lugar y no se pueden saltar desde la pantalla.</div>
+
+<h2>3. Mapa de carpetas</h2>
+<pre>sistema_nutricion/                 ← el proyecto que se ejecuta (EAR: une los dos módulos)
+│
+├── sistema_nutricion-war/         ← MÓDULO WEB (lo que se ve)
+│   ├── web/                       ← las pantallas
+│   │   ├── acceso, registro, recuperar, restablecer   (entrar al sistema)
+│   │   ├── reservar, mi-cita, portal                 (portal PÚBLICO del paciente)
+│   │   ├── plantillas/            ← el "marco" común: menú verde + cabecera
+│   │   ├── vistas/                ← pantallas del panel del nutriólogo
+│   │   │   ├── dashboard          (inicio)
+│   │   │   ├── pacientes/         (lista y expediente)
+│   │   │   ├── agenda/            (citas y horarios)
+│   │   │   ├── conversaciones/    (WhatsApp)
+│   │   │   ├── pagos/             (cobros pendientes)
+│   │   │   └── admin/             (usuarios)
+│   │   ├── WEB-INF/fragmentos/    ← pedazos reutilizables (dieta, archivos, recordatorios)
+│   │   └── resources/             ← estilos (css) y scripts (js)
+│   └── src/java/.../web/
+│       ├── beans/                 ← los "meseros" de cada pantalla
+│       ├── api/                   ← la puerta por donde entra WhatsApp
+│       ├── servlets/              ← descargas de archivos y regreso de Google
+│       └── filtros/               ← el "guardia": no entras sin sesión
+│
+├── sistema_nutricion-ejb/         ← MÓDULO DE NEGOCIO (la cocina)
+│   └── src/java/com/nutricion/
+│       ├── entidades/             ← las tablas de la base de datos
+│       ├── servicios/             ← las reglas: citas, dietas, pagos, Google…
+│       ├── asistente/             ← el cerebro del asistente de WhatsApp
+│       └── util/                  ← herramientas: seguridad, fórmulas, cifrado
+│
+├── docs/                          ← documentación, diagramas y estas guías
+├── scripts/                       ← pruebas automáticas y despliegue
+└── tests/                         ← código de las pruebas</pre>
+
+<div class="idea"><b>Regla para ubicarte:</b> si te preguntan <i>"¿dónde se ve?"</i> → <code>web/</code>. <i>"¿Quién recibe el clic?"</i> → <code>beans/</code>. <i>"¿Dónde está la regla?"</i> → <code>servicios/</code>. <i>"¿Dónde se guarda?"</i> → <code>entidades/</code>.</div>
+
+<h2 class="salto">4. ¿Dónde está cada función?</h2>
+<p>Para cada parte del sistema: la <b>pantalla</b> que ves, el <b>bean</b> que la atiende y el <b>servicio</b> donde vive la regla.</p>
+
+<h3>Entrar al sistema y seguridad</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Iniciar sesión</td><td><code>acceso.xhtml</code></td><td><code>LoginBean</code></td><td><code>UsuarioFacade</code> (bloquea tras varios intentos fallidos), <code>Seguridad</code> (contraseñas cifradas)</td></tr>
+<tr><td>Registrar consultorio</td><td><code>registro.xhtml</code></td><td><code>RegistroBean</code></td><td><code>ConsultorioFacade</code> (crea el consultorio y su primer usuario)</td></tr>
+<tr><td>Olvidé mi contraseña</td><td><code>recuperar.xhtml</code>, <code>restablecer.xhtml</code></td><td><code>RecuperacionBean</code></td><td><code>RecuperacionCorreo</code> (envía el enlace por correo)</td></tr>
+<tr><td>Impedir entrar sin sesión</td><td>—</td><td><code>FiltroAcceso</code></td><td>Revisa cada página; cierra la sesión tras 30 min sin uso</td></tr>
+<tr><td>Usuarios y roles</td><td><code>vistas/admin/usuarios.xhtml</code></td><td><code>AdminBean</code></td><td><code>UsuarioFacade</code></td></tr>
+</table>
+
+<h3>Inicio (Dashboard)</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Resumen del día: citas, pacientes, pagos, gráficas</td><td><code>vistas/dashboard.xhtml</code></td><td><code>DashboardBean</code></td><td><code>CitaFacade</code>, <code>ConsultaFacade</code>, <code>PacienteFacade</code>, <code>DisponibilidadService</code>; gráficas en <code>graficas.js</code></td></tr>
+</table>
+
+<h3>Pacientes y expediente</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Lista, alta y búsqueda de pacientes</td><td><code>vistas/pacientes/lista.xhtml</code></td><td><code>PacienteBean</code></td><td><code>PacienteFacade</code></td></tr>
+<tr><td>Expediente: datos, consultas, mediciones, alergias</td><td><code>vistas/pacientes/expediente.xhtml</code></td><td><code>ExpedienteBean</code> (el más grande)</td><td><code>ConsultaFacade</code>, <code>AlergiaFacade</code></td></tr>
+<tr><td>Cálculo de calorías (GEB/GET) y macros</td><td>pestaña del expediente</td><td><code>ExpedienteBean</code></td><td><code>CalculosNutricion</code>, <code>PlanTratamientoFacade</code></td></tr>
+<tr><td>Subir y descargar archivos (estudios, fotos)</td><td><code>fragmentos/archivos.xhtml</code></td><td><code>ExpedienteBean</code>, <code>ArchivoServlet</code></td><td><code>ArchivoFacade</code>, <code>AlmacenArchivos</code></td></tr>
+</table>
+
+<h3>Dietas (con y sin IA)</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Asistente de 4 pasos: Cuadro → Grupos → Tiempos → Dieta</td><td><code>fragmentos/plan-alimenticio.xhtml</code> (dentro del expediente)</td><td><code>ExpedienteBean</code></td><td><code>PlanAlimenticioFacade</code></td></tr>
+<tr><td>Calcular equivalentes del SMAE</td><td>—</td><td>—</td><td><code>GeneradorPlanes</code>, <code>CatalogoSmae</code> (lista de alimentos y grupos)</td></tr>
+<tr><td>Generar la dieta con IA</td><td>botón en el paso "Dieta"</td><td><code>ExpedienteBean</code></td><td><code>DietaIa</code>, <code>DietaIaService</code>; platillos: <code>PlatillosIa</code></td></tr>
+<tr><td>Revisar el catálogo y aprobar</td><td><code>fragmentos/revision-catalogo-smae.xhtml</code></td><td><code>ExpedienteBean</code></td><td><code>PlanAlimenticioFacade.aprobar</code>, <code>RevisionCatalogoSmae</code></td></tr>
+</table>
+<div class="caja"><b>Regla clave para defender:</b> <i>"La IA propone, Java valida."</i> Java calcula las calorías y los equivalentes; la IA solo elige los alimentos; después Java vuelve a sumar todo y revisa alergias. Si no cuadra, reintenta una vez y, si sigue mal, no deja aprobar la dieta.</div>
+
+<h3>Citas y horarios</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Agenda: ver, crear, mover y cancelar citas</td><td><code>vistas/agenda/agenda.xhtml</code></td><td><code>AgendaBean</code></td><td><code>CitaFacade</code></td></tr>
+<tr><td>Saber qué horarios están libres (sin empalmes)</td><td>—</td><td>—</td><td><code>DisponibilidadService</code></td></tr>
+<tr><td>Configurar horario de trabajo</td><td><code>vistas/agenda/configuracion.xhtml</code></td><td><code>ConfigAgendaBean</code></td><td><code>DisponibilidadService</code>; cuadrícula en <code>horario-semanal.js</code></td></tr>
+<tr><td>Recordatorios automáticos de cita</td><td><code>fragmentos/recordatorios.xhtml</code></td><td><code>RecordatoriosBean</code></td><td><code>RecordatorioFacade</code>, <code>ProgramadorRecordatorios</code> (revisa cada minuto)</td></tr>
+</table>
+
+<h3>Google Calendar</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Conectar la cuenta de Google y ver el correo vinculado</td><td><code>vistas/agenda/configuracion.xhtml</code></td><td><code>GoogleCalendarBean</code></td><td><code>CalendarioGoogleFacade</code></td></tr>
+<tr><td>Regreso de Google tras autorizar</td><td>—</td><td><code>GoogleCalendarServlet</code></td><td>Comprueba que la respuesta sea legítima y guarda el permiso cifrado</td></tr>
+<tr><td>Sincronizar cada 5 minutos</td><td>—</td><td>—</td><td><code>SincronizadorCalendario</code>, <code>GoogleCalendarClient</code></td></tr>
+</table>
+<div class="caja">Las citas aparecen en Google como <b>"Consulta NutriVida"</b>, sin datos del paciente (por privacidad). Lo que el nutriólogo tenga ocupado en Google <b>bloquea</b> esos horarios en NutriVida.</div>
+
+<h3>Portal público del paciente</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Reservar una cita sin cuenta</td><td><code>reservar.xhtml</code></td><td><code>ReservaPublicaBean</code></td><td><code>CitaFacade</code>, <code>LimiteIntentos</code> (evita abusos)</td></tr>
+<tr><td>Consultar o cancelar con el código de la cita</td><td><code>mi-cita.xhtml</code></td><td><code>MiCitaBean</code></td><td><code>CitaFacade</code></td></tr>
+<tr><td>Botón "Agregar a mi Google Calendar"</td><td>en <code>reservar</code> y <code>mi-cita</code></td><td>los dos beans anteriores</td><td><code>EnlaceCalendario</code> (arma el enlace)</td></tr>
+<tr><td>Ver su dieta entregada</td><td><code>portal.xhtml</code></td><td><code>PortalPacienteBean</code></td><td><code>PlanAlimenticioFacade</code></td></tr>
+</table>
+
+<h3>Asistente de WhatsApp</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Recibir mensajes de WhatsApp</td><td>—</td><td><code>WebhookWhatsapp</code> (puerta de entrada)</td><td><code>FirmaWebhook</code> (verifica que venga de Meta)</td></tr>
+<tr><td>Decidir qué responder</td><td>—</td><td>—</td><td><code>AsistenteWhatsapp</code> → <code>DecisionAsistente</code>: primero reglas fijas, al final IA</td></tr>
+<tr><td>Detectar temas médicos y pasarlo a una persona</td><td>—</td><td>—</td><td><code>DetectorTemasClinicos</code></td></tr>
+<tr><td>Bandeja de conversaciones</td><td><code>vistas/conversaciones/lista.xhtml</code></td><td><code>ConversacionesBean</code></td><td><code>ConversacionFacade</code></td></tr>
+<tr><td>Probar el asistente sin WhatsApp</td><td><code>vistas/conversaciones/simulador.xhtml</code></td><td><code>SimuladorBean</code></td><td>mismo cerebro que el real</td></tr>
+</table>
+
+<h3>Pagos</h3>
+<table><tr><th>Qué hace</th><th>Pantalla</th><th>Bean</th><th>Dónde está la regla</th></tr>
+<tr><td>Cobros pendientes y registrar pago</td><td><code>vistas/pagos/pendientes.xhtml</code></td><td><code>PagosBean</code></td><td><code>PagoFacade</code>, <code>ConsultaFacade</code></td></tr>
+</table>
+
+<h2 class="salto">5. Las "tablas" (entidades) más importantes</h2>
+<table><tr><th>Entidad</th><th>Qué guarda</th></tr>
+<tr><td><code>Consultorio</code> / <code>Usuario</code></td><td>El consultorio y quién entra (nutriólogo, recepción, admin). Cada consultorio solo ve sus datos.</td></tr>
+<tr><td><code>Paciente</code></td><td>Datos del paciente y su contacto.</td></tr>
+<tr><td><code>Consulta</code></td><td>Cada visita: peso, medidas y notas.</td></tr>
+<tr><td><code>Alergia</code></td><td>Alergias y restricciones que la dieta debe respetar.</td></tr>
+<tr><td><code>PlanTratamiento</code></td><td>La meta de calorías y macronutrientes.</td></tr>
+<tr><td><code>PlanAlimenticio</code> / <code>PorcionPlan</code> / <code>PlatilloPlan</code></td><td>La dieta: porciones por tiempo de comida y los platillos.</td></tr>
+<tr><td><code>Cita</code> / <code>HorarioLaboral</code> / <code>BloqueoCalendario</code></td><td>Las citas, el horario de trabajo y lo ocupado en Google.</td></tr>
+<tr><td><code>Pago</code></td><td>Cobros de cada consulta.</td></tr>
+<tr><td><code>ConversacionWhatsapp</code> / <code>MensajeWhatsapp</code></td><td>Las pláticas del asistente.</td></tr>
+<tr><td><code>VinculoGoogleCalendar</code></td><td>La conexión con Google (permiso cifrado y correo vinculado).</td></tr>
+</table>
+
+<h2>6. Ejemplo de recorrido completo: un paciente reserva</h2>
+<ol>
+<li>El paciente abre <code>reservar.xhtml</code> y elige día y hora.</li>
+<li><code>ReservaPublicaBean</code> recibe los datos y llama a <code>CitaFacade</code>.</li>
+<li><code>CitaFacade</code> pregunta a <code>DisponibilidadService</code> si la hora sigue libre (no se empalma ni choca con Google).</li>
+<li>Se guarda la <code>Cita</code> en la base de datos y se le da un código al paciente.</li>
+<li><code>SincronizadorCalendario</code> la publica de inmediato en el Google Calendar del nutriólogo.</li>
+<li>El paciente puede pulsar "Agregar a mi Google Calendar" y, con su código, consultarla o cancelarla en <code>mi-cita.xhtml</code>.</li>
+</ol>
+
+<h2>7. Respuestas rápidas para la exposición</h2>
+<table><tr><th>Si te preguntan…</th><th>Responde</th></tr>
+<tr><td>¿Qué tecnologías usa?</td><td>Java EE 8: JSF con PrimeFaces para las pantallas, EJB para la lógica, JPA para la base de datos MySQL, en el servidor Payara.</td></tr>
+<tr><td>¿Por qué dos módulos?</td><td>Para separar lo que se ve (WAR) de las reglas del negocio (EJB). Las reglas no dependen de la pantalla.</td></tr>
+<tr><td>¿La IA puede dar una dieta mala?</td><td>No llega al paciente: Java recalcula todo y bloquea la aprobación si no cuadra o tiene un alimento con alergia.</td></tr>
+<tr><td>¿Es seguro?</td><td>Contraseñas cifradas, bloqueo por intentos, sesión que expira, permisos de Google cifrados, mensajes de WhatsApp verificados con firma.</td></tr>
+<tr><td>¿Dónde está explicado el código?</td><td>Cada archivo tiene comentarios en español que explican qué hace y por qué.</td></tr>
+</table>
+
+</body></html>

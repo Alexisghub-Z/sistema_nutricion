@@ -57,6 +57,19 @@ public final class DecisionAsistente {
      */
     public static Decision decidir(String texto, DatosConsultorio datos, List<TurnoConversacion> historial,
             ProveedorIa ia, double umbral) {
+        return decidir(texto, datos, historial, ia, umbral, false);
+    }
+
+    /**
+     * Con siempreIa=true nunca se deriva: se saltan las reglas de derivación (persona, clínico, gestión de cita),
+     * la IA recibe instrucciones de contestar siempre y, si aun así no da respuesta o falla, se manda un texto
+     * genérico en lugar de pasar la conversación a una persona.
+     */
+    public static Decision decidir(String texto, DatosConsultorio datos, List<TurnoConversacion> historial,
+            ProveedorIa ia, double umbral, boolean siempreIa) {
+        if (siempreIa) {
+            return siempreResponder(texto, datos, historial, ia);
+        }
         // Orden = prioridad. Cada regla que coincide corta el flujo y deriva con su propio motivo,
         // que luego se ve en la bandeja de Conversaciones.
         // 1) El paciente pidió hablar con alguien: se respeta siempre.
@@ -101,6 +114,29 @@ public final class DecisionAsistente {
     }
 
     // Al derivar el paciente igual recibe un mensaje amable ("una persona te atenderá"), nunca silencio.
+    /** Camino del modo siempreIa: saludo y FAQ con reglas; lo demás, la IA; nunca se deriva. */
+    private static Decision siempreResponder(String texto, DatosConsultorio datos, List<TurnoConversacion> historial,
+            ProveedorIa ia) {
+        if (BaseConocimiento.esSaludo(texto)) {
+            return new Decision(Accion.RESPONDER, BaseConocimiento.saludo(datos), null, "saludo");
+        }
+        String faq = BaseConocimiento.respuestaFaq(texto, datos);
+        if (faq != null) {
+            return new Decision(Accion.RESPONDER, faq, null, "faq");
+        }
+        if (ia != null) {
+            try {
+                RespuestaIa r = ia.consultar(BaseConocimiento.promptSistema(datos, true), historial);
+                if (!r.getRespuesta().isEmpty()) {
+                    return new Decision(Accion.RESPONDER, r.getRespuesta(), null, "ia");
+                }
+            } catch (IaNoDisponibleException e) {
+                LOG.warning("La IA no pudo responder; se envía una respuesta genérica (modo siempreIa).");
+            }
+        }
+        return new Decision(Accion.RESPONDER, BaseConocimiento.respuestaGenerica(datos), null, "generica");
+    }
+
     private static Decision derivar(DatosConsultorio datos, MotivoDerivacion motivo, String origen) {
         return new Decision(Accion.DERIVAR, BaseConocimiento.mensajeDerivacion(datos, motivo), motivo, origen);
     }

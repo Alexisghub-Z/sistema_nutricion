@@ -81,6 +81,16 @@ public final class ConfiguracionAsistente {
         return "true".equalsIgnoreCase(whatsapp("modoDemo"));
     }
 
+    /**
+     * Modo "la IA siempre contesta" (nutricion.whatsapp.siempreIa=true): el asistente ya no deriva a una persona.
+     * Responde saludos y preguntas frecuentes con sus reglas y todo lo demás con la IA, aunque sea un tema clínico
+     * (con orientación general y sin recetar), y sigue contestando en conversaciones que antes se habían derivado.
+     * Sin la propiedad se mantiene el comportamiento normal de HU-35: lo clínico y lo dudoso pasan a una persona.
+     */
+    public static boolean siempreIa() {
+        return "true".equalsIgnoreCase(whatsapp("siempreIa"));
+    }
+
     /** ¿Hay lo necesario para ENVIAR mensajes (endpoint válido y token)? */
     public static boolean whatsappListo() {
         return endpointMensajes() != null && !whatsapp("token").isEmpty();

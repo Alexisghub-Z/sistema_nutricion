@@ -1303,3 +1303,49 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
     .chat-wa-lista { max-height: 260px; border-right: 0; border-bottom: 1px solid #e5e7eb; }
     .chat-wa-mensajes { max-height: 60vh; }
 }
+
+/* ===== Mejoras visuales inspiradas en paulnutriologo ===== */
+
+/* Login en dos paneles: formulario a la izquierda y panel de marca verde a la derecha. */
+.acceso-dividido { display: grid; grid-template-columns: minmax(360px, 420px) minmax(0, 460px); justify-content: center;
+    gap: 0; padding-top: 24px; }
+.acceso-dividido .tarjeta-acceso { max-width: none; border-radius: 16px 0 0 16px; padding: 32px; }
+.acceso-marca { position: relative; overflow: hidden; border-radius: 0 16px 16px 0; padding: 32px 36px; color: #fff;
+    background: linear-gradient(160deg, #2f855a 0%, #22543d 70%, #1c4532 100%); display: flex; flex-direction: column; gap: 22px; }
+/* Círculos tenues de fondo: dan profundidad sin distraer. */
+.acceso-marca::before, .acceso-marca::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.06); }
+.acceso-marca::before { width: 320px; height: 320px; right: -120px; top: -110px; }
+.acceso-marca::after { width: 220px; height: 220px; left: -90px; bottom: -90px; }
+.acceso-marca-logo { width: 64px; height: 64px; background: #fff; border-radius: 50%; padding: 6px; position: relative; }
+.acceso-marca dl { margin: 0; display: flex; flex-direction: column; gap: 16px; position: relative; }
+.acceso-marca dt { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c6f6d5; }
+.acceso-marca dd { margin: 4px 0 0; line-height: 1.5; font-size: 14px; color: rgba(255,255,255,.92); }
+.acceso-marca-pie { margin: auto 0 0; font-size: 13px; color: rgba(255,255,255,.7); position: relative; }
+@media (max-width: 860px) {
+    .acceso-dividido { grid-template-columns: minmax(0, 420px); }
+    .acceso-dividido .tarjeta-acceso { border-radius: 16px; }
+    .acceso-marca { display: none; }
+}
+
+/* Tarjetas del Inicio con ícono de color y franja superior, como los KPI de paulnutriologo. */
+.indicadores .indicador { position: relative; padding-top: 22px; overflow: hidden; transition: box-shadow .15s, transform .15s; }
+.indicadores .indicador:hover { box-shadow: 0 6px 18px rgba(0,0,0,.07); transform: translateY(-1px); }
+.indicadores .indicador::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--color-kpi, #2f855a); }
+.indicadores .indicador::after { content: ""; position: absolute; right: 16px; top: 18px; width: 40px; height: 40px; border-radius: 10px;
+    background: var(--fondo-kpi, #e3f4ea) var(--icono-kpi) center / 22px no-repeat; }
+.indicadores .indicador:nth-child(1) { --color-kpi: #3b82f6; --fondo-kpi: #eff6ff;
+    --icono-kpi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+.indicadores .indicador:nth-child(2) { --color-kpi: #8b5cf6; --fondo-kpi: #f5f3ff;
+    --icono-kpi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b5cf6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E"); }
+.indicadores .indicador:nth-child(3) { --color-kpi: #f59e0b; --fondo-kpi: #fffbeb;
+    --icono-kpi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M16 13H8M16 17H8'/%3E%3C/svg%3E"); }
+.indicadores .indicador:nth-child(4) { --color-kpi: #10b981; --fondo-kpi: #ecfdf5;
+    --icono-kpi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'/%3E%3C/svg%3E"); }
+
+/* Avatar con inicial en la lista de pacientes. */
+.avatar-paciente { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: 10px;
+    border-radius: 50%; background: var(--verde-tenue); color: var(--verde-oscuro); font-weight: 700; font-size: 14px;
+    text-transform: uppercase; vertical-align: middle; flex-shrink: 0; }
+.nombre-con-avatar { display: flex; align-items: center; }
+.acceso-dividido .tarjeta-acceso { margin: 0; height: 100%; box-sizing: border-box; }
+.acceso-marca-logo { background: none; padding: 0; width: 56px; height: 56px; }

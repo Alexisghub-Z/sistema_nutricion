@@ -1263,3 +1263,43 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 .cuenta-google { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px;
     background: var(--verde-claro); border: 1px solid #b7e4c7; border-radius: 8px; }
 .cuenta-google-punto { width: 10px; height: 10px; border-radius: 50%; background: #2d9f5d; box-shadow: 0 0 0 4px rgba(45,159,93,.2); flex-shrink: 0; }
+
+/* ===== Mensajes de WhatsApp en dos columnas (como paulnutriologo) =====
+   Izquierda: lista de conversaciones con vista previa; derecha: chat con burbujas.
+   La altura fija hace que cada columna tenga su propio scroll. */
+.chat-wa { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 230px); min-height: 480px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.chat-wa-lista { border-right: 1px solid #e5e7eb; overflow-y: auto; background: #fff; }
+.chat-wa-filtros { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; background: #fff; z-index: 1; }
+.chat-wa-filtro { padding: 6px 12px; border-radius: 999px; font-size: 13px; color: #4b5563; text-decoration: none; background: #f3f4f6; }
+.chat-wa-filtro.activo { background: var(--verde); color: #fff; }
+.chat-wa-item { display: flex; gap: 10px; padding: 12px; border-bottom: 1px solid #f3f4f6; text-decoration: none; color: inherit; }
+.chat-wa-item:hover { background: #f9fafb; }
+.chat-wa-item.activo { background: var(--verde-tenue); }
+.chat-wa-avatar { flex: 0 0 40px; height: 40px; border-radius: 50%; background: var(--verde); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; text-transform: uppercase; }
+.chat-wa-resumen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chat-wa-fila1 { display: flex; justify-content: space-between; gap: 8px; }
+.chat-wa-fila1 strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-wa-fila1 small { color: #6b7280; flex-shrink: 0; }
+.chat-wa-previo { color: #6b7280; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-wa-resumen .badge { align-self: flex-start; font-size: 11px; }
+.chat-wa-vacio { padding: 24px; color: #6b7280; text-align: center; }
+.chat-wa-panel { display: flex; flex-direction: column; min-height: 0; background: #efeae2; }
+.chat-wa-contenido { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.chat-wa-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px;
+    background: #fff; border-bottom: 1px solid #e5e7eb; }
+.chat-wa-cabecera small { display: block; color: #6b7280; }
+.chat-wa-acciones { display: flex; gap: 8px; align-items: center; }
+.chat-wa-mensajes { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; }
+.chat-wa-mensajes .burbuja { max-width: 70%; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.chat-wa-mensajes .burbuja-entrante { background: #fff; }
+.chat-wa-mensajes .burbuja-saliente { background: #d9fdd3; }
+.burbuja-texto { white-space: pre-line; }
+/* Respuesta que el asistente redactó pero el proveedor no entregó (modo demostración). */
+.burbuja-no-entregada { border: 1px dashed #d97706; }
+@media (max-width: 860px) {
+    .chat-wa { grid-template-columns: 1fr; height: auto; }
+    .chat-wa-lista { max-height: 260px; border-right: 0; border-bottom: 1px solid #e5e7eb; }
+    .chat-wa-mensajes { max-height: 60vh; }
+}

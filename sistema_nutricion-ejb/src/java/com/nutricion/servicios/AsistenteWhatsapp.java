@@ -115,6 +115,11 @@ public class AsistenteWhatsapp {
         }
         // 6) Enviar. Aun al derivar se le manda un texto al paciente ("una persona te atenderá...").
         String waId = WhatsappClient.enviarTexto(mensaje.getDesde(), decision.getTexto());
+        if (waId == null && ConfiguracionAsistente.modoDemo()) {
+            // Modo demostración: se guarda la respuesta marcada como no entregada y el asistente sigue atendiendo.
+            conversaciones.registrarSaliente(id, decision.getTexto(), null, true, false);
+            return;
+        }
         if (waId == null) {
             // Nadie le respondió al paciente: que una persona lo vea en la bandeja.
             conversaciones.derivar(id, MotivoDerivacion.FALLO_TECNICO);

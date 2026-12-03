@@ -1,21 +1,29 @@
 package com.nutricion.web.beans;
 
 import com.nutricion.entidades.ConversacionWhatsapp;
+import com.nutricion.entidades.EstadoConversacion;
 import com.nutricion.entidades.MensajeWhatsapp;
 import com.nutricion.servicios.ConversacionFacade;
 import com.nutricion.web.util.Mensajes;
 import java.io.Serializable;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import javax.annotation.PostConstruct;
 import javax.ejb.EJB;
 import javax.faces.view.ViewScoped;
 import javax.inject.Inject;
 import javax.inject.Named;
-import org.primefaces.context.RequestContext;
 
-/** Bandeja de conversaciones de WhatsApp que esperan a una persona (HU-40). */
+/**
+ * Pantalla Mensajes: todas las conversaciones de WhatsApp en una lista (como en paulnutriologo) y el chat de la
+ * conversación elegida. La vista consulta cada pocos segundos (p:poll) para que los mensajes aparezcan en tiempo
+ * real y se vayan acumulando. El filtro "Por atender" conserva la bandeja de HU-40: solo las derivadas a una persona,
+ * la que lleva más tiempo esperando primero.
+ */
 @Named
 @ViewScoped
 public class ConversacionesBean implements Serializable {
@@ -28,28 +36,47 @@ public class ConversacionesBean implements Serializable {
     @Inject
     private LoginBean login;
 
-    // Filas de la bandeja, conversación abierta en el diálogo y sus mensajes.
+    /** "todas" o "pendientes". */
+    private String filtro = "todas";
     private List<Fila> filas = new ArrayList<>();
+    /** Id de la conversación abierta; se guarda el id (no la entidad) para recargarla fresca en cada sondeo. */
+    private Long abiertaId;
     private ConversacionWhatsapp abierta;
     private List<MensajeWhatsapp> mensajes = new ArrayList<>();
 
-    /** Una conversación de la bandeja con lo que la tabla necesita mostrar. */
+    /** Una conversación de la lista con lo que la vista necesita mostrar. */
     public static final class Fila implements Serializable {
         private static final long serialVersionUID = 1L;
         private final ConversacionWhatsapp conversacion;
         private final String ultimoMensaje;
+        private final Date fecha;
 
-        Fila(ConversacionWhatsapp conversacion, String ultimoMensaje) {
+        Fila(ConversacionWhatsapp conversacion, String ultimoMensaje, Date fecha) {
             this.conversacion = conversacion;
             this.ultimoMensaje = ultimoMensaje;
+            this.fecha = fecha;
         }
 
         public ConversacionWhatsapp getConversacion() { return conversacion; }
         public String getUltimoMensaje() { return ultimoMensaje; }
 
-        /** Tiempo que lleva esperando, en texto corto. */
+        /** true si la conversación espera a una persona (se pinta con la etiqueta de alerta). */
+        public boolean isPorAtender() { return conversacion.getEstado() == EstadoConversacion.REQUIERE_HUMANO; }
+
+        /** Hora si fue hoy; fecha corta si fue otro día (como en una app de mensajería). */
+        public String getHora() {
+            if (fecha == null) {
+                return "";
+            }
+            Calendar hoy = Calendar.getInstance();
+            Calendar f = Calendar.getInstance();
+            f.setTime(fecha);
+            boolean esHoy = hoy.get(Calendar.YEAR) == f.get(Calendar.YEAR) && hoy.get(Calendar.DAY_OF_YEAR) == f.get(Calendar.DAY_OF_YEAR);
+            return new SimpleDateFormat(esHoy ? "HH:mm" : "dd/MM", new Locale("es", "MX")).format(fecha);
+        }
+
+        /** Cuánto lleva esperando desde el último mensaje del paciente (para "Por atender"). */
         public String getEspera() {
-            // Minutos transcurridos desde el último mensaje del paciente (nunca negativo).
             long minutos = Math.max(0, (new Date().getTime() - conversacion.getFechaUltimoEntrante().getTime()) / 60_000L);
             if (minutos < 1) {
                 return "menos de 1 min";
@@ -62,59 +89,102 @@ public class ConversacionesBean implements Serializable {
         }
     }
 
-    /**
-     * Carga la bandeja: conversaciones del consultorio activo que esperan atención humana,
-     * con un extracto de 140 caracteres del último mensaje del paciente.
-     */
+    /** Carga inicial: la lista según el filtro y, si no hay ninguna abierta, abre la más reciente. */
     @PostConstruct
     public void cargar() {
+        List<ConversacionWhatsapp> lista = "pendientes".equals(filtro)
+                ? conversaciones.pendientes(login.getConsultorioActivo())
+                : conversaciones.todas(login.getConsultorioActivo());
         List<Fila> nuevas = new ArrayList<>();
-        for (ConversacionWhatsapp c : conversaciones.pendientes(login.getConsultorioActivo())) {
-            nuevas.add(new Fila(c, recortar(conversaciones.ultimoMensajeDelPaciente(c), 140)));
+        for (ConversacionWhatsapp c : lista) {
+            MensajeWhatsapp ultimo = conversaciones.ultimoMensaje(c);
+            String texto = ultimo == null ? "" : (ultimo.getDireccion().name().equals("SALIENTE") ? "Tú: " : "") + ultimo.getTexto();
+            nuevas.add(new Fila(c, recortar(texto.replace('\n', ' '), 90), ultimo == null ? c.getFechaUltimoEntrante() : ultimo.getFecha()));
         }
         filas = nuevas;
+        if (abiertaId == null && !filas.isEmpty()) {
+            abrir(filas.get(0).getConversacion().getId());
+        }
     }
 
-    /**
-     * Abre el diálogo con el historial de la conversación. El EJB vuelve a comprobar que pertenezca al consultorio activo.
-     */
+    /** Lo llama el p:poll cada pocos segundos: recarga la lista y el chat abierto. */
+    public void refrescar() {
+        try {
+            cargar();
+            if (abiertaId != null) {
+                abrir(abiertaId);
+            }
+        } catch (Exception e) {
+            // Un fallo de un sondeo no debe llenar la pantalla de avisos; el siguiente sondeo lo vuelve a intentar.
+        }
+    }
+
+    /** Clic en una conversación de la lista. */
     public void ver(Fila fila) {
         try {
-            abierta = fila.getConversacion();
-            mensajes = conversaciones.mensajes(abierta.getId(), login.getConsultorioActivo());
+            abrir(fila.getConversacion().getId());
         } catch (Exception e) {
             Mensajes.error(e);
         }
     }
 
-    /**
-     * Marca la conversación como atendida (el asistente automático vuelve a responder) y la quita de la bandeja.
-     */
-    public void atender(Fila fila) {
-        try {
-            conversaciones.marcarAtendida(fila.getConversacion().getId(), login.getConsultorioActivo());
-            Mensajes.info("Conversación marcada como atendida.");
-            // Si era la conversación abierta en el diálogo, se cierra el diálogo y se limpia.
-            if (abierta != null && abierta.equals(fila.getConversacion())) {
-                abierta = null;
-                mensajes = new ArrayList<>();
-                RequestContext.getCurrentInstance().execute("PF('dlgConversacion').hide()");
+    /** Carga la conversación y sus mensajes validando que sea del consultorio de la sesión (lo hace la fachada). */
+    private void abrir(Long id) {
+        List<MensajeWhatsapp> nuevos = conversaciones.mensajes(id, login.getConsultorioActivo());
+        abiertaId = id;
+        abierta = nuevos.isEmpty() ? buscarEnLista(id) : nuevos.get(0).getConversacion();
+        if (abierta == null) {
+            abierta = buscarEnLista(id);
+        }
+        mensajes = nuevos;
+    }
+
+    private ConversacionWhatsapp buscarEnLista(Long id) {
+        for (Fila f : filas) {
+            if (f.getConversacion().getId().equals(id)) {
+                return f.getConversacion();
             }
-            cargar();
+        }
+        return abierta;
+    }
+
+    /** Marca la conversación abierta como atendida: sale de "Por atender" y el asistente vuelve a contestar. */
+    public void atender() {
+        try {
+            if (abiertaId == null) {
+                return;
+            }
+            conversaciones.marcarAtendida(abiertaId, login.getConsultorioActivo());
+            Mensajes.info("Conversación marcada como atendida.");
+            refrescar();
         } catch (Exception e) {
             Mensajes.error(e);
         }
     }
 
-    /**
-     * Acorta un texto largo y añade puntos suspensivos.
-     */
+    /** Cambia entre "Todas" y "Por atender". */
+    public void cambiarFiltro(String nuevo) {
+        filtro = "pendientes".equals(nuevo) ? "pendientes" : "todas";
+        cargar();
+    }
+
     private static String recortar(String texto, int maximo) {
         return texto.length() > maximo ? texto.substring(0, maximo - 1) + "…" : texto;
     }
 
-    // Getters para la vista.
+    // Getters para el binding de la vista.
     public List<Fila> getFilas() { return filas; }
     public ConversacionWhatsapp getAbierta() { return abierta; }
+    public Long getAbiertaId() { return abiertaId; }
     public List<MensajeWhatsapp> getMensajes() { return mensajes; }
+    public String getFiltro() { return filtro; }
+    public int getTotalPorAtender() {
+        int n = 0;
+        for (Fila f : filas) {
+            if (f.isPorAtender()) {
+                n++;
+            }
+        }
+        return n;
+    }
 }

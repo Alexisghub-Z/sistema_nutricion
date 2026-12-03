@@ -49,6 +49,14 @@ public class MensajeWhatsapp implements Serializable {
     @Column(nullable = false)
     private boolean automatico;
 
+    /**
+     * true cuando el asistente redactó la respuesta pero el proveedor (Meta o Twilio) no la entregó, por ejemplo
+     * porque se agotó el saldo de prueba. Solo ocurre en modo demostración; en los mensajes anteriores la columna
+     * queda en null o 0, que significa entregado.
+     */
+    @Column(name = "no_entregado")
+    private Boolean noEntregado;
+
     // Momento del mensaje; se asigna al guardar si no venía.
     @Temporal(TemporalType.TIMESTAMP)
     @Column(nullable = false)
@@ -74,6 +82,8 @@ public class MensajeWhatsapp implements Serializable {
     public void setWaMessageId(String waMessageId) { this.waMessageId = waMessageId; }
     public boolean isAutomatico() { return automatico; }
     public void setAutomatico(boolean automatico) { this.automatico = automatico; }
+    public boolean isNoEntregado() { return Boolean.TRUE.equals(noEntregado); }
+    public void setNoEntregado(Boolean noEntregado) { this.noEntregado = noEntregado; }
     public Date getFecha() { return fecha; }
     public void setFecha(Date fecha) { this.fecha = fecha; }
 

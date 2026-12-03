@@ -31,6 +31,10 @@ public final class WhatsappClient {
 
     /** Envía con la configuración del dominio. Devuelve el id del mensaje, o null si no se pudo enviar. */
     public static String enviarTexto(String numero, String texto) {
+        // Con nutricion.whatsapp.proveedor=twilio los mensajes salen por Twilio en lugar de la Cloud API de Meta.
+        if (ConfiguracionAsistente.usaTwilio()) {
+            return TwilioClient.enviarTexto(numero, texto);
+        }
         if (!ConfiguracionAsistente.whatsappListo()) {
             LOG.warning("WhatsApp no está configurado; no se envió la respuesta.");
             return null;

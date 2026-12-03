@@ -55,6 +55,32 @@ public final class ConfiguracionAsistente {
         return !whatsapp("verifyToken").isEmpty() && !whatsapp("appSecret").isEmpty();
     }
 
+    /**
+     * ¿Se usa Twilio en lugar de la Cloud API de Meta? Se elige con nutricion.whatsapp.proveedor=twilio.
+     * Sin la propiedad (o con otro valor) todo sigue funcionando con Meta, como antes.
+     */
+    public static boolean usaTwilio() {
+        return "twilio".equalsIgnoreCase(whatsapp("proveedor"));
+    }
+
+    /**
+     * El webhook de Twilio necesita el token de la cuenta (para validar la firma) y la URL pública exacta
+     * que se registró en Twilio (nutricion.whatsapp.webhookUrl), porque la firma se calcula sobre esa URL.
+     */
+    public static boolean webhookTwilioListo() {
+        return usaTwilio() && !whatsapp("twilioToken").isEmpty() && urlSegura(whatsapp("webhookUrl")) != null;
+    }
+
+    /**
+     * Modo demostración (nutricion.whatsapp.modoDemo=true): si el proveedor no entrega la respuesta (por ejemplo,
+     * se acabó el saldo de prueba de Twilio), la respuesta del asistente se guarda igual, marcada como no entregada,
+     * y la conversación NO se deriva por falla técnica. Así se puede ver en el panel cómo se comporta el asistente.
+     * Sin la propiedad, una falla de envío deriva la conversación a una persona, como siempre.
+     */
+    public static boolean modoDemo() {
+        return "true".equalsIgnoreCase(whatsapp("modoDemo"));
+    }
+
     /** ¿Hay lo necesario para ENVIAR mensajes (endpoint válido y token)? */
     public static boolean whatsappListo() {
         return endpointMensajes() != null && !whatsapp("token").isEmpty();

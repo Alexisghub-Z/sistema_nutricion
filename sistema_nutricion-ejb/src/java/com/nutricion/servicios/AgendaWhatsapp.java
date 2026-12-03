@@ -2,6 +2,7 @@ package com.nutricion.servicios;
 
 import com.nutricion.asistente.FlujoCitasWa;
 import com.nutricion.asistente.FlujoCitasWa.Intencion;
+import com.nutricion.asistente.ConfiguracionAsistente;
 import com.nutricion.asistente.WhatsappClient;
 import com.nutricion.entidades.Cita;
 import com.nutricion.entidades.Consultorio;
@@ -397,6 +398,11 @@ public class AgendaWhatsapp {
     /** Envía el texto y lo guarda en la conversación. Devuelve false si WhatsApp no lo aceptó. */
     private boolean enviar(ConversacionWhatsapp conv, String texto) {
         String waId = WhatsappClient.enviarTexto(conv.getTelefono(), texto);
+        if (waId == null && ConfiguracionAsistente.modoDemo()) {
+            // Modo demostración: se guarda como no entregado y el flujo de citas continúa.
+            conversaciones.registrarSaliente(conv.getId(), texto, null, true, false);
+            return true;
+        }
         if (waId == null) {
             LOG.warning("No se pudo enviar un mensaje del flujo de citas por WhatsApp.");
             return false;

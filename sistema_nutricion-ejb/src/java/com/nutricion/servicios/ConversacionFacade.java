@@ -143,6 +143,15 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
      * escribió una persona. El texto se recorta a 4096 caracteres, el máximo que admite WhatsApp por mensaje.
      */
     public void registrarSaliente(Long conversacionId, String texto, String waMessageId, boolean automatico) {
+        registrarSaliente(conversacionId, texto, waMessageId, automatico, true);
+    }
+
+    /**
+     * Igual que el anterior, pero indicando si el proveedor entregó el mensaje. En modo demostración se guarda la
+     * respuesta aunque no se haya entregado, para ver en el panel cómo contestó el asistente.
+     */
+    public void registrarSaliente(Long conversacionId, String texto, String waMessageId, boolean automatico,
+            boolean entregado) {
         ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);
         if (conv == null) {
             return;
@@ -154,6 +163,7 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
         mensaje.setTexto(texto.length() > 4096 ? texto.substring(0, 4096) : texto);
         mensaje.setWaMessageId(waMessageId);
         mensaje.setAutomatico(automatico);
+        mensaje.setNoEntregado(entregado ? null : Boolean.TRUE);
         mensaje.setFecha(ahora);
         em.persist(mensaje);
         conv.setFechaUltimoSaliente(ahora);
@@ -242,6 +252,26 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
     }
 
     /** Texto del último mensaje del paciente, para la vista previa de la bandeja. */
+    /**
+     * Todas las conversaciones del consultorio (las que contestó el asistente, las derivadas y las atendidas),
+     * con la de actividad más reciente primero. La usa la vista "Todas" de Mensajes.
+     */
+    public List<ConversacionWhatsapp> todas(Consultorio consultorio) {
+        if (consultorio == null) {
+            return new ArrayList<>();
+        }
+        return em.createQuery("SELECT c FROM ConversacionWhatsapp c WHERE c.consultorio = :consultorio "
+                + "ORDER BY c.fechaUltimoEntrante DESC, c.id DESC", ConversacionWhatsapp.class)
+                .setParameter("consultorio", consultorio).setMaxResults(200).getResultList();
+    }
+
+    /** Último mensaje de la conversación en cualquier dirección (para la vista previa de la lista). */
+    public MensajeWhatsapp ultimoMensaje(ConversacionWhatsapp conv) {
+        List<MensajeWhatsapp> r = em.createQuery("SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :c "
+                + "ORDER BY m.fecha DESC, m.id DESC", MensajeWhatsapp.class).setParameter("c", conv).setMaxResults(1).getResultList();
+        return r.isEmpty() ? null : r.get(0);
+    }
+
     public String ultimoMensajeDelPaciente(ConversacionWhatsapp conv) {
         List<MensajeWhatsapp> r = em.createQuery("SELECT m FROM MensajeWhatsapp m WHERE m.conversacion = :c "
                 + "AND m.direccion = com.nutricion.entidades.DireccionMensaje.ENTRANTE ORDER BY m.fecha DESC, m.id DESC",

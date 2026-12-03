@@ -8,87 +8,118 @@
                 template="/plantillas/plantillamenu.xhtml">
 
     <ui:remove>
-        Bandeja de conversaciones de WhatsApp que el asistente derivó a una persona (conversacionesBean).
+        Mensajes de WhatsApp (conversacionesBean), con el diseño de paulnutriologo: a la izquierda todas las
+        conversaciones (o solo las que esperan a una persona) y a la derecha el chat elegido. Un p:poll recarga
+        ambas partes cada 4 segundos, así los mensajes llegan en tiempo real y se van acumulando.
     </ui:remove>
-    <ui:define name="titulo">Conversaciones de WhatsApp</ui:define>
+    <ui:define name="titulo">Mensajes</ui:define>
     <ui:define name="content">
         <div class="encabezado-pagina">
             <div>
-                <h1>Conversaciones de WhatsApp</h1>
-                <p class="texto-ayuda">Pacientes que escribieron algo que el asistente no debe responder. La que lleva más tiempo esperando aparece primero.
-                    Contesta desde tu WhatsApp Business y, al terminar, márcala como atendida.</p>
+                <h1>Mensajes de WhatsApp</h1>
+                <p class="texto-ayuda">Todas las conversaciones del asistente en tiempo real. Las que necesitan a una persona
+                    se marcan como <strong>Requiere atención</strong>; contéstalas desde tu WhatsApp y márcalas como atendidas.</p>
             </div>
+            <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
+                      styleClass="btn-secundario" />
         </div>
 
-        <ui:remove>
-            Tabla de conversaciones pendientes, ordenadas por tiempo de espera. Ver abre el historial en un diálogo; Atendida la quita de la lista tras confirmar.
-        </ui:remove>
-        <h:form id="frmConversaciones">
-            <div class="tarjeta">
-                <div class="acciones-form acciones-superior">
-                    <p:button value="Probar el asistente" outcome="/vistas/conversaciones/simulador" icon="ui-icon-comment"
-                              styleClass="btn-secundario" />
-                    <p:commandButton value="Actualizar" icon="ui-icon-refresh" action="#{conversacionesBean.cargar}"
-                                     process="@this" update="tabla" styleClass="btn-secundario" />
-                </div>
-                <p:dataTable id="tabla" value="#{conversacionesBean.filas}" var="fila"
-                             emptyMessage="No hay conversaciones esperando atención.">
-                    <p:column headerText="Paciente">
-                        <strong><h:outputText value="#{fila.conversacion.nombreMostrado}" /></strong>
-                        <div class="texto-ayuda">+<h:outputText value="#{fila.conversacion.telefono}" /></div>
-                        <h:link outcome="/vistas/pacientes/expediente" value="Ver expediente"
-                                rendered="#{fila.conversacion.paciente ne null}">
-                            <f:param name="id" value="#{fila.conversacion.paciente.id}" />
-                        </h:link>
-                    </p:column>
-                    <p:column headerText="Motivo">
-                        <span class="badge badge-alerta"><h:outputText value="#{fila.conversacion.motivoDerivacion.etiqueta}" /></span>
-                    </p:column>
-                    <p:column headerText="Último mensaje">
-                        <h:outputText value="#{fila.ultimoMensaje}" />
-                    </p:column>
-                    <p:column headerText="Esperando" style="white-space: nowrap">
-                        <h:outputText value="#{fila.espera}" />
-                    </p:column>
-                    <p:column headerText="" style="white-space: nowrap">
-                        <p:commandButton value="Ver" icon="ui-icon-comment" action="#{conversacionesBean.ver(fila)}"
-                                         process="@this" update=":frmDialogoConversacion :growl"
-                                         oncomplete="PF('dlgConversacion').show()" styleClass="btn-secundario" />
-                        <p:commandButton value="Atendida" icon="ui-icon-check" action="#{conversacionesBean.atender(fila)}"
-                                         process="@this" update="tabla :growl" styleClass="btn-primario">
-                            <p:confirm header="Marcar como atendida"
-                                       message="¿Ya atendiste a #{fila.conversacion.nombreMostrado}? Saldrá de esta lista."
-                                       icon="ui-icon-help" />
-                        </p:commandButton>
-                    </p:column>
-                </p:dataTable>
+        <h:form id="frmChat">
+            <ui:remove>Sondeo: recarga la lista y el chat sin recargar la página ni mostrar el indicador de carga.</ui:remove>
+            <p:poll interval="4" listener="#{conversacionesBean.refrescar}" process="@this"
+                    update="lista chat" global="false" oncomplete="nvChatAlFinal()" />
+
+            <div class="chat-wa">
+                <ui:remove>Columna izquierda: filtro y lista de conversaciones.</ui:remove>
+                <h:panelGroup id="lista" layout="block" styleClass="chat-wa-lista">
+                    <div class="chat-wa-filtros">
+                        <p:commandLink action="#{conversacionesBean.cambiarFiltro('todas')}" process="@this" update="lista chat"
+                                       styleClass="chat-wa-filtro #{conversacionesBean.filtro eq 'todas' ? 'activo' : ''}">Todas</p:commandLink>
+                        <p:commandLink action="#{conversacionesBean.cambiarFiltro('pendientes')}" process="@this" update="lista chat"
+                                       styleClass="chat-wa-filtro #{conversacionesBean.filtro eq 'pendientes' ? 'activo' : ''}">
+                            Por atender
+                            <h:outputText value=" (#{conversacionesBean.totalPorAtender})"
+                                          rendered="#{conversacionesBean.filtro eq 'todas' and conversacionesBean.totalPorAtender gt 0}" />
+                        </p:commandLink>
+                    </div>
+                    <h:panelGroup layout="block" styleClass="chat-wa-vacio" rendered="#{empty conversacionesBean.filas}">
+                        #{conversacionesBean.filtro eq 'pendientes' ? 'No hay conversaciones esperando atención.' : 'Aún no hay conversaciones. Escribe al número de WhatsApp para empezar.'}
+                    </h:panelGroup>
+                    <ui:repeat value="#{conversacionesBean.filas}" var="fila">
+                        <p:commandLink action="#{conversacionesBean.ver(fila)}" process="@this" update=":frmChat:lista :frmChat:chat"
+                                       oncomplete="nvChatAlFinal(true)"
+                                       styleClass="chat-wa-item #{fila.conversacion.id eq conversacionesBean.abiertaId ? 'activo' : ''}">
+                            <span class="chat-wa-avatar">#{fila.conversacion.nombreMostrado.substring(0, 1)}</span>
+                            <span class="chat-wa-resumen">
+                                <span class="chat-wa-fila1">
+                                    <strong>#{fila.conversacion.nombreMostrado}</strong>
+                                    <small>#{fila.hora}</small>
+                                </span>
+                                <span class="chat-wa-previo">#{fila.ultimoMensaje}</span>
+                                <h:outputText rendered="#{fila.porAtender}" styleClass="badge badge-alerta"
+                                              value="Requiere atención · #{fila.espera}" />
+                            </span>
+                        </p:commandLink>
+                    </ui:repeat>
+                </h:panelGroup>
+
+                <ui:remove>Columna derecha: cabecera del contacto, burbujas y acción de marcar como atendida.</ui:remove>
+                <h:panelGroup id="chat" layout="block" styleClass="chat-wa-panel">
+                    <h:panelGroup layout="block" styleClass="chat-wa-vacio" rendered="#{conversacionesBean.abierta eq null}">
+                        Elige una conversación para ver los mensajes.
+                    </h:panelGroup>
+                    <h:panelGroup layout="block" rendered="#{conversacionesBean.abierta ne null}" styleClass="chat-wa-contenido">
+                        <div class="chat-wa-cabecera">
+                            <div>
+                                <strong>#{conversacionesBean.abierta.nombreMostrado}</strong>
+                                <small>+#{conversacionesBean.abierta.telefono} · #{conversacionesBean.abierta.estado.etiqueta}
+                                    <h:outputText rendered="#{conversacionesBean.abierta.motivoDerivacion ne null and conversacionesBean.abierta.estado eq 'REQUIERE_HUMANO'}"
+                                                  value=" (#{conversacionesBean.abierta.motivoDerivacion.etiqueta})" /></small>
+                            </div>
+                            <div class="chat-wa-acciones">
+                                <h:link outcome="/vistas/pacientes/expediente" value="Ver expediente" styleClass="boton boton-secundario"
+                                        rendered="#{conversacionesBean.abierta.paciente ne null}">
+                                    <f:param name="id" value="#{conversacionesBean.abierta.paciente.id}" />
+                                </h:link>
+                                <p:commandButton value="Marcar atendida" icon="ui-icon-check" action="#{conversacionesBean.atender}"
+                                                 process="@this" update=":frmChat:lista :frmChat:chat :growl" styleClass="btn-primario"
+                                                 rendered="#{conversacionesBean.abierta.estado eq 'REQUIERE_HUMANO'}" />
+                            </div>
+                        </div>
+                        <div id="nvMensajes" class="chat-wa-mensajes" role="log" data-n="#{conversacionesBean.mensajes.size()}">
+                            <ui:repeat value="#{conversacionesBean.mensajes}" var="m">
+                                <div class="burbuja #{m.direccion eq 'ENTRANTE' ? 'burbuja-entrante' : 'burbuja-saliente'} #{m.noEntregado ? 'burbuja-no-entregada' : ''}">
+                                    <div class="burbuja-texto"><h:outputText value="#{m.texto}" /></div>
+                                    <small>
+                                        <h:outputText value="#{m.direccion eq 'ENTRANTE' ? 'Paciente' : (m.automatico ? 'Asistente' : 'Consultorio')} · " />
+                                        <h:outputText value="#{m.fecha}">
+                                            <f:convertDateTime pattern="dd/MM HH:mm" locale="es_MX" />
+                                        </h:outputText>
+                                        <h:outputText rendered="#{m.noEntregado}" value=" · no entregado por WhatsApp" />
+                                    </small>
+                                </div>
+                            </ui:repeat>
+                        </div>
+                    </h:panelGroup>
+                </h:panelGroup>
             </div>
         </h:form>
 
         <ui:remove>
-            Diálogo con el historial de mensajes en burbujas: entrantes del paciente y salientes del asistente o del consultorio. dynamic carga el contenido al abrirlo.
+            Baja el chat al último mensaje cuando llega uno nuevo o se abre otra conversación; si el usuario subió para
+            leer mensajes anteriores, no lo mueve.
         </ui:remove>
-        <p:dialog header="Conversación" widgetVar="dlgConversacion" modal="true" resizable="false" width="520" height="460" dynamic="true">
-            <h:form id="frmDialogoConversacion">
-                <h:panelGroup rendered="#{conversacionesBean.abierta ne null}" layout="block">
-                    <p><strong><h:outputText value="#{conversacionesBean.abierta.nombreMostrado}" /></strong>
-                        · +<h:outputText value="#{conversacionesBean.abierta.telefono}" /></p>
-                    <div class="conversacion" role="log">
-                        <ui:repeat value="#{conversacionesBean.mensajes}" var="m">
-                            <div class="burbuja #{m.direccion eq 'ENTRANTE' ? 'burbuja-entrante' : 'burbuja-saliente'}">
-                                <div><h:outputText value="#{m.texto}" /></div>
-                                <small>
-                                    <h:outputText value="#{m.direccion eq 'ENTRANTE' ? 'Paciente' : (m.automatico ? 'Asistente' : 'Consultorio')} · " />
-                                    <h:outputText value="#{m.fecha}">
-                                        <f:convertDateTime pattern="dd/MM/yyyy HH:mm" locale="es_MX" />
-                                    </h:outputText>
-                                </small>
-                            </div>
-                        </ui:repeat>
-                    </div>
-                </h:panelGroup>
-            </h:form>
-        </p:dialog>
+        <script>
+            var nvUltimoN = -1;
+            function nvChatAlFinal(forzar) {
+                var c = document.getElementById('nvMensajes');
+                if (!c) { return; }
+                var n = parseInt(c.getAttribute('data-n'), 10);
+                if (forzar || n !== nvUltimoN) { c.scrollTop = c.scrollHeight; }
+                nvUltimoN = n;
+            }
+            (function () { if (window.jQuery) { jQuery(function () { nvChatAlFinal(true); }); } })();
+        </script>
     </ui:define>
 
 </ui:composition>

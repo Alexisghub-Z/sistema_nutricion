@@ -39,6 +39,7 @@ public class AsistenteWhatsappTest {
         interpretacionDeLaIa();
         decisiones();
         clienteDeWhatsapp();
+        twilio();
         clienteDeIa();
         clienteDeIaJson();
         System.out.println("Pruebas del asistente de WhatsApp: " + total + " comprobaciones correctas.");
@@ -249,6 +250,52 @@ public class AsistenteWhatsappTest {
         }
         comprobar(WhatsappClient.enviarTexto(URI.create("http://127.0.0.1:1/v21.0/1/messages"), "t", "5210000000001", "x") == null,
                 "Servidor inalcanzable devuelve null");
+    }
+
+    /** Proveedor Twilio: firma X-Twilio-Signature (valor calculado aparte con Python) y envío por formulario. */
+    private static void twilio() throws Exception {
+        String url = "https://ejemplo.test/sistema_nutricion-war/api/whatsapp/twilio";
+        java.util.Map<String, java.util.List<String>> p = new java.util.HashMap<>();
+        p.put("From", java.util.Collections.singletonList("whatsapp:+5219510000001"));
+        p.put("To", java.util.Collections.singletonList("whatsapp:+14155238886"));
+        p.put("Body", java.util.Collections.singletonList("Hola"));
+        p.put("MessageSid", java.util.Collections.singletonList("SMqa"));
+        String firma = "ZdysIJ6Y3Jr5EdSa/CTPsxi0njE=";
+        comprobar(TwilioClient.firmaValida(url, p, firma, "token-qa"), "Firma de Twilio válida");
+        comprobar(!TwilioClient.firmaValida(url, p, firma, "otro-token"), "Firma de Twilio con otro token se rechaza");
+        comprobar(!TwilioClient.firmaValida(url + "x", p, firma, "token-qa"), "Firma de Twilio con otra URL se rechaza");
+        p.put("Body", java.util.Collections.singletonList("Hola alterado"));
+        comprobar(!TwilioClient.firmaValida(url, p, firma, "token-qa"), "Mensaje de Twilio alterado se rechaza");
+        comprobar(!TwilioClient.firmaValida(url, p, null, "token-qa"), "Sin firma de Twilio se rechaza");
+        comprobar("5219510000001".equals(TwilioClient.digitos("whatsapp:+52 1 951 000 0001")), "Número de Twilio a dígitos");
+
+        final AtomicReference<String> autorizacion = new AtomicReference<>();
+        final AtomicReference<String> cuerpo = new AtomicReference<>();
+        final AtomicInteger estado = new AtomicInteger(201);
+        HttpServer servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/2010-04-01/Accounts/ACqa/Messages.json", solicitud -> {
+            autorizacion.set(solicitud.getRequestHeaders().getFirst("Authorization"));
+            cuerpo.set(java.net.URLDecoder.decode(leer(solicitud.getRequestBody()), "UTF-8"));
+            byte[] r = "{\"sid\":\"SMout\"}".getBytes(StandardCharsets.UTF_8);
+            solicitud.getResponseHeaders().add("Content-Type", "application/json");
+            solicitud.sendResponseHeaders(estado.get(), r.length);
+            solicitud.getResponseBody().write(r);
+            solicitud.close();
+        });
+        servidor.start();
+        try {
+            URI destino = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/2010-04-01/Accounts/ACqa/Messages.json");
+            String id = TwilioClient.enviarTexto(destino, "ACqa", "tok", "whatsapp:+14155238886", "5219510000001", "Hola desde QA");
+            String esperada = "Basic " + java.util.Base64.getEncoder().encodeToString("ACqa:tok".getBytes(StandardCharsets.UTF_8));
+            comprobar("SMout".equals(id) && esperada.equals(autorizacion.get()), "Envío por Twilio con autenticación básica");
+            comprobar(cuerpo.get().contains("From=whatsapp:+14155238886") && cuerpo.get().contains("To=whatsapp:+5219510000001")
+                    && cuerpo.get().contains("Body=Hola desde QA"), "Formulario de Twilio con From, To y Body");
+            estado.set(401);
+            comprobar(TwilioClient.enviarTexto(destino, "ACqa", "tok", "+14155238886", "5219510000001", "x") == null,
+                    "Rechazo de Twilio devuelve null");
+        } finally {
+            servidor.stop(0);
+        }
     }
 
     private static void clienteDeIa() throws Exception {

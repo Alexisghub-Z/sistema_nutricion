@@ -59,10 +59,7 @@ public class DietaIaService {
         String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
         Ajuste ajuste = PlatillosIa.interpretarAjuste(ia, texto);
         // Si el ajuste intenta tocar la meta calórica o los macros, Java lo rechaza: eso solo se cambia en Cálculo dietético.
-        if (ajuste.rechazo != null) {
-            throw new com.nutricion.util.ReglaNegocioException("No se aplicó el ajuste: " + ajuste.rechazo
-                    + " Para cambiar la meta o los macros usa Cálculo dietético.");
-        }
+        PlatillosIa.exigirAplicable(ajuste);
         AjustesPlan nuevos = ajustes.copia();
         nuevos.agregar(texto, ajuste.excluir, ajuste.estilo);
         PlanAlimenticio plan = construir(pacienteId, usuarioId, nuevos, ia);

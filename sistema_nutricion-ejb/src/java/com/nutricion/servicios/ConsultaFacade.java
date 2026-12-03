@@ -196,14 +196,6 @@ public class ConsultaFacade extends AbstractFacade<Consulta> {
                 .getSingleResult();
     }
 
-    /**
-     * Ingresos del mes en curso, calculados desde los pagos registrados.
-     */
-    public BigDecimal ingresosDelMes(Consultorio c) {
-        Date hoy = new Date();
-        return ingresosEntre(c, Fechas.inicioDelMes(hoy), Fechas.inicioMesSiguiente(hoy));
-    }
-
     /** Ingresos calculados a partir de los pagos registrados (HU-38). */
     public BigDecimal ingresosEntre(Consultorio c, Date desde, Date hasta) {
         return pagoFacade.ingresosEntre(c, desde, hasta);

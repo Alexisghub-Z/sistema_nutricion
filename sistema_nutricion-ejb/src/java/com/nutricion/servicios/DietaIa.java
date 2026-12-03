@@ -318,7 +318,7 @@ final class DietaIa {
                 throw new ReglaNegocioException("Un tiempo de comida no tiene el formato esperado.");
             }
             JsonObject o = v.asJsonObject();
-            TiempoComida tiempo = tiempoDe(texto(o, "tiempo", "un tiempo de comida"));
+            TiempoComida tiempo = PlatillosIa.tiempoDe(texto(o, "tiempo", "un tiempo de comida"));
             JsonValue alimentos = o.get("alimentos");
             if (alimentos == null || alimentos.getValueType() != JsonValue.ValueType.ARRAY) {
                 throw new ReglaNegocioException("El tiempo " + tiempo.getEtiqueta() + " no trae la lista de alimentos.");
@@ -497,15 +497,6 @@ final class DietaIa {
     }
 
     // ------------------------------------------------------------------ utilidades
-
-    /** Convierte el texto de la IA a TiempoComida; uno desconocido invalida la respuesta. */
-    private static TiempoComida tiempoDe(String texto) {
-        try {
-            return TiempoComida.valueOf(texto.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new ReglaNegocioException("La IA usó un tiempo de comida desconocido: «" + texto + "».");
-        }
-    }
 
     /** Lee un campo de texto obligatorio del JSON. */
     private static String texto(JsonObject o, String clave, String donde) {

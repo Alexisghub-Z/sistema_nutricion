@@ -20,7 +20,6 @@ public class CatalogosBean {
     public FormulaEnergetica[] getFormulas() { return FormulaEnergetica.values(); }
     public FactorActividad[] getFactoresActividad() { return FactorActividad.values(); }
     public ObjetivoTratamiento[] getObjetivosTratamiento() { return ObjetivoTratamiento.values(); }
-    public TipoAlergia[] getTiposAlergia() { return TipoAlergia.values(); }
     public Rol[] getRoles() { return Rol.values(); }
     // Duraciones de cita permitidas, en minutos.
     public int[] getDuraciones() { return new int[]{30, 45, 60, 90}; }

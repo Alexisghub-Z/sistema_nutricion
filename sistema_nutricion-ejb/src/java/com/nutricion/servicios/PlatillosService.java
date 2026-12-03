@@ -31,7 +31,7 @@ public class PlatillosService {
 
     /** Propone un platillo por tiempo de comida para el borrador y los deja en él. */
     public PlanAlimenticio proponer(Long pacienteId, Long usuarioId, PlanAlimenticio borrador, AjustesPlan ajustes) {
-        return proponer(pacienteId, usuarioId, borrador, ajustes, proveedor());
+        return proponer(pacienteId, usuarioId, borrador, ajustes, PlatillosIa.proveedorConfigurado());
     }
 
     /**
@@ -55,7 +55,7 @@ public class PlatillosService {
      */
     public PlanAlimenticio ajustar(Long pacienteId, Long usuarioId, String instruccion,
             PlanAlimenticio actual, AjustesPlan ajustes) {
-        return ajustar(pacienteId, usuarioId, instruccion, actual, ajustes, proveedor());
+        return ajustar(pacienteId, usuarioId, instruccion, actual, ajustes, PlatillosIa.proveedorConfigurado());
     }
 
     /**
@@ -65,10 +65,7 @@ public class PlatillosService {
             PlanAlimenticio actual, AjustesPlan ajustes, ProveedorJson ia) {
         String texto = PlatillosIa.prepararAjuste(instruccion, ajustes, actual);
         Ajuste ajuste = PlatillosIa.interpretarAjuste(ia, texto);
-        if (ajuste.rechazo != null) {
-            throw new ReglaNegocioException("No se aplicó el ajuste: " + ajuste.rechazo
-                    + " Para cambiar la meta o los macros usa Cálculo dietético.");
-        }
+        PlatillosIa.exigirAplicable(ajuste);
         AjustesPlan nuevos = ajustes.copia();
         Set<String> antes = new LinkedHashSet<>(nuevos.getExcluidos());
         nuevos.agregar(texto, ajuste.excluir, ajuste.estilo);
@@ -81,9 +78,5 @@ public class PlatillosService {
         // Hasta aquí todo salió bien: recién ahora se confirman los ajustes (si algo fallara antes, no se tocó nada).
         ajustes.reemplazarCon(nuevos);
         return borrador;
-    }
-
-    private static ProveedorJson proveedor() {
-        return PlatillosIa.proveedorConfigurado();
     }
 }

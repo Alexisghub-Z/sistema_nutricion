@@ -108,7 +108,7 @@ final class PlatillosIa {
             String usuario = ultimo == null ? peticion
                     : peticion + "\nTu respuesta anterior fue rechazada: " + ultimo.getMessage()
                     + "\nCorrígela y responde de nuevo solo con el JSON.";
-            String contenido = llamar(ia, sistemaPlatillos(), usuario, MAX_TOKENS_PLATILLOS);
+            String contenido = llamar(ia, sistemaPlatillos(), usuario, MAX_TOKENS_PLATILLOS, SEGUNDOS);
             try {
                 return interpretarPlatillos(contenido, plan, bloqueados);
             } catch (ReglaNegocioException e) {
@@ -208,7 +208,7 @@ final class PlatillosIa {
 
     /** La IA convierte la frase en datos; esta clase solo acepta códigos que existan en el catálogo SMAE. */
     static Ajuste interpretarAjuste(ProveedorJson ia, String instruccion) {
-        return leerAjuste(llamar(ia, sistemaAjuste(), "Indicación del nutriólogo: " + instruccion, MAX_TOKENS_AJUSTE));
+        return leerAjuste(llamar(ia, sistemaAjuste(), "Indicación del nutriólogo: " + instruccion, MAX_TOKENS_AJUSTE, SEGUNDOS));
     }
 
     /**
@@ -252,6 +252,14 @@ final class PlatillosIa {
 
     // ------------------------------------------------------------------ comunes
 
+    /** Un ajuste que la IA rechazó (por ejemplo, pidió cambiar calorías) no se aplica: se avisa con el motivo. */
+    static void exigirAplicable(Ajuste ajuste) {
+        if (ajuste.rechazo != null) {
+            throw new ReglaNegocioException("No se aplicó el ajuste: " + ajuste.rechazo
+                    + " Para cambiar la meta o los macros usa Cálculo dietético.");
+        }
+    }
+
     /** Valida la indicación del nutriólogo antes de gastar una llamada a la IA y la devuelve limpia. */
     static String prepararAjuste(String instruccion, AjustesPlan ajustes, PlanAlimenticio actual) {
         String texto = limpiar(instruccion);
@@ -293,14 +301,6 @@ final class PlatillosIa {
         }
     }
 
-    private static String llamar(ProveedorJson ia, String sistema, String usuario, int maxTokens) {
-        try {
-            return ia.completar(sistema, usuario, maxTokens, SEGUNDOS);
-        } catch (IaNoDisponibleException e) {
-            throw new ReglaNegocioException("La IA no respondió. Inténtalo de nuevo en un momento.");
-        }
-    }
-
     /** Extrae el objeto JSON entre la primera '{' y la última '}' (el modelo a veces añade texto alrededor). */
     static JsonObject objeto(String contenido) {
         if (contenido == null) {
@@ -326,8 +326,8 @@ final class PlatillosIa {
         return ((javax.json.JsonString) v).getString();
     }
 
-    // Un tiempo de comida que no existe en el enum invalida la respuesta completa.
-    private static TiempoComida tiempoDe(String texto) {
+    // Un tiempo de comida que no existe en el enum invalida la respuesta completa. Lo usan platillos y dieta.
+    static TiempoComida tiempoDe(String texto) {
         try {
             return TiempoComida.valueOf(texto.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {

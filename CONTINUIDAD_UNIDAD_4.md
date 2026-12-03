@@ -4,6 +4,19 @@
 
 El informe detallado y su resumen de exposición están en `C:\Users\yaxti_cm5rg3t\Downloads\NutriVida - Avance y resumen.docx`. Después de cada avance, actualizar ese mismo archivo con la fecha, el cambio y sus pruebas antes de «Resumen para exponer». Mantener el resumen al final con el estado vigente.
 
+## Simplificación del código, primera fase (limpieza segura) del 2 de diciembre de 2026
+
+Pedido del usuario: simplificar el código sin perder funciones y que sea fácil de entender y explicar. Se eligió **limpieza segura**: no se cambian clases, nombres usados por las vistas EL, base de datos ni comportamiento.
+
+- **Retirado (sin llamadas en código ni vistas):** `ConsultaFacade.ingresosDelMes`, `CatalogosBean.getTiposAlergia`, y `AbstractFacade.edit` y `findAll`.
+- **Unificado en `PlatillosIa`:** la llamada a la IA con reintento (una sola sobrecarga), `tiempoDe` (antes duplicada en `DietaIa`) y `exigirAplicable` (el rechazo de ajustes repetido en `DietaIaService` y `PlatillosService`).
+- **Se conserva:** el filtro de alérgenos (`Platillos`), la validación de la IA, los callbacks obligatorios (`ArchivoFacade`, `VersionEstilos`) y los nombres de las pruebas.
+- **Pendiente:** `ExpedienteBean` (1 120 líneas), `DietaIa`, `AgendaWhatsapp`, `CitaFacade` y `ConsultaFacade`. La siguiente fase reorganiza esos archivos.
+
+Verificación: compilación de los 125 archivos Java del EJB y el WAR con JDK 17, sin errores. Pasaron las siete suites: validaciones 93, dieta IA 66, platillos IA 60, Calendar 20, confirmaciones 9, asistente WhatsApp 83 y agenda WhatsApp 26 nuevas. No se desplegó ni se probó en navegador porque no cambian vistas ni base de datos. El informe de Word quedó actualizado en `C:\Users\Cristian Hernández\Downloads\NutriVida - Avance y resumen.docx`.
+
+Línea base de pruebas (scripts con `-Jdk "C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot"`, `-Payara C:\Tools\sistema_nutricion-entorno\payara5` y `-ServletApi` con el JAR de Payara): `scripts/probar-validaciones.ps1`, `probar-dieta-ia.ps1`, `probar-platillos-ia.ps1`, `probar-calendario-google.ps1`, `probar-confirmaciones.ps1`, `probar-asistente-whatsapp.ps1` y `probar-agenda-whatsapp.ps1`.
+
 ## Evolución y gráficas completas del expediente del 2 de diciembre de 2026 (HU-09)
 
 - **Cambios locales en el expediente.** `ExpedienteBean.java` y `vistas/pacientes/expediente.xhtml` agregan **Talla (m)**, **Grasa visceral** y **Agua corporal (%)** a las cuatro gráficas existentes (**Evolución de Peso (kg)**, **Evolución de IMC**, **% Grasa Corporal** y **Masa Muscular (kg)**). Las siete usan el mismo filtro por fechas, numeran dos consultas del mismo día (`dd/MM/yy (2)`), omiten mediciones vacías sin introducir ceros y muestran el aviso «Sin datos de … en este rango.» cuando faltan mediciones en el intervalo.

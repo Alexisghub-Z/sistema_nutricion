@@ -25,11 +25,6 @@ public abstract class AbstractFacade<T> {
         getEntityManager().persist(entity);
     }
 
-    /** Actualiza una entidad: merge copia el objeto desconectado sobre el gestionado y devuelve este último. */
-    public T edit(T entity) {
-        return getEntityManager().merge(entity);
-    }
-
     /** Elimina una entidad; primero se hace merge porque remove solo acepta entidades gestionadas. */
     public void remove(T entity) {
         getEntityManager().remove(getEntityManager().merge(entity));
@@ -38,13 +33,6 @@ public abstract class AbstractFacade<T> {
     /** Busca por llave primaria; devuelve null si el id es null o no existe. */
     public T find(Object id) {
         return id == null ? null : getEntityManager().find(entityClass, id);
-    }
-
-    /** Todas las filas de la entidad, usando la API Criteria (equivale a SELECT e FROM Entidad e). */
-    public List<T> findAll() {
-        CriteriaQuery<T> cq = getEntityManager().getCriteriaBuilder().createQuery(entityClass);
-        cq.select(cq.from(entityClass));
-        return getEntityManager().createQuery(cq).getResultList();
     }
 
     /** Cuántas filas tiene la entidad (SELECT COUNT). */

@@ -5,6 +5,7 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantilla.xhtml">
 
     <ui:remove>
@@ -13,19 +14,11 @@
     <ui:define name="titulo">Agendar cita · NutriVida</ui:define>
 
     <ui:define name="content">
-        <ui:remove>
-            Encabezado con enlaces a Mi cita y al portal del paciente.
-        </ui:remove>
-        <div class="encabezado-reserva">
-            <div>
-                <h1>Agenda tu consulta nutricional</h1>
-                <p>Elige el día y la hora, deja tus datos y listo. No necesitas crear una cuenta.</p>
-            </div>
-            <div class="enlaces-secundarios">
-                <h:link outcome="/mi-cita" value="Ya tengo una cita" styleClass="boton boton-secundario" />
-                <h:link outcome="/portal" value="Portal del paciente" styleClass="boton boton-secundario" />
-            </div>
-        </div>
+        <main id="contenido-publico" tabindex="-1">
+        <header class="flujo-cabecera-reserva">
+            <h1 class="flujo-titulo">Agenda tu consulta nutricional</h1>
+            <p class="flujo-bajada">Elige un horario disponible y completa tus datos. Puedes reservar sin crear una cuenta.</p>
+        </header>
 
         <ui:remove>
             Formulario único. Muestra la confirmación si ya hay una cita agendada, o el formulario de dos pasos: 1) fecha y hora, 2) datos del paciente.
@@ -37,17 +30,17 @@
                 Estado confirmado: código de la cita, resumen y botones (Google Calendar, ver mi cita, agendar otra).
             </ui:remove>
             <!-- Confirmación de cita agendada -->
-            <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada != null}" layout="block" styleClass="tarjeta confirmacion-cita">
+            <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada != null}" layout="block" styleClass="tarjeta flujo-tarjeta flujo-confirmacion confirmacion-cita">
                 <span class="badge badge-alerta">Pendiente de confirmar</span>
-                <h2 style="margin-top:10px;">Tu horario quedó reservado</h2>
-                <p>Guarda este código: con él puedes consultar o cancelar tu cita en <strong>Mi cita</strong>, en el menú superior. Tu nutriólogo te dará el acceso al portal.</p>
+                <h2>Tu horario quedó reservado</h2>
+                <p>Guarda tu código para consultar o cancelar la reserva en <strong>Mi cita</strong>.</p>
                 <h:outputText id="estadoEnvioConfirmacion" value="#{reservaPublicaBean.mensajeConfirmacion}"
                               styleClass="texto-ayuda" />
                 <div class="comparativo-grid cita-resumen">
                     <div class="comparativo-card">
                         <span class="comparativo-etiqueta">Código de cita</span>
                         <div class="comparativo-valores">
-                            <strong><code>#{reservaPublicaBean.citaConfirmada.codigo}</code></strong>
+                            <strong><code class="flujo-codigo-visible">#{reservaPublicaBean.citaConfirmada.codigo}</code></strong>
                         </div>
                     </div>
                     <div class="comparativo-card">
@@ -68,11 +61,11 @@
                         <span>#{reservaPublicaBean.citaConfirmada.paciente.consultorio.direccion}</span>
                     </div>
                 </div>
-                <div class="acciones">
-                    <a href="#{reservaPublicaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-primario boton-google">📅 Agregar a mi Google Calendar</a>
-                    <h:link outcome="/mi-cita" value="Ver mi cita" styleClass="boton boton-primario">
+                <div class="acciones-form">
+                    <h:link outcome="/mi-cita" value="Ver mi cita" styleClass="boton portada-principal">
                         <f:param name="codigo" value="#{reservaPublicaBean.citaConfirmada.codigo}" />
                     </h:link>
+                    <a href="#{reservaPublicaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-secundario boton-google">Agregar a mi Google Calendar</a>
                     <p:commandButton value="Agendar otra cita" action="#{reservaPublicaBean.nuevaReserva}"
                                      process="@this" update="@form" styleClass="btn-secundario" />
                 </div>
@@ -82,9 +75,9 @@
                 Estado de captura. Rejilla de dos tarjetas: Paso 1 (consultorio, calendario y horarios) y Paso 2 (datos del paciente).
             </ui:remove>
             <!-- Formulario de disponibilidad y reserva -->
-            <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada == null}" layout="block" styleClass="rejilla">
-                <div class="tarjeta">
-                    <h2>#{reservaPublicaBean.consultorios.size() gt 1 ? '1. Elige consultorio, fecha y hora' : '1. Elige fecha y hora'}</h2>
+            <h:panelGroup rendered="#{reservaPublicaBean.citaConfirmada == null}" layout="block" styleClass="rejilla flujo-reserva-rejilla">
+                <section class="tarjeta flujo-tarjeta" aria-labelledby="titulo-horario">
+                    <h2 id="titulo-horario">#{reservaPublicaBean.consultorios.size() gt 1 ? '1. Elige consultorio, fecha y hora' : '1. Elige fecha y hora'}</h2>
                     <h:panelGroup rendered="#{reservaPublicaBean.consultorios.size() le 1 and not empty reservaPublicaBean.nombreConsultorio}"
                                   styleClass="texto-ayuda" layout="block">#{reservaPublicaBean.nombreConsultorio}</h:panelGroup>
                     <h:panelGroup rendered="#{reservaPublicaBean.consultorios.size() gt 1 or reservaPublicaBean.consultorioId == null}" layout="block" styleClass="campo">
@@ -130,30 +123,30 @@
                             </ui:repeat>
                         </div>
                     </h:panelGroup>
-                </div>
+                </section>
 
-                <div class="tarjeta">
+                <section class="tarjeta flujo-tarjeta" aria-labelledby="titulo-datos-reserva">
                     <ui:remove>
                         Paso 2: datos del paciente que se guardan junto con la cita (nombre, correo, teléfono, nacimiento, modalidad y motivo), todos con validación.
                     </ui:remove>
-                    <h2>2. Tus datos</h2>
+                    <h2 id="titulo-datos-reserva">2. Tus datos</h2>
                     <div class="campo">
                         <p:outputLabel for="pNombre" value="Nombre completo" />
                         <p:inputText id="pNombre" value="#{reservaPublicaBean.paciente.nombre}" required="true"
-                                     requiredMessage="Escribe tu nombre completo." maxlength="120" />
+                                     requiredMessage="Escribe tu nombre completo." maxlength="120" pt:autocomplete="name" />
                     </div>
                     <div class="rejilla">
                         <div class="campo">
                             <p:outputLabel for="pEmail" value="Correo" />
                             <p:inputText id="pEmail" value="#{reservaPublicaBean.paciente.email}" required="true"
-                                         requiredMessage="Escribe tu correo." maxlength="120">
+                                         requiredMessage="Escribe tu correo." maxlength="120" pt:autocomplete="email" pt:inputmode="email">
                                 <f:validateRegex pattern="[^\s@]+@[^\s@]+\.[^\s@]+" />
                             </p:inputText>
                         </div>
                         <div class="campo">
                             <p:outputLabel for="pTel" value="Teléfono" />
                             <p:inputText id="pTel" value="#{reservaPublicaBean.paciente.telefono}" required="true"
-                                         requiredMessage="Escribe tu teléfono." maxlength="20">
+                                         requiredMessage="Escribe tu teléfono." maxlength="20" pt:autocomplete="tel" pt:inputmode="tel">
                                 <f:validateRegex pattern="\+?[0-9() .-]+" />
                             </p:inputText>
                         </div>
@@ -189,7 +182,7 @@
                     <ui:remove>
                         Resumen del horario elegido; se actualiza por ajax desde el paso 1.
                     </ui:remove>
-                    <h:panelGroup id="resumenSeleccion" layout="block" role="status"
+                    <h:panelGroup id="resumenSeleccion" layout="block" pt:role="status"
                                   styleClass="resumen-reserva #{empty reservaPublicaBean.resumenSeleccion ? 'pendiente' : ''}">
                         <h:outputText rendered="#{empty reservaPublicaBean.resumenSeleccion}"
                                       value="Elige un horario en el paso 1 para completar tu reservación." />
@@ -200,10 +193,11 @@
                         Botón final: reservaPublicaBean.reservar valida y guarda la cita; actualiza el formulario y el growl.
                     </ui:remove>
                     <p:commandButton value="Confirmar reservación" action="#{reservaPublicaBean.reservar}"
-                                     update="@form :growl" icon="ui-icon-check" styleClass="btn-primario btn-bloque" />
-                </div>
+                                     update="@form :growl" styleClass="btn-primario btn-bloque" />
+                </section>
             </h:panelGroup>
         </h:form>
+        </main>
     </ui:define>
 
 </ui:composition>

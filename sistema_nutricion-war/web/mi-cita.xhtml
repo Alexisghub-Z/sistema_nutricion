@@ -5,6 +5,7 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantilla.xhtml">
 
     <ui:remove>
@@ -16,48 +17,48 @@
         <ui:remove>
             Formulario único con dos estados: búsqueda por código y detalle de la cita encontrada.
         </ui:remove>
+        <main id="contenido-publico" tabindex="-1">
         <h:form id="frmMiCita">
             <ui:remove>
                 Estado 1: pantalla de búsqueda; visible mientras miCitaBean.cita sea nulo. El botón llama a miCitaBean.buscar por ajax.
             </ui:remove>
             <!-- Búsqueda por código de cita -->
-            <h:panelGroup rendered="#{miCitaBean.cita == null}" layout="block" styleClass="acceso">
-                <div class="tarjeta tarjeta-acceso">
-                    <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-logo" />
-                    <h1>Consulta tu cita</h1>
-                    <p class="texto-ayuda" style="text-align:center;">
-                        Escribe el código que recibiste al agendar para ver tu cita o cancelarla.
-                    </p>
+            <h:panelGroup rendered="#{miCitaBean.cita == null}" layout="block" styleClass="flujo-acceso">
+                <header class="flujo-entrada">
+                    <h1 class="flujo-titulo">Consulta tu cita</h1>
+                    <p class="flujo-bajada">Revisa la fecha, la ubicación y el estado de tu reserva. También puedes agregarla a tu calendario o cancelarla.</p>
+                </header>
+                <section class="tarjeta flujo-tarjeta" aria-labelledby="titulo-buscar-cita">
+                    <h2 id="titulo-buscar-cita">Busca tu reservación</h2>
                     <p:messages id="msgsMiCita" closable="true" />
-                    <div class="campo">
+                    <div class="campo flujo-codigo">
                         <p:outputLabel for="codCita" value="Código de cita" />
                         <p:inputText id="codCita" value="#{miCitaBean.codigo}" required="true"
                                      requiredMessage="Escribe el código de tu cita." maxlength="12"
-                                     placeholder="Ej. AB3K9P2M" />
+                                     placeholder="Ej. AB3K9P2M" pt:autocapitalize="characters" pt:spellcheck="false"
+                                     pt:aria-describedby="ayudaCodigoCita" />
+                        <span class="texto-ayuda" id="ayudaCodigoCita">Usa el código que recibiste al agendar.</span>
                     </div>
                     <p:commandButton value="Buscar mi cita" action="#{miCitaBean.buscar}"
-                                     update="@form :growl" icon="ui-icon-search" styleClass="btn-primario btn-bloque" />
-                    <p class="texto-ayuda" style="text-align:center; margin-top:16px;">
-                        ¿Aún no tienes cita? <h:link outcome="/reservar" value="Agéndala aquí" />
-                        <br />
-                        ¿Tu nutriólogo te dio un código de acceso? <h:link outcome="/portal" value="Entra al portal" />
-                    </p>
-                </div>
+                                     update="@form :growl" styleClass="btn-primario btn-bloque" />
+                    <p class="flujo-enlaces">¿Aún no tienes cita? <h:link outcome="/reservar" value="Agenda una consulta" />.</p>
+                    <p class="flujo-enlaces">¿Te dio un código tu nutriólogo? <h:link outcome="/portal" value="Entra al portal" />.</p>
+                </section>
             </h:panelGroup>
 
             <ui:remove>
                 Estado 2: detalle de la cita encontrada. ci es un alias de miCitaBean.cita.
             </ui:remove>
             <!-- Detalle de la cita encontrada -->
-            <h:panelGroup rendered="#{miCitaBean.cita != null}" layout="block">
+            <h:panelGroup rendered="#{miCitaBean.cita != null}" layout="block" styleClass="flujo-detalle">
                 <ui:remove>
                     Alias para acortar las expresiones de la cita.
                 </ui:remove>
                 <ui:param name="ci" value="#{miCitaBean.cita}" />
-                <section class="tarjeta">
+                <section class="tarjeta flujo-tarjeta">
                     <p:messages id="msgsDetalle" closable="true" />
-                    <p class="etiqueta" style="margin-bottom:4px;">Código de cita · <code>#{ci.codigo}</code></p>
-                    <h1 style="margin-top:0;">Tu cita</h1>
+                    <h1 class="flujo-titulo">Tu cita</h1>
+                    <p>Código de cita <code class="flujo-codigo-visible">#{ci.codigo}</code></p>
                     <div class="comparativo-grid cita-resumen">
                         <div class="comparativo-card">
                             <span class="comparativo-etiqueta">Fecha y hora</span>
@@ -92,7 +93,7 @@
                     </ui:remove>
                     <div class="acciones-form">
                         <h:panelGroup rendered="#{miCitaBean.cancelable}">
-                            <a href="#{miCitaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-primario boton-google">📅 Agregar a mi Google Calendar</a>
+                            <a href="#{miCitaBean.enlaceGoogleCalendar}" target="_blank" rel="noopener noreferrer" class="boton boton-secundario boton-google">Agregar a mi Google Calendar</a>
                         </h:panelGroup>
                         <p:commandButton value="Cancelar cita" action="#{miCitaBean.cancelar}"
                                          rendered="#{miCitaBean.cancelable}"
@@ -107,6 +108,7 @@
                 </section>
             </h:panelGroup>
         </h:form>
+        </main>
     </ui:define>
 
 </ui:composition>

@@ -185,13 +185,12 @@ public class PortalPacienteBean implements Serializable {
     }
 
     /**
-     * Configuración común de ambas gráficas: título, leyenda, etiquetas en los puntos, eje X por categorías (fechas)
+     * Configuración común de ambas gráficas: título, etiquetas en los puntos, eje X por categorías (fechas)
      * y la función JavaScript graficaNutriVida que ajusta el estilo (extender de jqPlot).
      */
     private LineChartModel crearModeloBase(String titulo) {
         LineChartModel m = new LineChartModel();
         m.setTitle(titulo);
-        m.setLegendPosition("ne");
         m.setShowPointLabels(true);
         m.setExtender("graficaNutriVida");
         m.getAxes().put(AxisType.X, new CategoryAxis("Fecha"));

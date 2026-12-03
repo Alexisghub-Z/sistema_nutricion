@@ -169,20 +169,6 @@ a { color: var(--verde); }
     outline-offset: 2px;
 }
 
-/* ---------- página pública ---------- */
-/* Portada (index.xhtml): bloque principal a dos columnas y tarjetas de servicios. */
-.hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; align-items: center; padding: 24px 0 40px; }
-.etiqueta { color: var(--verde); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; margin: 0 0 8px; }
-.hero h1 { font-size: 40px; line-height: 1.15; }
-.hero-sub { color: var(--texto-suave); font-size: 17px; line-height: 1.6; max-width: 520px; }
-.acciones { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
-.hero-tarjeta { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 24px; }
-.pasos { margin: 0; padding-left: 20px; line-height: 1.9; }
-.servicios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.servicio { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 20px; }
-.servicio h3 { margin: 0 0 8px; color: var(--verde-oscuro); }
-.servicio p { margin: 0; color: var(--texto-suave); line-height: 1.5; }
-
 /* Acceso */
 .acceso { display: flex; justify-content: center; padding-top: 20px; }
 .tarjeta-acceso { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
@@ -339,14 +325,13 @@ a { color: var(--verde); }
 /* ---------- pantallas angostas ---------- */
 /* Tabletas y celulares: las rejillas pasan a una columna y el menú lateral se vuelve una fila superior. */
 @media (max-width: 860px) {
-    .hero, .servicios, .rejilla, .rejilla-cuatro, .comparativo-grid { grid-template-columns: 1fr; }
+    .rejilla, .rejilla-cuatro, .comparativo-grid { grid-template-columns: 1fr; }
     .graficas-grid { grid-template-columns: minmax(0, 1fr); }
     .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .filtros-pago { grid-template-columns: 1fr; }
     #cuerpo { flex-direction: column; }
     #menu { width: auto; border-right: 0; border-bottom: 1px solid var(--borde); padding: 8px; }
     .menu-lateral { flex-direction: row; overflow-x: auto; }
-    .hero h1 { font-size: 30px; }
 }
 
 /* Celulares: la tabla de cobros se convierte en tarjetas. El thead se oculta solo visualmente
@@ -381,7 +366,7 @@ a { color: var(--verde); }
 input, textarea { caret-color: var(--verde); }
 a { text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
-.tarjeta, .indicador, .hero-tarjeta, .servicio { box-shadow: var(--sombra); }
+.tarjeta, .indicador { box-shadow: var(--sombra); }
 h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
 .indicador-valor, .comparativo-valores strong, td { font-variant-numeric: tabular-nums; }
 
@@ -561,11 +546,6 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .resumen-reserva.pendiente { background: var(--fondo); border-color: var(--borde); color: var(--texto-suave); }
 .horarios-titulo { margin: 0 0 10px; font-weight: 600; color: var(--texto); }
 .slot-btn.ui-button { min-height: 40px; }
-.encabezado-reserva { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-.encabezado-reserva h1 { margin: 0; }
-.encabezado-reserva p { margin: 6px 0 0; color: var(--texto-suave); }
-.enlaces-secundarios { display: flex; gap: 10px; flex-wrap: wrap; }
-.enlaces-secundarios .boton { padding: 10px 16px; }
 
 /* ---------- Pantallas angostas: navegación visible y columnas secundarias ocultas ---------- */
 @media (max-width: 860px) {
@@ -609,6 +589,246 @@ label.ui-outputlabel, .campo > label { font-weight: 600; font-size: 14px; color:
 .pie-enlace:hover { color: #fff; }
 @media (max-width: 560px) {
     .nav-publica { gap: 4px 14px; font-size: 14px; }
+}
+
+/* Identidad de la portada y de los recorridos públicos principales. */
+.publico-renovado {
+    --portada-fondo: #faf8f0;
+    --portada-tinta: #24392e;
+    --portada-texto: #46574b;
+    --portada-verde: #335b47;
+    --portada-linea: #d9ded2;
+    --portada-titulo: Georgia, "Times New Roman", serif;
+    background: var(--portada-fondo);
+    color: var(--portada-tinta);
+}
+.publico-renovado #top { background: var(--portada-fondo); border-color: var(--portada-linea); }
+.publico-renovado .barra { min-height: 72px; }
+.publico-renovado .marca { color: var(--portada-tinta); font-size: 22px; }
+.publico-renovado .nav-publica { gap: 6px clamp(12px, 2vw, 28px); }
+.publico-renovado .nav-publica a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--portada-texto);
+}
+.publico-renovado .nav-publica a:hover { color: var(--portada-tinta); text-decoration: underline; }
+.publico-renovado .nav-publica a.actual { color: var(--portada-tinta); border-bottom-color: var(--portada-verde); }
+.publico-renovado .nav-publica .nav-acceso {
+    padding-inline: 14px;
+    border: 1px solid var(--portada-linea);
+    border-radius: 6px;
+    color: var(--portada-tinta);
+}
+.publico-renovado .nav-publica .nav-acceso.actual { border-color: var(--portada-verde); }
+.portada-publica #content { padding-block: clamp(24px, 4.5vw, 68px); }
+.publico-renovado #bottom { background: #eaece2; color: var(--portada-texto); }
+.publico-renovado .pie { padding-block: 22px; }
+.publico-renovado .pie-enlace { color: var(--portada-tinta); }
+.portada-saltar {
+    position: absolute;
+    z-index: 5;
+    top: 8px;
+    left: 8px;
+    padding: 10px 16px;
+    background: var(--portada-tinta);
+    color: #fff;
+    transform: translateY(calc(-100% - 16px));
+}
+.portada-saltar:focus { transform: translateY(0); }
+.portada-bienvenida {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    align-items: center;
+    gap: clamp(32px, 5vw, 76px);
+}
+.portada-etiqueta {
+    margin: 0 0 20px;
+    color: var(--portada-verde);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+.portada h1, .portada h2 {
+    font-family: var(--portada-titulo);
+    font-weight: 400;
+    letter-spacing: -.034em;
+}
+.portada h1 {
+    margin: 0;
+    font-size: clamp(46px, 5.9vw, 85px);
+    line-height: .99;
+}
+.portada h1 em { display: block; color: var(--portada-verde); }
+.portada h2 { margin: 0; font-size: clamp(31px, 3.5vw, 48px); line-height: 1.07; }
+.portada-descripcion {
+    max-width: 39ch;
+    margin: 24px 0 0;
+    color: var(--portada-texto);
+    font-size: clamp(16px, 1.6vw, 20px);
+    line-height: 1.55;
+}
+.portada-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 25px; }
+.portada-principal, .portada-portal-boton, .portada-enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    font-weight: 650;
+}
+.portada-principal, .portada-portal-boton { padding: 12px 18px; }
+.portada-principal { background: var(--portada-tinta); color: #fff; }
+.portada-principal:hover { background: var(--portada-verde); }
+.portada-enlace { color: var(--portada-tinta); text-decoration-color: #84968a; }
+.portada-enlace:hover { text-decoration-color: currentColor; }
+.portada-foto {
+    margin: 0;
+    overflow: hidden;
+    border-radius: 12px 76px 12px 12px;
+    background: #e6dac7;
+}
+.portada-foto img { display: block; width: 100%; height: auto; }
+.portada-seccion { margin-top: clamp(48px, 6vw, 86px); }
+.portada-consulta { padding-top: 28px; border-top: 1px solid var(--portada-linea); }
+.portada-pasos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 3vw, 42px);
+    margin: 26px 0 0;
+    padding-left: 1.6em;
+}
+.portada-pasos li { padding-left: .2em; }
+.portada-pasos li::marker { color: var(--portada-verde); font-weight: 700; }
+.portada-pasos h3, .portada-servicios dt { margin: 0; font-size: 17px; font-weight: 700; }
+.portada-pasos p, .portada-servicios dd, .portada-portal p {
+    margin: 6px 0 0;
+    color: var(--portada-texto);
+    line-height: 1.55;
+}
+.portada-metas { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); gap: 20px 42px; }
+.portada-servicios { margin: 0; }
+.portada-servicios div { padding: 15px 0; border-top: 1px solid var(--portada-linea); }
+.portada-servicios div:last-child { border-bottom: 1px solid var(--portada-linea); }
+.portada-portal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px 30px;
+    margin-top: clamp(45px, 6vw, 78px);
+    padding: clamp(22px, 4vw, 44px);
+    border-radius: 12px;
+    background: var(--portada-tinta);
+    color: #fff;
+}
+.portada-portal h2 { font-size: clamp(31px, 3.1vw, 43px); }
+.portada-portal p { max-width: 57ch; color: #e5ede5; }
+.portada-portal-boton { background: #f2f2e7; color: var(--portada-tinta); }
+.portada-portal-boton:hover { background: #fff; }
+.portada-portal-boton:focus-visible { outline-color: #fff; }
+
+@media (max-width: 760px) {
+    .portada-bienvenida { grid-template-columns: 1fr; gap: 24px; }
+    .portada-etiqueta { margin-bottom: 13px; }
+    .portada-descripcion { margin-top: 15px; }
+    .portada-acciones { margin-top: 18px; }
+    .portada-foto { border-top-right-radius: 50px; }
+    .portada-metas { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+    .publico-renovado .barra { gap: 4px; }
+    .publico-renovado .nav-publica {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 12px;
+    }
+    .publico-renovado .nav-publica .nav-inicio { display: none; }
+    .publico-renovado .nav-publica .nav-acceso { padding-inline: 2px; border: 0; border-radius: 0; }
+    .publico-renovado .nav-publica a.actual { border-bottom: 2px solid var(--portada-verde); }
+    .portada-pasos { grid-template-columns: 1fr; gap: 17px; }
+}
+
+.flujo-titulo {
+    margin: 0;
+    color: var(--portada-tinta);
+    font: 400 clamp(36px, 5.2vw, 66px)/1.04 var(--portada-titulo);
+    letter-spacing: -.038em;
+}
+.flujo-bajada { margin: 14px 0 0; max-width: 54ch; color: var(--portada-texto); font-size: 17px; line-height: 1.55; }
+.flujo-tarjeta {
+    min-width: 0;
+    padding: clamp(16px, 3.4vw, 34px);
+    border-color: var(--portada-linea);
+    border-radius: 14px;
+    box-shadow: none;
+}
+.flujo-tarjeta h2 { color: var(--portada-tinta); font: 400 clamp(26px, 3vw, 34px)/1.13 var(--portada-titulo); }
+.flujo-publico .btn-primario.ui-button {
+    min-height: 46px;
+    background: var(--portada-tinta) !important;
+    border-color: var(--portada-tinta) !important;
+}
+.flujo-publico .btn-primario.ui-button.ui-state-hover {
+    background: var(--portada-verde) !important;
+    border-color: var(--portada-verde) !important;
+}
+.flujo-publico a, .flujo-publico button, .flujo-publico input, .flujo-publico textarea { outline-offset: 3px; }
+.flujo-publico .campo .ui-inputfield, .flujo-publico .campo .ui-selectonemenu { min-height: 43px; }
+.flujo-publico .cita-resumen { overflow-wrap: anywhere; }
+.flujo-publico .cita-resumen .comparativo-card { min-width: 0; background: #f3f5ee; border-color: var(--portada-linea); }
+.flujo-publico .acciones-form { flex-wrap: wrap; align-items: center; }
+.flujo-publico .acciones-form > .ui-button, .flujo-publico .acciones-form .boton { min-height: 44px; }
+
+.flujo-acceso {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 410px);
+    align-items: start;
+    gap: clamp(24px, 8vw, 105px);
+    max-width: 1000px;
+    margin-inline: auto;
+}
+.flujo-acceso .flujo-entrada { padding-block: clamp(10px, 4vw, 58px) 0; }
+.flujo-acceso .flujo-tarjeta { margin: 0; }
+.flujo-acceso .flujo-tarjeta > .campo { margin-bottom: 16px; }
+.flujo-enlaces { margin: 16px 0 0; color: var(--portada-texto); }
+.flujo-enlaces + .flujo-enlaces { margin-top: 10px; }
+.flujo-enlaces a { color: var(--portada-tinta); font-weight: 650; }
+.flujo-codigo input { font-variant-numeric: tabular-nums; letter-spacing: .075em; }
+.flujo-detalle { max-width: 980px; margin-inline: auto; }
+.flujo-detalle .flujo-titulo, .flujo-cabecera-reserva .flujo-titulo { margin-bottom: 12px; }
+.flujo-detalle .cita-resumen { margin-top: 20px; }
+.flujo-codigo-visible { font-size: 20px; letter-spacing: .06em; user-select: all; }
+.flujo-cabecera-reserva { margin-bottom: clamp(22px, 3.2vw, 40px); }
+.flujo-reserva-rejilla { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: start; gap: 20px; }
+.flujo-reserva-rejilla .flujo-tarjeta { margin: 0; }
+.flujo-reserva-rejilla .ui-datepicker-inline { max-width: none; }
+.flujo-reserva-rejilla .slot-btn.ui-button { min-height: 44px; }
+.flujo-reserva-rejilla .rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.flujo-reserva-rejilla .campo { min-width: 0; }
+.flujo-confirmacion { max-width: 860px; margin-inline: auto; background: #f6f8f0; }
+.flujo-confirmacion h2 { margin-top: 10px; }
+.flujo-confirmacion .cita-resumen { margin-top: 18px; }
+.flujo-portal .perfil-cabecera { background: #edf1e6; }
+.flujo-portal .perfil-nombre { font: 400 clamp(30px, 4vw, 50px)/1.1 var(--portada-titulo); }
+.flujo-portal div.portal-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.flujo-portal .portal-acciones .ui-button { min-height: 44px; }
+.flujo-portal .indicador { box-shadow: none; border-color: var(--portada-linea); }
+.flujo-portal .indicador-valor { color: var(--portada-tinta); }
+
+@media screen {
+    .flujo-publico #content { padding-top: clamp(26px, 5vw, 76px); }
+}
+@media (max-width: 760px) {
+    .flujo-acceso, .flujo-reserva-rejilla { grid-template-columns: 1fr; }
+    .flujo-acceso { max-width: 550px; }
+    .flujo-acceso .flujo-entrada { padding-top: 0; }
+    .flujo-bajada { margin-top: 9px; }
+}
+@media (max-width: 460px) {
+    .flujo-reserva-rejilla .rejilla { grid-template-columns: 1fr; }
+    .flujo-publico .cita-resumen { grid-template-columns: 1fr; }
 }
 
 /* Ritmo vertical de formularios dentro de tarjetas y botón de reserva */
@@ -1306,27 +1526,6 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
 
 /* ===== Mejoras visuales inspiradas en paulnutriologo ===== */
 
-/* Login en dos paneles: formulario a la izquierda y panel de marca verde a la derecha. */
-.acceso-dividido { display: grid; grid-template-columns: minmax(360px, 420px) minmax(0, 460px); justify-content: center;
-    gap: 0; padding-top: 24px; }
-.acceso-dividido .tarjeta-acceso { max-width: none; border-radius: 16px 0 0 16px; padding: 32px; }
-.acceso-marca { position: relative; overflow: hidden; border-radius: 0 16px 16px 0; padding: 32px 36px; color: #fff;
-    background: linear-gradient(160deg, #2f855a 0%, #22543d 70%, #1c4532 100%); display: flex; flex-direction: column; gap: 22px; }
-/* Círculos tenues de fondo: dan profundidad sin distraer. */
-.acceso-marca::before, .acceso-marca::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.06); }
-.acceso-marca::before { width: 320px; height: 320px; right: -120px; top: -110px; }
-.acceso-marca::after { width: 220px; height: 220px; left: -90px; bottom: -90px; }
-.acceso-marca-logo { width: 64px; height: 64px; background: #fff; border-radius: 50%; padding: 6px; position: relative; }
-.acceso-marca dl { margin: 0; display: flex; flex-direction: column; gap: 16px; position: relative; }
-.acceso-marca dt { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c6f6d5; }
-.acceso-marca dd { margin: 4px 0 0; line-height: 1.5; font-size: 14px; color: rgba(255,255,255,.92); }
-.acceso-marca-pie { margin: auto 0 0; font-size: 13px; color: rgba(255,255,255,.7); position: relative; }
-@media (max-width: 860px) {
-    .acceso-dividido { grid-template-columns: minmax(0, 420px); }
-    .acceso-dividido .tarjeta-acceso { border-radius: 16px; }
-    .acceso-marca { display: none; }
-}
-
 /* Tarjetas del Inicio con ícono de color y franja superior, como los KPI de paulnutriologo. */
 .indicadores .indicador { position: relative; padding-top: 22px; overflow: hidden; transition: box-shadow .15s, transform .15s; }
 .indicadores .indicador:hover { box-shadow: 0 6px 18px rgba(0,0,0,.07); transform: translateY(-1px); }
@@ -1347,6 +1546,7 @@ body.panel #content.center_content { padding: 32px; max-width: none; }
     border-radius: 50%; background: var(--verde-tenue); color: var(--verde-oscuro); font-weight: 700; font-size: 14px;
     text-transform: uppercase; vertical-align: middle; flex-shrink: 0; }
 .nombre-con-avatar { display: flex; align-items: center; }
-.acceso-dividido .tarjeta-acceso { margin: 0; height: 100%; box-sizing: border-box; }
-.acceso-marca-logo { background: none; padding: 0; width: 56px; height: 56px; }
 .acciones-encabezado { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.flujo-portal .indicadores .indicador::before { background: var(--portada-verde); height: 2px; }
+.flujo-portal .indicadores .indicador::after { display: none; }
+.flujo-portal .indicadores .indicador:hover { box-shadow: none; transform: none; }

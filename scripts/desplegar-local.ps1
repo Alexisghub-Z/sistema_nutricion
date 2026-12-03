@@ -35,7 +35,7 @@ try {
     & "$Payara\bin\asadmin.bat" deploy --force=true --name sistema_nutricion $destino
     if ($LASTEXITCODE -ne 0) { throw 'No se completo el despliegue. Revisar server.log.' }
     $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/sistema_nutricion-war/index.xhtml' -UseBasicParsing
-    if ($respuesta.StatusCode -ne 200 -or $respuesta.Content -notmatch 'Come mejor') {
+    if ($respuesta.StatusCode -ne 200 -or $respuesta.Content -notmatch 'id="contenido-portada"') {
         throw 'El comando termino, pero la pagina publica no respondio como se esperaba.'
     }
     Write-Output 'Pagina publica verificada: http://localhost:8080/sistema_nutricion-war/'

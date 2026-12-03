@@ -3,8 +3,8 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
-                xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantilla.xhtml">
 
     <ui:remove>
@@ -13,47 +13,34 @@
     <ui:define name="titulo">Acceso · NutriVida</ui:define>
 
     <ui:define name="content">
-        <div class="acceso acceso-dividido">
+        <main id="contenido-publico" class="flujo-acceso" tabindex="-1">
+            <header class="flujo-entrada">
+                <p class="portada-etiqueta">Área profesional</p>
+                <h1 class="flujo-titulo">Acceso del nutriólogo</h1>
+                <p class="flujo-bajada">Entra al espacio de tu consultorio para trabajar con la agenda y las funciones asignadas a tu cuenta.</p>
+            </header>
             <ui:remove>
                 Formulario de acceso con correo y contraseña. El botón usa ajax=false porque el inicio de sesión necesita una petición completa para redirigir.
             </ui:remove>
-            <h:form id="frmAcceso" styleClass="tarjeta tarjeta-acceso">
-                <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-logo" />
-                <h1>Acceso del nutriólogo</h1>
+            <h:form id="frmAcceso" styleClass="tarjeta flujo-tarjeta">
+                <h2>Inicia sesión</h2>
                 <p:messages id="msgs" closable="true" />
                 <div class="campo">
                     <p:outputLabel for="email" value="Correo" />
                     <p:inputText id="email" value="#{loginBean.email}" required="true"
-                                 requiredMessage="Escribe tu correo." />
+                                 requiredMessage="Escribe tu correo." pt:autocomplete="username" pt:inputmode="email" />
                 </div>
                 <div class="campo">
                     <p:outputLabel for="pass" value="Contraseña" />
                     <p:password id="pass" value="#{loginBean.password}" required="true"
-                                requiredMessage="Escribe tu contraseña." />
+                                requiredMessage="Escribe tu contraseña." pt:autocomplete="current-password" />
                 </div>
                 <p:commandButton value="Entrar" action="#{loginBean.entrar}" ajax="false"
-                                 icon="ui-icon-key" styleClass="btn-primario btn-bloque" />
-                <ui:remove>
-                    Enlaces a la recuperación de contraseña y al registro de un consultorio nuevo.
-                </ui:remove>
-                <h:link outcome="/recuperar" value="¿Olvidaste tu contraseña?" styleClass="acceso-enlace" />
-                <h:link outcome="/registro" value="¿Tu consultorio aún no usa NutriVida? Regístralo" styleClass="acceso-enlace" />
+                                 styleClass="btn-primario btn-bloque" />
+                <p class="flujo-enlaces"><h:link outcome="/recuperar" value="¿Olvidaste tu contraseña?" /></p>
+                <p class="flujo-enlaces">¿Tu consultorio aún no usa NutriVida? <h:link outcome="/registro" value="Registra tu consultorio" /></p>
             </h:form>
-            <ui:remove>
-                Panel de marca decorativo (como el login de paulnutriologo): dice qué hay dentro del sistema.
-                Se oculta en pantallas angostas para no empujar el formulario.
-            </ui:remove>
-            <aside class="acceso-marca" aria-hidden="true">
-                <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-marca-logo" />
-                <dl>
-                    <div><dt>Expediente</dt><dd>Medidas, consultas, alergias, gráficas de evolución y archivos de cada paciente en un solo historial.</dd></div>
-                    <div><dt>Agenda</dt><dd>Citas desde el portal público y por WhatsApp, sincronizadas con Google Calendar.</dd></div>
-                    <div><dt>Dietas</dt><dd>Planes por equivalentes SMAE con ayuda de IA; Java valida calorías y alergias.</dd></div>
-                    <div><dt>Asistente</dt><dd>Responde por WhatsApp horarios, ubicación y citas, y muestra cada conversación en tiempo real.</dd></div>
-                </dl>
-                <p class="acceso-marca-pie">Gestión para consultorios de nutrición</p>
-            </aside>
-        </div>
+        </main>
     </ui:define>
 
 </ui:composition>

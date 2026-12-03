@@ -5,6 +5,7 @@
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
                 xmlns:f="http://xmlns.jcp.org/jsf/core"
                 xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/plantillas/plantilla.xhtml">
 
     <ui:remove>
@@ -20,10 +21,11 @@
             @media print {
                 @page { margin: 12mm; }
                 body.publico { background: white; }
-                #top, #bottom, #growl_container, #frmPortal .portal-acciones { display: none !important; }
+                #top, #bottom, #growl_container, .portada-saltar, #frmPortal .portal-acciones { display: none !important; }
                 #content { width: auto; max-width: none; margin: 0; padding: 0; }
                 #frmPortal .tarjeta { padding: 12px; margin-bottom: 10px; box-shadow: none; }
                 #frmPortal .perfil-cabecera { break-inside: avoid; }
+                #frmPortal .cita-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
                 #frmPortal .indicadores {
                     grid-template-columns: repeat(4, minmax(0, 1fr));
                     gap: 8px;
@@ -31,41 +33,42 @@
                     break-inside: avoid;
                 }
                 #frmPortal .indicador { padding: 10px; box-shadow: none; }
-                #frmPortal .graficas-grid { display: block; }
-                #frmPortal .graficas-grid > div { break-inside: avoid; }
+                #frmPortal .graficas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); break-inside: avoid; }
+                /* Chromium puede pintar el lienzo encima de los textos de jqPlot al imprimir. */
+                #frmPortal .jqplot-title, #frmPortal .jqplot-axis, #frmPortal .jqplot-point-label { z-index: 3; }
             }
         </style>
         <ui:remove>
             Formulario único del portal. Muestra el acceso por código o la vista del paciente según portalPacienteBean.paciente.
         </ui:remove>
+        <main id="contenido-publico" class="flujo-portal" tabindex="-1">
         <h:form id="frmPortal">
             <ui:remove>
                 Bloque 1: pantalla de acceso. Solo se muestra mientras no haya paciente identificado en el bean.
             </ui:remove>
             <!-- Acceso con código único (HU-42) -->
-            <h:panelGroup rendered="#{portalPacienteBean.paciente == null}" layout="block" styleClass="acceso">
-                <div class="tarjeta tarjeta-acceso">
-                    <h:graphicImage name="img/logo.svg" alt="" styleClass="acceso-logo" />
-                    <h1>Portal del paciente</h1>
-                    <p class="texto-ayuda" style="text-align:center;">
-                        Escribe el código que te dio tu nutriólogo para consultar tu próxima cita, tus mediciones y tu plan alimenticio.
-                    </p>
+            <h:panelGroup rendered="#{portalPacienteBean.paciente == null}" layout="block" styleClass="flujo-acceso">
+                <header class="flujo-entrada">
+                    <h1 class="flujo-titulo">Portal del paciente</h1>
+                    <p class="flujo-bajada">Consulta tu próxima cita, revisa tus mediciones y abre el plan que te compartió tu nutriólogo.</p>
+                </header>
+                <section class="tarjeta flujo-tarjeta" aria-labelledby="titulo-acceso-portal">
+                    <h2 id="titulo-acceso-portal">Entra con tu código</h2>
                     <p:messages id="msgsPortal" closable="true" />
-                    <div class="campo">
+                    <div class="campo flujo-codigo">
                         <p:outputLabel for="codPortal" value="Código de acceso" />
                         <p:inputText id="codPortal" value="#{portalPacienteBean.codigoAcceso}" required="true"
                                      requiredMessage="Escribe tu código de acceso." maxlength="12"
-                                     placeholder="Ej. AB3K9P2M" />
+                                     pt:autocapitalize="characters" pt:spellcheck="false" pt:aria-describedby="ayudaCodigoPortal" />
+                        <span class="texto-ayuda" id="ayudaCodigoPortal">Tu nutriólogo te entrega este código.</span>
                     </div>
                     <ui:remove>
                         Botón Entrar: ajax a portalPacienteBean.ingresar, que valida el código; refresca el formulario y el growl global.
                     </ui:remove>
                     <p:commandButton value="Entrar al portal" action="#{portalPacienteBean.ingresar}"
-                                     update="@form :growl" icon="ui-icon-unlocked" styleClass="btn-primario btn-bloque" />
-                    <p class="texto-ayuda" style="text-align:center; margin-top:16px;">
-                        ¿Solo tienes el código que recibiste al agendar? <h:link outcome="/mi-cita" value="Consulta tu cita aquí" />
-                    </p>
-                </div>
+                                     update="@form :growl" styleClass="btn-primario btn-bloque" />
+                    <p class="flujo-enlaces">Si tienes el código de una reservación, úsalo en <h:link outcome="/mi-cita" value="Mi cita" />.</p>
+                </section>
             </h:panelGroup>
 
             <ui:remove>
@@ -73,9 +76,9 @@
             </ui:remove>
             <!-- Vista de solo lectura del paciente (HU-43, HU-44) -->
             <h:panelGroup rendered="#{portalPacienteBean.paciente != null}">
-                <div class="tarjeta perfil-cabecera">
+                <div class="tarjeta flujo-tarjeta perfil-cabecera">
                     <div class="perfil-info">
-                        <div class="perfil-avatar">
+                        <div class="perfil-avatar" aria-hidden="true">
                             #{portalPacienteBean.paciente.nombre.substring(0, 1).toUpperCase()}
                         </div>
                         <div>
@@ -85,7 +88,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="portal-acciones" style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <div class="portal-acciones">
                         <ui:remove>
                             Acciones de la cabecera: Actualizar (relee datos del bean; el script actualizar-al-volver.js lo dispara al volver a la pestaña), Imprimir (window.print en el cliente) y Cerrar portal (salir).
                         </ui:remove>
@@ -102,7 +105,7 @@
                 <ui:remove>
                     Tarjeta Próxima cita: muestra la siguiente cita o un enlace para consultar horarios en el consultorio del paciente (parámetro c = slug).
                 </ui:remove>
-                <section class="tarjeta">
+                <section class="tarjeta flujo-tarjeta">
                     <h2>Próxima cita</h2>
                     <h:panelGroup rendered="#{portalPacienteBean.siguienteCita == null}" layout="block">
                         <p>No tienes una cita próxima.</p>
@@ -152,7 +155,7 @@
                     Plan alimenticio entregado (si existe): reutiliza el fragmento resumen-plan-alimenticio.xhtml pasándole plan y tiempos por ui:param.
                 </ui:remove>
                 <h:panelGroup id="planEntregado" rendered="#{portalPacienteBean.planAlimenticio != null}"
-                              layout="block" styleClass="tarjeta">
+                              layout="block" styleClass="tarjeta flujo-tarjeta">
                     <h2>Tu plan alimenticio</h2>
                     <ui:include src="/WEB-INF/fragmentos/resumen-plan-alimenticio.xhtml">
                         <ui:param name="plan" value="#{portalPacienteBean.planAlimenticio}" />
@@ -176,13 +179,13 @@
                     </div>
                     <div class="indicador">
                         <span class="indicador-valor">
-                            #{portalPacienteBean.ultimaConsulta.grasaCorporal != null ? portalPacienteBean.ultimaConsulta.grasaCorporal : '—'}%
+                            #{portalPacienteBean.ultimaConsulta.grasaCorporal != null ? portalPacienteBean.ultimaConsulta.grasaCorporal : '—'}#{portalPacienteBean.ultimaConsulta.grasaCorporal != null ? '%' : ''}
                         </span>
                         <span class="indicador-nombre">Grasa corporal</span>
                     </div>
                     <div class="indicador">
                         <span class="indicador-valor">
-                            #{portalPacienteBean.ultimaConsulta.cintura != null ? portalPacienteBean.ultimaConsulta.cintura : '—'} cm
+                            #{portalPacienteBean.ultimaConsulta.cintura != null ? portalPacienteBean.ultimaConsulta.cintura : '—'}#{portalPacienteBean.ultimaConsulta.cintura != null ? ' cm' : ''}
                         </span>
                         <span class="indicador-nombre">Cintura</span>
                     </div>
@@ -192,7 +195,7 @@
                     Gráficas de línea de PrimeFaces (p:chart) con peso e IMC. Los widgetVar se usan en el script de abajo para redibujarlas.
                 </ui:remove>
                 <!-- Gráficas de evolución -->
-                <h:panelGroup rendered="#{not empty portalPacienteBean.consultas}" layout="block" styleClass="tarjeta">
+                <h:panelGroup rendered="#{not empty portalPacienteBean.consultas}" layout="block" styleClass="tarjeta flujo-tarjeta">
                     <h2>Tu evolución</h2>
                     <div class="graficas-grid">
                         <p:chart type="line" model="#{portalPacienteBean.graficaPeso}" widgetVar="portalPeso" style="height:260px;"
@@ -201,12 +204,13 @@
                                  rendered="#{not empty portalPacienteBean.graficaImc.series}" />
                     </div>
                 </h:panelGroup>
-                <h:panelGroup rendered="#{empty portalPacienteBean.consultas}" layout="block" styleClass="tarjeta">
+                <h:panelGroup rendered="#{empty portalPacienteBean.consultas}" layout="block" styleClass="tarjeta flujo-tarjeta">
                     <h2>Tu evolución</h2>
                     <p>Las mediciones aparecerán al cerrar tu primera consulta.</p>
                 </h:panelGroup>
             </h:panelGroup>
         </h:form>
+        </main>
         <ui:remove>
             Scripts al final del cuerpo: actualizar-al-volver.js y una función que vuelve a dibujar las gráficas al cambiar el tamaño de la ventana o al imprimir.
         </ui:remove>

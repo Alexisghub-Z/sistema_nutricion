@@ -3,8 +3,6 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
                 xmlns:h="http://xmlns.jcp.org/jsf/html"
-                xmlns:f="http://xmlns.jcp.org/jsf/core"
-                xmlns:p="http://primefaces.org/ui"
                 template="/plantillas/plantilla.xhtml">
 
     <ui:remove>
@@ -13,50 +11,72 @@
     <ui:define name="titulo">NutriVida · Consultorio de nutrición</ui:define>
 
     <ui:define name="content">
-        <ui:remove>
-            Zona principal (hero): mensaje de bienvenida y tres enlaces de navegación (h:link con outcome) hacia reservar, portal y acceso.
-        </ui:remove>
-        <section class="hero">
-            <div class="hero-texto">
-                <h1>Come mejor, sin dietas imposibles.</h1>
-                <p class="hero-sub">Valoración antropométrica, plan de alimentación a tu medida y seguimiento
-                    de tu progreso consulta a consulta.</p>
-                <div class="acciones">
-                    <h:link outcome="/reservar" value="Agendar cita en línea" styleClass="boton boton-primario" />
-                    <h:link outcome="/portal" value="Portal del paciente" styleClass="boton boton-secundario" />
-                    <h:link outcome="/acceso" value="Acceso del nutriólogo" styleClass="boton boton-secundario" />
+        <main id="contenido-portada" class="portada" tabindex="-1">
+            <section class="portada-bienvenida" aria-labelledby="titulo-portada">
+                <div class="portada-intro">
+                    <p class="portada-etiqueta">Consulta nutricional</p>
+                    <h1 id="titulo-portada">Nutrición para <em>tu vida diaria.</em></h1>
+                    <p class="portada-descripcion">Conoce tu punto de partida, construye un plan de alimentación a tu medida y revisa tu progreso en cada consulta.</p>
+                    <div class="portada-acciones">
+                        <h:link outcome="/reservar" styleClass="boton portada-principal">
+                            Agendar una cita <span aria-hidden="true">&#8599;</span>
+                        </h:link>
+                        <h:link outcome="/mi-cita" value="Consultar mi cita" styleClass="portada-enlace" />
+                    </div>
                 </div>
-            </div>
-            <ui:remove>
-                Tarjeta lateral informativa con los pasos de la consulta (solo texto estático).
-            </ui:remove>
-            <div class="hero-tarjeta">
-                <h2>En consulta</h2>
-                <ul class="pasos">
-                    <li>Valoración: peso, talla, IMC y % de grasa.</li>
-                    <li>Plan de alimentación a tu medida.</li>
-                    <li>Seguimiento de tu progreso en cada cita.</li>
-                </ul>
-            </div>
-        </section>
+                <figure class="portada-foto">
+                    <img src="#{request.contextPath}/resources/img/portada-nutricion.webp"
+                         alt="Plato con frijoles, maíz, calabaza, aguacate y tortilla"
+                         width="1248" height="1040" fetchpriority="high" />
+                </figure>
+            </section>
 
-        <ui:remove>
-            Tres tarjetas estáticas con los servicios del consultorio.
-        </ui:remove>
-        <section class="servicios">
-            <article class="servicio">
-                <h3>Control de peso</h3>
-                <p>Planes para bajar o subir de peso de forma sostenible, sin eliminar grupos de alimentos.</p>
-            </article>
-            <article class="servicio">
-                <h3>Nutrición deportiva</h3>
-                <p>Alimentación para ganar masa muscular y rendir mejor en tu entrenamiento.</p>
-            </article>
-            <article class="servicio">
-                <h3>Alergias e intolerancias</h3>
-                <p>Menús que respetan alergias, intolerancias y preferencias como la dieta vegetariana.</p>
-            </article>
-        </section>
+            <section class="portada-seccion portada-consulta" aria-labelledby="titulo-consulta">
+                <h2 id="titulo-consulta">Qué esperar de tu consulta</h2>
+                <ol class="portada-pasos">
+                    <li>
+                        <h3>Valoración</h3>
+                        <p>Revisa tus hábitos y mediciones con el nutriólogo.</p>
+                    </li>
+                    <li>
+                        <h3>Plan de alimentación</h3>
+                        <p>Define un plan con porciones que se adapten a tus objetivos.</p>
+                    </li>
+                    <li>
+                        <h3>Seguimiento</h3>
+                        <p>Consulta tu evolución y revisa los ajustes en cada cita.</p>
+                    </li>
+                </ol>
+            </section>
+
+            <section class="portada-seccion portada-metas" aria-labelledby="titulo-metas">
+                <h2 id="titulo-metas">En qué podemos ayudarte</h2>
+                <dl class="portada-servicios">
+                    <div>
+                        <dt>Control de peso</dt>
+                        <dd>Trabaja en perder, ganar o mantener peso según tus metas.</dd>
+                    </div>
+                    <div>
+                        <dt>Nutrición deportiva</dt>
+                        <dd>Ajusta tu alimentación a tu entrenamiento y a tus objetivos de masa muscular.</dd>
+                    </div>
+                    <div>
+                        <dt>Alergias e intolerancias</dt>
+                        <dd>Revisa con el nutriólogo qué alimentos debes evitar y qué alternativas puedes usar.</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="portada-portal" aria-labelledby="titulo-portal">
+                <div>
+                    <h2 id="titulo-portal">Portal del paciente</h2>
+                    <p>Usa tu código para consultar tus mediciones y el plan que te compartió tu nutriólogo.</p>
+                </div>
+                <h:link outcome="/portal" styleClass="boton portada-portal-boton">
+                    Entrar al portal <span aria-hidden="true">&#8599;</span>
+                </h:link>
+            </section>
+        </main>
     </ui:define>
 
 </ui:composition>

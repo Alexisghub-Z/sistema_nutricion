@@ -528,7 +528,7 @@
                         <div class="encabezado-pagina" style="margin-bottom: 14px;">
                             <h2 class="subtitulo-seccion" style="margin:0; border:0;">Gráficas por indicador</h2>
                             <ui:remove>
-                                Filtro de fechas para las cuatro gráficas de evolución (peso, IMC, grasa y masa muscular).
+                                El mismo filtro de fechas se aplica a las siete gráficas de evolución.
                             </ui:remove>
                             <div class="filtro-fechas">
                                 <p:calendar value="#{expedienteBean.evolucionDesde}" pattern="dd/MM/yyyy" placeholder="Desde" locale="es" size="10" />
@@ -554,6 +554,18 @@
                             <div class="tarjeta" style="margin-bottom:0;">
                                 <p:chart type="line" model="#{expedienteBean.graficaMusculo}" rendered="#{expedienteBean.graficaMusculo != null}" style="height:260px;" />
                                 <h:outputText styleClass="texto-ayuda" rendered="#{expedienteBean.graficaMusculo == null}" value="Sin datos de masa muscular en este rango." />
+                            </div>
+                            <div class="tarjeta" style="margin-bottom:0;" role="group" aria-label="Talla">
+                                <p:chart type="line" model="#{expedienteBean.graficaTalla}" rendered="#{expedienteBean.graficaTalla != null}" style="height:260px;" />
+                                <h:outputText styleClass="texto-ayuda" rendered="#{expedienteBean.graficaTalla == null}" value="Sin datos de talla en este rango." />
+                            </div>
+                            <div class="tarjeta" style="margin-bottom:0;" role="group" aria-label="Grasa visceral">
+                                <p:chart type="line" model="#{expedienteBean.graficaGrasaVisceral}" rendered="#{expedienteBean.graficaGrasaVisceral != null}" style="height:260px;" />
+                                <h:outputText styleClass="texto-ayuda" rendered="#{expedienteBean.graficaGrasaVisceral == null}" value="Sin datos de grasa visceral en este rango." />
+                            </div>
+                            <div class="tarjeta" style="margin-bottom:0;" role="group" aria-label="Agua corporal">
+                                <p:chart type="line" model="#{expedienteBean.graficaAgua}" rendered="#{expedienteBean.graficaAgua != null}" style="height:260px;" />
+                                <h:outputText styleClass="texto-ayuda" rendered="#{expedienteBean.graficaAgua == null}" value="Sin datos de agua corporal en este rango." />
                             </div>
                         </div>
                     </h:form>

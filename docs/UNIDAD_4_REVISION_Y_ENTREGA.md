@@ -311,7 +311,7 @@ En servicios también hay reglas de citas (9:00-19:00, no domingo, duración 15-
 
 ## 7. Trazabilidad de historias y pendientes
 
-Matriz actualizada el 2-12-2026 con el recorrido de Google Calendar real, el cierre de citas desde Expediente y el criterio de gráficas de HU-09. De las 44 historias, **27 están probadas en local, 11 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
+Matriz actualizada el 2-12-2026 con las siete gráficas de Evolución en el expediente (HU-09), el recorrido de Google Calendar real y el cierre de citas desde Expediente. De las 44 historias, **28 están probadas en local, 10 parciales y 6 pendientes**. El README conserva los criterios de aceptación.
 
 | Historias | Estado local | Evidencia y criterios pendientes |
 |---|---|---|
@@ -323,7 +323,7 @@ Matriz actualizada el 2-12-2026 con el recorrido de Google Calendar real, el cie
 | HU-06 | Probada en local | Nutrición creó un expediente. Se rechazó el alta sin nombre, nacimiento, correo y teléfono. Los antecedentes heredofamiliares y los personales patológicos y no patológicos persistieron al iniciar una nueva sesión. La edición de nombre y teléfono conserva los antecedentes guardados. |
 | HU-07 | Probada en local | Las restricciones del catálogo y del texto libre persisten y se consultan en Plan alimenticio. Edge comprobó la exclusión por lactosa, el bloqueo por una restricción nueva y el aviso para texto que el catálogo inicial no puede verificar. |
 | HU-08 | Probada en local | El IMC se recalculó en pantalla al cambiar el peso. Se rechazaron entradas por debajo y por encima del rango configurado para peso, talla, grasa, masa muscular, grasa visceral y agua. Una nueva sesión confirmó que los intentos inválidos dejaron el historial vacío. Las seis mediciones válidas y el IMC se recuperaron en la consulta fechada. |
-| HU-09 | Parcial | Cuatro gráficas visibles, dos consultas del mismo día representadas y filtro por fechas aplicado y limpiado en Edge. Queda confirmar con OSMO si Evolución debe incluir talla, grasa visceral y agua, que ya se registran. |
+| HU-09 | Probada en local | Siete gráficas visibles en escritorio y Samsung simulado de 390 px (peso, IMC, % grasa, masa muscular, talla, grasa visceral y agua corporal), con el mismo filtro por fechas, conservación de dos consultas del mismo día, omisión de mediciones vacías sin introducir ceros y restauración completa con Limpiar en Edge. |
 | HU-10 | Parcial | Se guardó un texto distinto en cada uno de los siete apartados. Los siete reaparecieron al abrir el borrador y quedaron en solo lectura al reabrir la consulta cerrada. Queda confirmar con el consultorio el contenido de los apartados. |
 | HU-11 | Probada en local | Nueve indicadores con valor previo y cambio numérico y porcentual. Con datos ficticios, el último plan resaltó el sentido del cambio en peso para pérdida y mantenimiento y en músculo para ganancia. |
 | HU-12 | Probada en local | Carga y descarga de PDF, JPG y PNG hasta 10 MB, con fecha de carga. Se comprobó rechazo por tamaño y firma incorrecta, y acceso limitado por rol y consultorio. |

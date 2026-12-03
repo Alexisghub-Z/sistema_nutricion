@@ -132,6 +132,9 @@ public class ExpedienteBean implements Serializable {
     private LineChartModel graficaImc;
     private LineChartModel graficaGrasa;
     private LineChartModel graficaMusculo;
+    private LineChartModel graficaTalla;
+    private LineChartModel graficaGrasaVisceral;
+    private LineChartModel graficaAgua;
     private Consulta consultaAnterior;
     private boolean hayComparativo;
 
@@ -311,7 +314,7 @@ public class ExpedienteBean implements Serializable {
     }
 
     /**
-     * Construye las cuatro gráficas de evolución (PrimeFaces LineChartModel / jqPlot) con las consultas
+     * Construye las gráficas de evolución (PrimeFaces LineChartModel / jqPlot) con las consultas
      * dentro del rango de fechas elegido (si no hay rango, todas).
      */
     public void actualizarGraficas() {
@@ -321,15 +324,13 @@ public class ExpedienteBean implements Serializable {
         List<Consulta> serie = consultaFacade.evolucion(paciente, evolucionDesde, evolucionHasta);
         SimpleDateFormat fmt = new SimpleDateFormat("dd/MM/yy", new Locale("es", "MX"));
 
-        graficaPeso = crearModeloLinea("Evolución de Peso (kg)", "kg", "#2f855a");
-        graficaImc = crearModeloLinea("Evolución de IMC", "kg/m²", "#2b6cb0");
-        graficaGrasa = crearModeloLinea("% Grasa Corporal", "%", "#d97706");
-        graficaMusculo = crearModeloLinea("Masa Muscular (kg)", "kg", "#6b46c1");
-
         LineChartSeries sPeso = new LineChartSeries("Peso (kg)");
         LineChartSeries sImc = new LineChartSeries("IMC");
         LineChartSeries sGrasa = new LineChartSeries("% Grasa");
         LineChartSeries sMusc = new LineChartSeries("Masa Muscular (kg)");
+        LineChartSeries sTalla = new LineChartSeries("Talla (m)");
+        LineChartSeries sGrasaVisceral = new LineChartSeries("Grasa visceral");
+        LineChartSeries sAgua = new LineChartSeries("Agua corporal (%)");
 
         // Si hay dos consultas el mismo día, la etiqueta se numera para que no se encimen en el eje X.
         Map<String, Integer> consultasPorFecha = new HashMap<>();
@@ -344,19 +345,27 @@ public class ExpedienteBean implements Serializable {
             if (c.getImc() != null) sImc.set(etiqueta, c.getImc());
             if (c.getGrasaCorporal() != null) sGrasa.set(etiqueta, c.getGrasaCorporal());
             if (c.getMasaMuscular() != null) sMusc.set(etiqueta, c.getMasaMuscular());
+            if (c.getTalla() != null) sTalla.set(etiqueta, c.getTalla());
+            if (c.getGrasaVisceral() != null) sGrasaVisceral.set(etiqueta, c.getGrasaVisceral());
+            if (c.getPorcentajeAgua() != null) sAgua.set(etiqueta, c.getPorcentajeAgua());
         }
-        // Una gráfica sin datos queda en null para que la vista muestre "sin datos" en lugar de un lienzo vacío.
-        if (!sPeso.getData().isEmpty()) graficaPeso.addSeries(sPeso); else graficaPeso = null;
-        if (!sImc.getData().isEmpty()) graficaImc.addSeries(sImc); else graficaImc = null;
-        if (!sGrasa.getData().isEmpty()) graficaGrasa.addSeries(sGrasa); else graficaGrasa = null;
-        if (!sMusc.getData().isEmpty()) graficaMusculo.addSeries(sMusc); else graficaMusculo = null;
+        graficaPeso = crearModeloLinea("Evolución de Peso (kg)", "kg", "#2f855a", sPeso);
+        graficaImc = crearModeloLinea("Evolución de IMC", "kg/m²", "#2b6cb0", sImc);
+        graficaGrasa = crearModeloLinea("% Grasa Corporal", "%", "#d97706", sGrasa);
+        graficaMusculo = crearModeloLinea("Masa Muscular (kg)", "kg", "#6b46c1", sMusc);
+        graficaTalla = crearModeloLinea("Talla (m)", "m", "#0f766e", sTalla);
+        graficaGrasaVisceral = crearModeloLinea("Grasa visceral", "Nivel", "#9f1239", sGrasaVisceral);
+        graficaAgua = crearModeloLinea("Agua corporal (%)", "%", "#0369a1", sAgua);
     }
 
     /**
      * Configuración común de las gráficas: título, animación, etiquetas de los puntos, color, eje X por fecha
      * (inclinado para que quepan las etiquetas) y la función JavaScript graficaNutriVida que afina el estilo.
      */
-    private LineChartModel crearModeloLinea(String titulo, String unidadY, String colorHex) {
+    private LineChartModel crearModeloLinea(String titulo, String unidadY, String colorHex, LineChartSeries serie) {
+        if (serie.getData().isEmpty()) {
+            return null;
+        }
         LineChartModel m = new LineChartModel();
         m.setTitle(titulo);
         m.setAnimate(true);
@@ -367,6 +376,7 @@ public class ExpedienteBean implements Serializable {
         xAxis.setTickAngle(-25);
         m.getAxes().put(AxisType.X, xAxis);
         m.getAxis(AxisType.Y).setLabel(unidadY);
+        m.addSeries(serie);
         return m;
     }
 
@@ -1084,6 +1094,9 @@ public class ExpedienteBean implements Serializable {
     public LineChartModel getGraficaImc() { return graficaImc; }
     public LineChartModel getGraficaGrasa() { return graficaGrasa; }
     public LineChartModel getGraficaMusculo() { return graficaMusculo; }
+    public LineChartModel getGraficaTalla() { return graficaTalla; }
+    public LineChartModel getGraficaGrasaVisceral() { return graficaGrasaVisceral; }
+    public LineChartModel getGraficaAgua() { return graficaAgua; }
     public Consulta getConsultaAnterior() { return consultaAnterior; }
     public boolean isHayComparativo() { return hayComparativo; }
     public PlanTratamiento getPlanActual() { return planActual; }

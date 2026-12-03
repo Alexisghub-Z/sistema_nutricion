@@ -366,6 +366,19 @@ Se agregan en la consola de Payara (**server-config → JVM Settings → JVM Opt
 
 **Pruebas.** `scripts/probar-asistente-whatsapp.ps1` (o `.sh` en Linux) compila el módulo EJB y ejecuta 80 comprobaciones con datos ficticios y servidores HTTP locales: palabras clave, firma, lectura del webhook, formato de la IA, decisiones y los clientes de WhatsApp e IA. No usa cuentas reales. La validación de punta a punta con Meta y el proveedor de IA reales sigue pendiente.
 
+#### Agendar, cambiar y cancelar por WhatsApp (HU-30 a HU-34)
+
+Un paciente ya registrado puede escribir al número del consultorio:
+
+- **«Agendar»:** el asistente ofrece hasta cinco días con horario libre y luego hasta seis horas del día elegido. Responde con el número. La cita queda **apartada** con el plazo de `minutosExpiracionApartado`; responde **SÍ** para confirmarla o **NO** para cancelarla. Si no responde a tiempo, el apartado vence y el horario se libera.
+- **«Cambiar» o «reagendar»:** mismo menú de días y horas, y la cita se mueve solo si el horario sigue libre.
+- **«Cancelar»:** pide confirmación sobre la próxima cita. El horario queda libre al confirmar.
+- **Recordatorios:** 24 h antes el asistente pregunta si confirma (SÍ) o cancela (NO); 1 h antes avisa solo si la cita sigue confirmada. Cada aviso se envía una vez.
+
+Lo clínico y las peticiones de hablar con una persona nunca entran a este flujo. Un número sin paciente registrado se deriva a una persona como antes.
+
+**Limitaciones.** WhatsApp solo entrega texto libre dentro de las 24 h posteriores al último mensaje del paciente; fuera de ese plazo el recordatorio debe enviarse como plantilla aprobada. Los números de respuesta y los horarios se validan con las mismas reglas de la agenda interna. La prueba con Meta y con la base de datos aún no se ha hecho: `scripts/probar-agenda-whatsapp.ps1` cubre solo las reglas de intención y respuesta.
+
 ## Compilar sin el IDE (opcional)
 
 Con el Ant que trae NetBeans:

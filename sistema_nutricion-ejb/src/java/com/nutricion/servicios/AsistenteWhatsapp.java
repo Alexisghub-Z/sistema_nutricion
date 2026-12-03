@@ -5,6 +5,7 @@ import com.nutricion.asistente.ConfiguracionAsistente;
 import com.nutricion.asistente.DecisionAsistente;
 import com.nutricion.asistente.DecisionAsistente.Accion;
 import com.nutricion.asistente.DecisionAsistente.Decision;
+import com.nutricion.asistente.DetectorTemasClinicos;
 import com.nutricion.asistente.IaClient;
 import com.nutricion.asistente.MensajeEntrante;
 import com.nutricion.asistente.TurnoConversacion;
@@ -59,6 +60,9 @@ public class AsistenteWhatsapp {
     @EJB
     private DisponibilidadService disponibilidad;
 
+    @EJB
+    private AgendaWhatsapp agenda;
+
     /**
      * Punto de entrada del webhook. Se ejecuta en otro hilo; ningún error sale de aquí.
      * Con @Asynchronous el contenedor regresa el control al webhook de inmediato (método void) y ejecuta
@@ -91,6 +95,13 @@ public class AsistenteWhatsapp {
             return;
         }
         Long id = entrada.getConversacionId();
+        // 2b) HU-30 a HU-34: si la conversación está en un flujo de cita, o el paciente pide agendar, cambiar o
+        //     cancelar, el flujo de citas responde. Lo clínico y las peticiones de hablar con alguien nunca entran aquí.
+        String texto = mensaje.getTexto();
+        if (!DetectorTemasClinicos.esClinico(texto) && !DetectorTemasClinicos.pidePersona(texto)
+                && agenda.atiende(consultorio, id, texto)) {
+            return;
+        }
         // 3) Contexto: los últimos mensajes sirven a la IA para entender respuestas cortas ("sí", "el lunes").
         List<TurnoConversacion> historial = conversaciones.historial(id, MENSAJES_DE_CONTEXTO);
         DatosConsultorio datos = datosDe(consultorio);

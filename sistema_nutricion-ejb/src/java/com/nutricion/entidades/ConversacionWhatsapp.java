@@ -19,6 +19,8 @@ import javax.persistence.*;
             query = "SELECT c FROM ConversacionWhatsapp c WHERE c.consultorio = :consultorio "
                     + "AND c.estado = com.nutricion.entidades.EstadoConversacion.REQUIERE_HUMANO "
                     + "ORDER BY c.fechaUltimoEntrante, c.id"),
+    @NamedQuery(name = "ConversacionWhatsapp.dePaciente",
+            query = "SELECT c FROM ConversacionWhatsapp c WHERE c.paciente = :paciente ORDER BY c.fechaUltimoEntrante DESC"),
     @NamedQuery(name = "ConversacionWhatsapp.contarPendientes",
             query = "SELECT COUNT(c) FROM ConversacionWhatsapp c WHERE c.consultorio = :consultorio "
                     + "AND c.estado = com.nutricion.entidades.EstadoConversacion.REQUIERE_HUMANO")
@@ -78,6 +80,24 @@ public class ConversacionWhatsapp implements Serializable {
     @Column(name = "fecha_creacion", nullable = false)
     private Date fechaCreacion;
 
+    // HU-30 a HU-34: paso del flujo de cita en curso. NINGUNA (o nulo) = el asistente responde normalmente.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "etapa_cita", length = 30)
+    private EtapaWa etapa;
+
+    // Cita que el flujo está apartando, confirmando o reagendando.
+    @Column(name = "cita_en_curso")
+    private Long citaEnCurso;
+
+    // Opciones numeradas que se le ofrecieron (instantes en milisegundos, separados por comas).
+    @Column(name = "opciones_cita", length = 500)
+    private String opcionesCita;
+
+    // Hasta cuándo sigue vigente el paso; después el paciente vuelve a la conversación normal.
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "expira_etapa")
+    private Date expiraEtapa;
+
     // @PrePersist: antes del primer INSERT pone la fecha de creación y, si falta, la del último mensaje
     // entrante.
     @PrePersist
@@ -120,6 +140,14 @@ public class ConversacionWhatsapp implements Serializable {
     public Date getFechaUltimoSaliente() { return fechaUltimoSaliente; }
     public void setFechaUltimoSaliente(Date fechaUltimoSaliente) { this.fechaUltimoSaliente = fechaUltimoSaliente; }
     public Date getFechaCreacion() { return fechaCreacion; }
+    public EtapaWa getEtapa() { return etapa; }
+    public void setEtapa(EtapaWa etapa) { this.etapa = etapa; }
+    public Long getCitaEnCurso() { return citaEnCurso; }
+    public void setCitaEnCurso(Long citaEnCurso) { this.citaEnCurso = citaEnCurso; }
+    public String getOpcionesCita() { return opcionesCita; }
+    public void setOpcionesCita(String opcionesCita) { this.opcionesCita = opcionesCita; }
+    public Date getExpiraEtapa() { return expiraEtapa; }
+    public void setExpiraEtapa(Date expiraEtapa) { this.expiraEtapa = expiraEtapa; }
 
     // Igualdad por identidad de base de datos: dos objetos son el mismo registro si tienen el mismo id. Un
     // objeto todavía no guardado (id nulo) nunca es igual a otro.

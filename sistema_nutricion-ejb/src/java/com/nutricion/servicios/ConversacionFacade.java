@@ -5,6 +5,7 @@ import com.nutricion.asistente.TurnoConversacion;
 import com.nutricion.entidades.Consultorio;
 import com.nutricion.entidades.ConversacionWhatsapp;
 import com.nutricion.entidades.DireccionMensaje;
+import com.nutricion.entidades.EtapaWa;
 import com.nutricion.entidades.EstadoConversacion;
 import com.nutricion.entidades.MensajeWhatsapp;
 import com.nutricion.entidades.MotivoDerivacion;
@@ -193,6 +194,39 @@ public class ConversacionFacade extends AbstractFacade<ConversacionWhatsapp> {
     }
 
     /** Retira la conversación de la bandeja. Verifica que sea del consultorio del usuario y la bloquea para escribir. */
+    /**
+     * Fija el paso del flujo de cita en curso (HU-30 a HU-34): la etapa, la cita que se maneja, las opciones
+     * numeradas ofrecidas y hasta cuándo sigue vigente. Las opciones se guardan como instantes en milisegundos.
+     */
+    public void fijarEtapa(Long conversacionId, EtapaWa etapa, Long citaId, List<Date> opciones, Date expira) {
+        ConversacionWhatsapp conv = em.find(ConversacionWhatsapp.class, conversacionId);
+        if (conv == null) {
+            return;
+        }
+        conv.setEtapa(etapa);
+        conv.setCitaEnCurso(citaId);
+        conv.setExpiraEtapa(expira);
+        StringBuilder texto = new StringBuilder();
+        if (opciones != null) {
+            for (Date d : opciones) {
+                texto.append(texto.length() == 0 ? "" : ",").append(d.getTime());
+            }
+        }
+        conv.setOpcionesCita(texto.length() == 0 ? null : texto.toString());
+    }
+
+    /** Termina el flujo de cita en curso; la conversación vuelve a la atención normal del asistente. */
+    public void limpiarEtapa(Long conversacionId) {
+        fijarEtapa(conversacionId, EtapaWa.NINGUNA, null, null, null);
+    }
+
+    /** Conversación de WhatsApp vinculada a un paciente, la más reciente; nula si nunca nos escribió. */
+    public ConversacionWhatsapp dePaciente(Paciente paciente) {
+        List<ConversacionWhatsapp> r = em.createNamedQuery("ConversacionWhatsapp.dePaciente", ConversacionWhatsapp.class)
+                .setParameter("paciente", paciente).setMaxResults(1).getResultList();
+        return r.isEmpty() ? null : r.get(0);
+    }
+
     public void marcarAtendida(Long conversacionId, Consultorio consultorio) {
         ConversacionWhatsapp conv = delConsultorio(conversacionId, consultorio, true);
         if (conv.getEstado() == EstadoConversacion.REQUIERE_HUMANO) {
